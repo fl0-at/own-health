@@ -1,6 +1,7 @@
 # ADR 0005: Initial diary schema
 
-Status: accepted (2026-11-24). Schema only: nothing reads or writes these tables yet.
+Status: accepted (2026-11-24). Initially schema-only; the blood-pressure web diary now
+reads and writes these tables.
 
 ## Context
 
@@ -48,6 +49,15 @@ Client-generated `id`, `owner_id`, `tracker_id`, a copy of the tracker `kind`, `
   Readings are never clamped; a value outside `numeric(18, 6)` is rejected.
 - Deleting a user who has diary data is refused (`ON DELETE RESTRICT`).
 
+### Blood-pressure measurement-time updates
+
+Ordinary value and context-field updates omit `measurementTime`; the service leaves the
+stored UTC instant, original IANA timezone and offset untouched in the version-checked
+write. An explicit `measurementTime` correction supplies a local date/time and an IANA
+timezone together. The service resolves them, rejects ambiguous or nonexistent local
+times, and replaces all three time fields. The browser identifies the timezone used for
+the correction; merely displaying an entry in another timezone is not a correction.
+
 `packages/domain` holds the same vocabulary and limits for the clients; an integration test
 fails if the database enums drift from it.
 
@@ -68,6 +78,5 @@ fails if the database enums drift from it.
   aggregation needs no casts.
 - `value_schema_version` and `config_schema_version` exist so that the meaning of the
   columns can evolve explicitly.
-- The schema is unproven by application code. Expect adjustments when the tracker and entry
-  services are built in milestone 2; no deployment holds diary data yet, so follow-up
-  migrations are cheap.
+- At acceptance the schema was unproven by application code. BP services now use it;
+  later schema changes still require reviewed migrations.

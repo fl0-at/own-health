@@ -192,6 +192,29 @@ export function getLocalDateRange(
   };
 }
 
+/** Returns up to five local-day starts spanning the selected calendar dates. */
+export function getLocalDateTickInstants(
+  fromDate: string,
+  throughDate: string,
+  timeZone: string,
+): string[] {
+  const range = getLocalDateRange(fromDate, throughDate, timeZone);
+  const first = Temporal.PlainDate.from(range.fromDate);
+  const last = Temporal.PlainDate.from(range.throughDate);
+  const days = first.until(last, { largestUnit: 'day' }).days + 1;
+  const count = Math.min(days, 5);
+
+  return Array.from({ length: count }, (_, index) => {
+    const offset = count === 1 ? 0 : Math.round((index * (days - 1)) / (count - 1));
+    return first
+      .add({ days: offset })
+      .toZonedDateTime({ timeZone })
+      .startOfDay()
+      .toInstant()
+      .toString({ fractionalSecondDigits: 3 });
+  });
+}
+
 /** Presets include today and the preceding `days - 1` local calendar days. */
 export function getPresetDateRange(
   days: number,

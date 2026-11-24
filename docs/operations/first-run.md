@@ -4,8 +4,10 @@ This brings up OwnHealth on one machine, reachable only from that machine at
 `https://localhost:8443`. It needs Docker with Compose v2 and nothing else: no Node.js, no
 account with any hosted service.
 
-What you get is the foundation only: you can create the account, sign in and sign out.
-There are no diary features yet (`docs/STATUS.md`).
+You can create an account, sign in and use the blood-pressure diary: add, edit and delete
+readings, browse history, and view date-filtered summaries and charts. See the
+[blood-pressure diary guide](../blood-pressure-diary.md) and [status](../STATUS.md).
+Other trackers, Android, synchronisation, reports and exports are not implemented yet.
 
 All commands run from the repository root.
 
@@ -95,6 +97,8 @@ again.
 
 - **No backup procedure yet.** `down --volumes` and a lost volume are permanent.
 - **No password reset yet.** Do not lose the password.
+- **No offline web diary.** Keep the browser open when a save outcome is uncertain; a
+  reload discards unsaved form state.
 - **This machine only.** Access from a phone or another computer needs a LAN setup that is
   not documented as supported yet.
 - Changing `OWNHEALTH_AUTH_SECRET` signs everyone out. The database role passwords are

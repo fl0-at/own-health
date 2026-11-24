@@ -694,6 +694,7 @@
         ],
         "operationId": "updateBloodPressureEntry",
         "summary": "Update an entry only if its version still matches",
+        "description": "Omit measurementTime to preserve the stored instant and original timezone/offset. Supply measurementTime with both a local time and an IANA timezone to explicitly correct them; ambiguous or nonexistent local times are rejected.",
         "security": [
           {
             "sessionCookie": []
@@ -941,15 +942,6 @@
       "CreateBloodPressureEntryRequest": {
         "type": "object",
         "properties": {
-          "measuredAtLocal": {
-            "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d{1,3})?)?$"
-          },
-          "timeZone": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 64
-          },
           "systolicMmhg": {
             "type": "integer",
             "minimum": 1,
@@ -1016,20 +1008,7 @@
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          }
-        },
-        "required": [
-          "measuredAtLocal",
-          "timeZone",
-          "systolicMmhg",
-          "diastolicMmhg",
-          "id"
-        ],
-        "additionalProperties": false
-      },
-      "UpdateBloodPressureEntryRequest": {
-        "type": "object",
-        "properties": {
+          },
           "measuredAtLocal": {
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d{1,3})?)?$"
@@ -1038,7 +1017,20 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64
-          },
+          }
+        },
+        "required": [
+          "systolicMmhg",
+          "diastolicMmhg",
+          "id",
+          "measuredAtLocal",
+          "timeZone"
+        ],
+        "additionalProperties": false
+      },
+      "UpdateBloodPressureEntryRequest": {
+        "type": "object",
+        "properties": {
           "systolicMmhg": {
             "type": "integer",
             "minimum": 1,
@@ -1105,16 +1097,37 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 2147483646
+          },
+          "measurementTime": {
+            "$ref": "#/components/schemas/MeasurementTimeCorrection"
           }
         },
         "required": [
-          "measuredAtLocal",
-          "timeZone",
           "systolicMmhg",
           "diastolicMmhg",
           "version"
         ],
         "additionalProperties": false
+      },
+      "MeasurementTimeCorrection": {
+        "type": "object",
+        "properties": {
+          "measuredAtLocal": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d{1,3})?)?$"
+          },
+          "timeZone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "measuredAtLocal",
+          "timeZone"
+        ],
+        "additionalProperties": false,
+        "description": "An explicit correction resolved in the supplied IANA timezone; it replaces the stored instant, original timezone and offset."
       },
       "DeleteBloodPressureEntryRequest": {
         "type": "object",

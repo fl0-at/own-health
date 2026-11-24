@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_REPORT_TIME_ZONE,
   getLocalDateRange,
+  getLocalDateTickInstants,
   getPresetDateRange,
   formatUtcOffset,
   isSupportedTimeZone,
@@ -83,6 +84,21 @@ describe('local date ranges', () => {
       startInclusive: '2026-10-24T22:00:00.000Z',
       endExclusive: '2026-10-25T23:00:00.000Z',
     });
+  });
+
+  it('places readable chart ticks on local dates, including across daylight saving', () => {
+    expect(getLocalDateTickInstants('2026-03-28', '2026-03-30', 'Europe/Vienna')).toEqual([
+      '2026-03-27T23:00:00.000Z',
+      '2026-03-28T23:00:00.000Z',
+      '2026-03-29T22:00:00.000Z',
+    ]);
+    expect(getLocalDateTickInstants('2026-03-29', '2026-03-29', 'Europe/Vienna')).toEqual([
+      '2026-03-28T23:00:00.000Z',
+    ]);
+    const annualTicks = getLocalDateTickInstants('2026-01-01', '2026-12-31', 'UTC');
+    expect(annualTicks).toHaveLength(5);
+    expect(annualTicks[0]).toBe('2026-01-01T00:00:00.000Z');
+    expect(annualTicks[4]).toBe('2026-12-31T00:00:00.000Z');
   });
 
   it('includes today and the preceding N-1 calendar days in presets', () => {

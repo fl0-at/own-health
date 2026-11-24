@@ -9,6 +9,7 @@ import {
 import {
   formatExactMean,
   getLocalDateRange,
+  getLocalDateTickInstants,
   getPresetDateRange,
   LocalTimeError,
   toChartNumberProjection,
@@ -22,6 +23,7 @@ import {
   Tooltip,
   XAxis,
   YAxis,
+  type TooltipProps,
 } from 'recharts';
 import { useEffect, useState, type FormEvent } from 'react';
 
@@ -67,6 +69,30 @@ function dateTimeLabel(instant: string, timeZone: string, withTime: boolean): st
       ? { dateStyle: 'medium', timeStyle: 'short', timeZone }
       : { dateStyle: 'medium', timeZone },
   ).format(new Date(instant));
+}
+
+function dateTickLabel(instant: number, timeZone: string, includeYear: boolean): string {
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    ...(includeYear ? { year: '2-digit' } : {}),
+    timeZone,
+  }).format(new Date(instant));
+}
+
+function chartTooltipFormatter(
+  timeZone: string,
+  mode: DashboardResponse['chart']['mode'],
+): NonNullable<TooltipProps['formatter']> {
+  return (value, name, item) => {
+    if (item.dataKey === 'x' && typeof value === 'number') {
+      return [
+        dateTimeLabel(new Date(value).toISOString(), timeZone, mode === 'raw'),
+        mode === 'raw' ? 'Measurement time' : `Local date (${timeZone})`,
+      ];
+    }
+    return [value, name];
+  };
 }
 
 function chartDataFor(dashboard: DashboardResponse, timeZone: string): ChartDatum[] {
@@ -219,11 +245,25 @@ export function BloodPressureDashboard({
     }
   }
 
-  const chartData = dashboard && timeZone ? chartDataFor(dashboard, timeZone) : [];
+  const chartData = dashboard ? chartDataFor(dashboard, dashboard.timeZone) : [];
+  const chartRange = dashboard
+    ? getLocalDateRange(dashboard.fromDate, dashboard.throughDate, dashboard.timeZone)
+    : null;
+  const chartDomain: [number, number] | undefined = chartRange
+    ? [Date.parse(chartRange.startInclusive), Date.parse(chartRange.endExclusive)]
+    : undefined;
+  const chartTicks = dashboard
+    ? getLocalDateTickInstants(dashboard.fromDate, dashboard.throughDate, dashboard.timeZone).map(
+        Date.parse,
+      )
+    : [];
+  const includeTickYear = dashboard
+    ? dashboard.fromDate.slice(0, 4) !== dashboard.throughDate.slice(0, 4)
+    : false;
   const hasPulse = chartData.some((point) => point.pulse !== null);
   const pointDescription =
     dashboard?.chart.mode === 'daily_average'
-      ? 'Daily averages. Each day is measurement-weighted; points are not connected.'
+      ? 'Daily averages are placed at the start of each local date. Each day is measurement-weighted; points are not connected.'
       : 'Individual readings. Points are not connected.';
 
   return (
@@ -308,7 +348,7 @@ export function BloodPressureDashboard({
         </div>
       ) : null}
 
-      {dashboard && timeZone && !loading ? (
+      {dashboard && timeZone && chartDomain && !loading ? (
         <>
           {dashboard.todayIsIncomplete ? (
             <p className="muted" role="note">
@@ -373,21 +413,15 @@ export function BloodPressureDashboard({
                     <XAxis
                       type="number"
                       dataKey="x"
-                      domain={['dataMin', 'dataMax']}
+                      domain={chartDomain}
+                      allowDataOverflow
+                      ticks={chartTicks}
                       tickFormatter={(value: number) =>
-                        dateTimeLabel(new Date(value).toISOString(), timeZone, false)
+                        dateTickLabel(value, timeZone, includeTickYear)
                       }
                     />
                     <YAxis domain={['auto', 'auto']} unit=" mmHg" />
-                    <Tooltip
-                      labelFormatter={(value) =>
-                        dateTimeLabel(
-                          new Date(Number(value)).toISOString(),
-                          timeZone,
-                          dashboard.chart.mode === 'raw',
-                        )
-                      }
-                    />
+                    <Tooltip formatter={chartTooltipFormatter(timeZone, dashboard.chart.mode)} />
                     <Legend />
                     <Scatter dataKey="systolic" name="Systolic" fill="var(--accent)" />
                     <Scatter dataKey="diastolic" name="Diastolic" fill="var(--chart-secondary)" />
@@ -418,21 +452,15 @@ export function BloodPressureDashboard({
                     <XAxis
                       type="number"
                       dataKey="x"
-                      domain={['dataMin', 'dataMax']}
+                      domain={chartDomain}
+                      allowDataOverflow
+                      ticks={chartTicks}
                       tickFormatter={(value: number) =>
-                        dateTimeLabel(new Date(value).toISOString(), timeZone, false)
+                        dateTickLabel(value, timeZone, includeTickYear)
                       }
                     />
                     <YAxis domain={['auto', 'auto']} unit=" bpm" />
-                    <Tooltip
-                      labelFormatter={(value) =>
-                        dateTimeLabel(
-                          new Date(Number(value)).toISOString(),
-                          timeZone,
-                          dashboard.chart.mode === 'raw',
-                        )
-                      }
-                    />
+                    <Tooltip formatter={chartTooltipFormatter(timeZone, dashboard.chart.mode)} />
                     <Scatter dataKey="pulse" name="Pulse" fill="var(--chart-pulse)" />
                   </ScatterChart>
                 </ResponsiveContainer>

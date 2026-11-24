@@ -23,8 +23,6 @@ export const BloodPressureTrackerSchema = z
 export type BloodPressureTracker = z.infer<typeof BloodPressureTrackerSchema>;
 
 const BloodPressureValuesSchema = z.strictObject({
-  measuredAtLocal: LocalDateTimeSchema,
-  timeZone: z.string().min(1).max(64),
   systolicMmhg: z.number().int().min(VITAL_SIGN_MIN).max(VITAL_SIGN_MAX),
   diastolicMmhg: z.number().int().min(VITAL_SIGN_MIN).max(VITAL_SIGN_MAX),
   pulseBpm: z.number().int().min(VITAL_SIGN_MIN).max(VITAL_SIGN_MAX).nullable().optional(),
@@ -35,10 +33,24 @@ const BloodPressureValuesSchema = z.strictObject({
 
 export const CreateBloodPressureEntryRequestSchema = BloodPressureValuesSchema.extend({
   id: z.uuid(),
+  measuredAtLocal: LocalDateTimeSchema,
+  timeZone: z.string().min(1).max(64),
 }).meta({ id: 'CreateBloodPressureEntryRequest' });
+
+const MeasurementTimeCorrectionSchema = z
+  .strictObject({
+    measuredAtLocal: LocalDateTimeSchema,
+    timeZone: z.string().min(1).max(64),
+  })
+  .meta({
+    id: 'MeasurementTimeCorrection',
+    description:
+      'An explicit correction resolved in the supplied IANA timezone; it replaces the stored instant, original timezone and offset.',
+  });
 
 export const UpdateBloodPressureEntryRequestSchema = BloodPressureValuesSchema.extend({
   version: VersionSchema,
+  measurementTime: MeasurementTimeCorrectionSchema.optional(),
 }).meta({ id: 'UpdateBloodPressureEntryRequest' });
 
 export type CreateBloodPressureEntryRequest = z.infer<typeof CreateBloodPressureEntryRequestSchema>;

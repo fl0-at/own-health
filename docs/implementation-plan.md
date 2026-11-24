@@ -56,8 +56,10 @@ long-term specification.
   diary guidance, corrected project status and final verification.
 
 The database stores measurement instants in UTC. The UI uses the browser's IANA timezone
-for entry input, display and date filtering, and preserves each entry's original zone and
-offset. The Caddy HTTPS smoke suite remains distinct from the direct-app browser suite.
+detected at page load for entry input, display and date filtering. Ordinary edits preserve
+the stored instant, original zone and offset; an explicitly selected time correction uses
+the identified browser zone. Chart axes span the selected local calendar dates. The Caddy
+HTTPS smoke suite remains distinct from the direct-app browser suite.
 
 ## Milestone 3 — Android offline diary
 
@@ -88,3 +90,9 @@ remote-access guide with MFA or passkeys.
 - Check current documentation before adding or upgrading a dependency.
 - New behaviour gets tests; PostgreSQL behaviour is tested on PostgreSQL.
 - Update `docs/STATUS.md`, the threat model and the affected ADRs.
+
+### Documentation review checklist
+
+- Check capability and deferral statements in the README, status, first-run and feature guides.
+- Check the threat model against the implemented data flows, controls and residual risks.
+- Record only verification actually run, and keep operational limitations explicit.

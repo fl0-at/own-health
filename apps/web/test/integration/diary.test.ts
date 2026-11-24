@@ -344,8 +344,6 @@ describe('blood-pressure entries', () => {
       cookie: otherSession.cookie,
       origin: origin(),
       json: {
-        measuredAtLocal: '2026-04-15T12:34:56',
-        timeZone: 'Europe/Vienna',
         systolicMmhg: 130,
         diastolicMmhg: 85,
         version: 1,
@@ -378,6 +376,176 @@ describe('blood-pressure entries', () => {
     expect(DashboardResponseSchema.parse(await dashboard.json()).summary.readingCount).toBe(0);
   });
 
+  it('preserves provenance for value updates and resolves explicit time corrections', async () => {
+    const entry = await createEntry(
+      entryInput({
+        measuredAtLocal: '2026-04-15T12:34:56.123',
+        pulseBpm: 64,
+        note: 'Original',
+      }),
+    );
+    const values = {
+      systolicMmhg: 135,
+      diastolicMmhg: 88,
+      pulseBpm: 69,
+      note: 'Updated',
+      arm: 'right',
+      posture: 'standing',
+    };
+    const untrusted = await request(`${API_V1_PATHS.entries}/${entry.id}`, {
+      method: 'PUT',
+      cookie: ownerSession.cookie,
+      origin: 'https://evil.example',
+      json: {
+        ...values,
+        version: entry.version,
+        measurementTime: { measuredAtLocal: '2026-04-15T11:00:00', timeZone: 'UTC' },
+      },
+    });
+    expect(untrusted.status).toBe(403);
+    expect(ProblemSchema.parse(await untrusted.json()).code).toBe('forbidden_origin');
+
+    const update = await request(`${API_V1_PATHS.entries}/${entry.id}`, {
+      method: 'PUT',
+      cookie: ownerSession.cookie,
+      origin: origin(),
+      json: { ...values, version: entry.version },
+    });
+    expect(update.status).toBe(200);
+    const updated = BloodPressureEntrySchema.parse(await update.json());
+    expect(updated).toMatchObject({
+      ...values,
+      occurredAt: '2026-04-15T10:34:56.123Z',
+      originalTimezone: 'Europe/Vienna',
+      originalUtcOffsetMinutes: 120,
+      version: 2,
+    });
+
+    const stale = await request(`${API_V1_PATHS.entries}/${entry.id}`, {
+      method: 'PUT',
+      cookie: ownerSession.cookie,
+      origin: origin(),
+      json: { ...values, systolicMmhg: 110, version: entry.version },
+    });
+    expect(stale.status).toBe(409);
+    expect(VersionConflictResponseSchema.parse(await stale.json()).current).toEqual(updated);
+
+    const corrected = await request(`${API_V1_PATHS.entries}/${entry.id}`, {
+      method: 'PUT',
+      cookie: ownerSession.cookie,
+      origin: origin(),
+      json: {
+        ...values,
+        version: updated.version,
+        measurementTime: { measuredAtLocal: '2026-04-15T10:35:12.345', timeZone: 'UTC' },
+      },
+    });
+    expect(corrected.status).toBe(200);
+    const correctedEntry = BloodPressureEntrySchema.parse(await corrected.json());
+    expect(correctedEntry).toMatchObject({
+      occurredAt: '2026-04-15T10:35:12.345Z',
+      originalTimezone: 'UTC',
+      originalUtcOffsetMinutes: 0,
+      version: 3,
+    });
+
+    for (const [measuredAtLocal, code] of [
+      ['2026-10-25T02:30:00', 'ambiguous_local_time'],
+      ['2026-03-29T02:30:00', 'nonexistent_local_time'],
+    ] as const) {
+      const invalid = await request(`${API_V1_PATHS.entries}/${entry.id}`, {
+        method: 'PUT',
+        cookie: ownerSession.cookie,
+        origin: origin(),
+        json: {
+          ...values,
+          version: correctedEntry.version,
+          measurementTime: { measuredAtLocal, timeZone: 'Europe/Vienna' },
+        },
+      });
+      expect(invalid.status).toBe(400);
+      expect(ProblemSchema.parse(await invalid.json()).code).toBe(code);
+    }
+
+    const read = await request(`${API_V1_PATHS.entries}/${entry.id}`, {
+      cookie: ownerSession.cookie,
+    });
+    expect(BloodPressureEntrySchema.parse(await read.json())).toEqual(correctedEntry);
+  });
+
+  it('updates both occurrences of a repeated local hour without resolving them again', async () => {
+    const trackerId = await initializeTracker();
+    for (const [occurredAt, originalUtcOffsetMinutes] of [
+      ['2026-10-25T00:30:00.000Z', 120],
+      ['2026-10-25T01:30:00.000Z', 60],
+    ] as const) {
+      const id = randomUUID();
+      await testDb().entry.create({
+        data: {
+          id,
+          ownerId: owner.id,
+          trackerId,
+          kind: 'blood_pressure',
+          occurredAt: new Date(occurredAt),
+          originalTimezone: 'Europe/Vienna',
+          originalUtcOffsetMinutes,
+          systolicMmhg: 120,
+          diastolicMmhg: 80,
+        },
+      });
+      const response = await request(`${API_V1_PATHS.entries}/${id}`, {
+        method: 'PUT',
+        cookie: ownerSession.cookie,
+        origin: origin(),
+        json: { systolicMmhg: 125, diastolicMmhg: 82, version: 1 },
+      });
+      expect(response.status).toBe(200);
+      expect(BloodPressureEntrySchema.parse(await response.json())).toMatchObject({
+        occurredAt,
+        originalTimezone: 'Europe/Vienna',
+        originalUtcOffsetMinutes,
+        systolicMmhg: 125,
+        version: 2,
+      });
+    }
+  });
+
+  it('does not recreate a retried entry after it was edited or deleted', async () => {
+    const input = entryInput();
+    const entry = await createEntry(input);
+    const update = await request(`${API_V1_PATHS.entries}/${entry.id}`, {
+      method: 'PUT',
+      cookie: ownerSession.cookie,
+      origin: origin(),
+      json: { systolicMmhg: 140, diastolicMmhg: 90, version: entry.version },
+    });
+    expect(update.status).toBe(200);
+    const updated = BloodPressureEntrySchema.parse(await update.json());
+
+    const retry = async () =>
+      request(API_V1_PATHS.entries, {
+        method: 'POST',
+        cookie: ownerSession.cookie,
+        origin: origin(),
+        json: input,
+      });
+    const afterEdit = await retry();
+    expect(afterEdit.status).toBe(409);
+    expect(ProblemSchema.parse(await afterEdit.json()).code).toBe('entry_id_conflict');
+
+    const deletion = await request(`${API_V1_PATHS.entries}/${entry.id}`, {
+      method: 'DELETE',
+      cookie: ownerSession.cookie,
+      origin: origin(),
+      json: { version: updated.version },
+    });
+    expect(deletion.status).toBe(204);
+    const afterDelete = await retry();
+    expect(afterDelete.status).toBe(409);
+    expect(ProblemSchema.parse(await afterDelete.json()).code).toBe('entry_id_conflict');
+    expect(await testDb().entry.count({ where: { id: entry.id } })).toBe(1);
+  });
+
   it('uses the submitted version in update/delete predicates and excludes deleted entries', async () => {
     const entry = await createEntry();
     const update = await request(`${API_V1_PATHS.entries}/${entry.id}`, {
@@ -385,8 +553,6 @@ describe('blood-pressure entries', () => {
       cookie: ownerSession.cookie,
       origin: origin(),
       json: {
-        measuredAtLocal: '2026-04-15T12:34:56',
-        timeZone: 'Europe/Vienna',
         systolicMmhg: 135,
         diastolicMmhg: 88,
         version: entry.version,
@@ -402,8 +568,6 @@ describe('blood-pressure entries', () => {
       cookie: ownerSession.cookie,
       origin: origin(),
       json: {
-        measuredAtLocal: '2026-04-15T12:34:56',
-        timeZone: 'Europe/Vienna',
         systolicMmhg: 110,
         diastolicMmhg: 70,
         version: entry.version,

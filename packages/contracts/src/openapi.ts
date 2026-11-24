@@ -251,6 +251,8 @@ export function buildOpenApiDocument(): ReturnType<typeof createDocument> {
           tags: ['diary'],
           operationId: 'updateBloodPressureEntry',
           summary: 'Update an entry only if its version still matches',
+          description:
+            'Omit measurementTime to preserve the stored instant and original timezone/offset. Supply measurementTime with both a local time and an IANA timezone to explicitly correct them; ambiguous or nonexistent local times are rejected.',
           security: [{ [SESSION_COOKIE_SECURITY]: [] }],
           requestParams: { path: z.strictObject({ id: z.uuid() }) },
           requestBody: {

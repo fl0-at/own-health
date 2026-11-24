@@ -26,6 +26,9 @@ interface EntryForm {
   readonly posture: string;
 }
 
+type CreateReconciliation =
+  { readonly kind: 'saved'; readonly entry: BloodPressureEntry } | { readonly kind: 'unavailable' };
+
 const EMPTY_FORM: EntryForm = {
   measuredAtLocal: '',
   systolicMmhg: '',
@@ -80,7 +83,7 @@ function problemMessage(value: unknown): string | null {
     case 'version_conflict':
       return 'This reading changed in another session. Your proposed edit is preserved below.';
     case 'entry_id_conflict':
-      return 'The save outcome needs review. Retry with the unchanged values or reload history.';
+      return 'The save outcome needs review. Check the saved reading before continuing.';
     case 'date_range_too_large':
       return 'The selected date range is too large.';
     default:
@@ -103,8 +106,12 @@ export function BloodPressureDiary() {
   const [entries, setEntries] = useState<readonly BloodPressureEntry[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [editing, setEditing] = useState<BloodPressureEntry | null>(null);
+  const [editingTime, setEditingTime] = useState(false);
   const [conflictCurrent, setConflictCurrent] = useState<BloodPressureEntry | null>(null);
   const [operationId, setOperationId] = useState<string | null>(null);
+  const [createConflict, setCreateConflict] = useState(false);
+  const [reconciliation, setReconciliation] = useState<CreateReconciliation | null>(null);
+  const [reconciling, setReconciling] = useState(false);
   const [confirmedBoundary, setConfirmedBoundary] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [historyError, setHistoryError] = useState<string | null>(null);
@@ -130,9 +137,9 @@ export function BloodPressureDiary() {
           const body: unknown = await response.json().catch(() => null);
           setHistoryError(
             problemMessage(body) ??
-            (response.status === 401
-              ? 'Your session expired. Sign in again to reload history.'
-              : 'History could not be loaded. Retry.'),
+              (response.status === 401
+                ? 'Your session expired. Sign in again to reload history.'
+                : 'History could not be loaded. Retry.'),
           );
           return;
         }
@@ -236,8 +243,6 @@ export function BloodPressureDiary() {
     }
 
     const commonValues = {
-      measuredAtLocal: form.measuredAtLocal,
-      timeZone,
       systolicMmhg: Number(form.systolicMmhg),
       diastolicMmhg: Number(form.diastolicMmhg),
       pulseBpm: form.pulseBpm ? Number(form.pulseBpm) : null,
@@ -249,6 +254,9 @@ export function BloodPressureDiary() {
       const input = UpdateBloodPressureEntryRequestSchema.safeParse({
         ...commonValues,
         version: editing.version,
+        ...(editingTime
+          ? { measurementTime: { measuredAtLocal: form.measuredAtLocal, timeZone } }
+          : {}),
       });
       if (!input.success) {
         setError('Enter whole-number blood-pressure values within the storage limits.');
@@ -277,9 +285,9 @@ export function BloodPressureDiary() {
         if (!response.ok) {
           setError(
             problemMessage(body) ??
-            (response.status === 401
-              ? 'Your session expired. The proposed edit is still here.'
-              : 'The reading was not updated. Your proposed edit is still here.'),
+              (response.status === 401
+                ? 'Your session expired. The proposed edit is still here.'
+                : 'The reading was not updated. Your proposed edit is still here.'),
           );
           return;
         }
@@ -291,6 +299,7 @@ export function BloodPressureDiary() {
         setSuccess('Reading updated.');
         setDashboardRefreshVersion((current) => current + 1);
         setEditing(null);
+        setEditingTime(false);
         setConflictCurrent(null);
         setForm({
           ...EMPTY_FORM,
@@ -309,6 +318,8 @@ export function BloodPressureDiary() {
     const input = CreateBloodPressureEntryRequestSchema.safeParse({
       ...commonValues,
       id,
+      measuredAtLocal: form.measuredAtLocal,
+      timeZone,
     });
     if (!input.success) {
       setError('Enter whole-number blood-pressure values within the storage limits.');
@@ -326,20 +337,21 @@ export function BloodPressureDiary() {
       const body: unknown = await response.json().catch(() => null);
       if (!response.ok) {
         const parsedProblem = ProblemSchema.safeParse(body);
-        if (
-          response.status >= 500 ||
-          (parsedProblem.success && parsedProblem.data.code === 'entry_id_conflict') ||
-          (response.status === 401 && operationId !== null)
-        ) {
+        const idConflict = parsedProblem.success && parsedProblem.data.code === 'entry_id_conflict';
+        if (operationId !== null || response.status >= 500 || idConflict) {
           setOperationId(id);
         } else {
           setOperationId(null);
         }
+        if (idConflict) {
+          setCreateConflict(true);
+          setReconciliation(null);
+        }
         setError(
           problemMessage(body) ??
-          (response.status === 401
-            ? 'Your session expired. The entered values are still here.'
-            : 'The reading was not saved. Your entered values are still here.'),
+            (response.status === 401
+              ? 'Your session expired. The entered values are still here.'
+              : 'The reading was not saved. Your entered values are still here.'),
         );
         return;
       }
@@ -350,6 +362,8 @@ export function BloodPressureDiary() {
         return;
       }
       setOperationId(null);
+      setCreateConflict(false);
+      setReconciliation(null);
       setForm({
         ...EMPTY_FORM,
         measuredAtLocal: formatLocalDateTime(new Date().toISOString(), timeZone),
@@ -367,11 +381,75 @@ export function BloodPressureDiary() {
     }
   }
 
+  async function checkSavedReading(): Promise<void> {
+    if (!operationId) {
+      setError('There is no pending save to reconcile.');
+      return;
+    }
+
+    setReconciling(true);
+    setReconciliation(null);
+    try {
+      const response = await fetch(`${API_V1_PATHS.entries}/${operationId}`, {
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+      const body: unknown = await response.json().catch(() => null);
+      if (response.status === 404) {
+        setReconciliation({ kind: 'unavailable' });
+        setError(null);
+        return;
+      }
+      if (!response.ok) {
+        setError(problemMessage(body) ?? 'The saved reading could not be checked. Retry.');
+        return;
+      }
+      const saved = BloodPressureEntrySchema.safeParse(body);
+      if (!saved.success || saved.data.id !== operationId) {
+        setError('The saved reading could not be verified. Retry.');
+        return;
+      }
+      setReconciliation({ kind: 'saved', entry: saved.data });
+      setError(null);
+    } catch {
+      setError('The server could not be reached. The pending save is still locked.');
+    } finally {
+      setReconciling(false);
+    }
+  }
+
+  function editReconciledReading(): void {
+    if (reconciliation?.kind !== 'saved') {
+      return;
+    }
+    setEditing(reconciliation.entry);
+    setEditingTime(false);
+    setOperationId(null);
+    setCreateConflict(false);
+    setReconciliation(null);
+    setError(null);
+    setSuccess(
+      'Saved reading loaded for editing. Your entered values remain; its measurement time is unchanged unless you correct it.',
+    );
+  }
+
+  function startNewReading(): void {
+    if (!reconciliation) {
+      return;
+    }
+    setOperationId(null);
+    setCreateConflict(false);
+    setReconciliation(null);
+    setError(null);
+    setSuccess('No new reading has been saved. Review the retained values before saving.');
+  }
+
   function beginEdit(entry: BloodPressureEntry): void {
     if (!timeZone) {
       return;
     }
     setEditing(entry);
+    setEditingTime(false);
     setConflictCurrent(null);
     setForm(formForEntry(entry, timeZone));
     setError(null);
@@ -413,6 +491,7 @@ export function BloodPressureDiary() {
       }
       if (editing?.id === entry.id) {
         setEditing(null);
+        setEditingTime(false);
         setForm({
           ...EMPTY_FORM,
           measuredAtLocal: timeZone ? formatLocalDateTime(new Date().toISOString(), timeZone) : '',
@@ -435,12 +514,13 @@ export function BloodPressureDiary() {
       return;
     }
     setEditing(conflictCurrent);
+    setEditingTime(false);
     setForm(formForEntry(conflictCurrent, timeZone));
     setConflictCurrent(null);
     setError(null);
   }
 
-  const formLocked = saving || operationId !== null;
+  const formLocked = saving || reconciling || operationId !== null;
 
   return (
     <main className="diary-layout">
@@ -516,6 +596,20 @@ export function BloodPressureDiary() {
               </div>
             </div>
 
+            {editing ? (
+              <p>
+                <label htmlFor="correct-measurement-time">
+                  <input
+                    id="correct-measurement-time"
+                    type="checkbox"
+                    checked={editingTime}
+                    disabled={formLocked}
+                    onChange={(event) => setEditingTime(event.target.checked)}
+                  />{' '}
+                  Correct measurement date and time
+                </label>
+              </p>
+            ) : null}
             <div className="field">
               <label htmlFor="measuredAtLocal">Measurement date and time</label>
               <input
@@ -524,13 +618,19 @@ export function BloodPressureDiary() {
                 type="datetime-local"
                 step="1"
                 required
-                value={form.measuredAtLocal}
-                disabled={formLocked || !timeZone}
+                value={
+                  editing && !editingTime && timeZone
+                    ? formatLocalDateTime(editing.occurredAt, timeZone)
+                    : form.measuredAtLocal
+                }
+                disabled={formLocked || !timeZone || (editing !== null && !editingTime)}
                 onChange={(event) => updateForm('measuredAtLocal', event.target.value)}
               />
               <span className="muted">
                 {timeZone
-                  ? `Times use your browser time zone: ${timeZone}`
+                  ? editing && !editingTime
+                    ? `Displayed in ${timeZone}. The original measurement time and timezone are preserved.`
+                    : `Times use your browser time zone: ${timeZone}`
                   : 'Detecting time zone…'}
               </span>
             </div>
@@ -586,11 +686,6 @@ export function BloodPressureDiary() {
                     Open sign in in a new tab
                   </a>
                 ) : null}
-                {operationId ? (
-                  <p className="muted">
-                    Inputs are locked so a retry uses the same identifier and unchanged values.
-                  </p>
-                ) : null}
                 {conflictCurrent ? (
                   <div>
                     <p>
@@ -608,6 +703,74 @@ export function BloodPressureDiary() {
                 ) : null}
               </div>
             ) : null}
+            {operationId ? (
+              <p className="muted">
+                Inputs are locked so a retry uses the same identifier and unchanged values.
+              </p>
+            ) : null}
+            {createConflict ? (
+              <div className="error-block">
+                <p>
+                  Check the saved reading and compare it with your entered values before deciding
+                  whether they describe the same measurement.
+                </p>
+                <button
+                  className="button button-secondary"
+                  type="button"
+                  disabled={saving || reconciling}
+                  onClick={() => void checkSavedReading()}
+                >
+                  {reconciling ? 'Checking…' : 'Check saved reading'}
+                </button>
+                {reconciliation ? (
+                  <div aria-live="polite">
+                    {reconciliation.kind === 'saved' ? (
+                      <>
+                        <p>
+                          Saved reading: {reconciliation.entry.systolicMmhg}/
+                          {reconciliation.entry.diastolicMmhg} mmHg, version{' '}
+                          {reconciliation.entry.version}.
+                        </p>
+                        <p>
+                          {timeZone ? entryDateTime(reconciliation.entry, timeZone) : ''}; recorded
+                          in {reconciliation.entry.originalTimezone} (UTC offset{' '}
+                          {reconciliation.entry.originalUtcOffsetMinutes} min). Pulse:{' '}
+                          {reconciliation.entry.pulseBpm ?? 'not recorded'}; arm:{' '}
+                          {reconciliation.entry.arm ?? 'not recorded'}; posture:{' '}
+                          {reconciliation.entry.posture ?? 'not recorded'}.
+                        </p>
+                        <p>Saved note: {reconciliation.entry.note ?? 'None'}</p>
+                        <button
+                          className="button button-secondary"
+                          type="button"
+                          disabled={saving || reconciling}
+                          onClick={editReconciledReading}
+                        >
+                          Edit saved reading
+                        </button>
+                      </>
+                    ) : (
+                      <p>
+                        No active saved reading is available for this identifier. It may have been
+                        deleted or may not be accessible, so a previous save cannot be ruled out.
+                      </p>
+                    )}
+                    <p>
+                      Start a new reading only if these values describe a different measurement;
+                      otherwise you could create a duplicate.
+                    </p>
+                    <button
+                      className="button button-secondary"
+                      type="button"
+                      disabled={saving || reconciling}
+                      onClick={startNewReading}
+                    >
+                      Start a new reading with these values
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
             {success ? (
               <p className="success" role="status">
                 {success}
@@ -615,7 +778,11 @@ export function BloodPressureDiary() {
             ) : null}
 
             <div className="form-actions">
-              <button className="button" type="submit" disabled={saving || !timeZone}>
+              <button
+                className="button"
+                type="submit"
+                disabled={saving || reconciling || !timeZone}
+              >
                 {saving
                   ? 'Saving…'
                   : operationId
@@ -631,6 +798,7 @@ export function BloodPressureDiary() {
                   disabled={saving}
                   onClick={() => {
                     setEditing(null);
+                    setEditingTime(false);
                     setConflictCurrent(null);
                     setForm({
                       ...EMPTY_FORM,
@@ -703,7 +871,7 @@ export function BloodPressureDiary() {
                   <button
                     className="button button-secondary"
                     type="button"
-                    disabled={saving}
+                    disabled={formLocked}
                     onClick={() => beginEdit(entry)}
                   >
                     Edit
@@ -711,7 +879,7 @@ export function BloodPressureDiary() {
                   <button
                     className="button button-secondary"
                     type="button"
-                    disabled={saving}
+                    disabled={formLocked}
                     onClick={() => void deleteEntry(entry)}
                   >
                     Delete

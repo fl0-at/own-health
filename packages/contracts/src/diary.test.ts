@@ -46,17 +46,35 @@ describe('blood-pressure entry contracts', () => {
     ).toBe(false);
   });
 
-  it('requires an optimistic version on updates', () => {
+  it('distinguishes value updates from explicit, complete time corrections', () => {
+    const update = {
+      systolicMmhg: validEntry.systolicMmhg,
+      diastolicMmhg: validEntry.diastolicMmhg,
+      version: 1,
+    };
+    expect(UpdateBloodPressureEntryRequestSchema.safeParse(update).success).toBe(true);
     expect(
       UpdateBloodPressureEntryRequestSchema.safeParse({
-        measuredAtLocal: validEntry.measuredAtLocal,
-        timeZone: validEntry.timeZone,
-        systolicMmhg: validEntry.systolicMmhg,
-        diastolicMmhg: validEntry.diastolicMmhg,
-        version: 1,
+        ...update,
+        measurementTime: { measuredAtLocal: validEntry.measuredAtLocal, timeZone: 'UTC' },
       }).success,
     ).toBe(true);
-    expect(UpdateBloodPressureEntryRequestSchema.safeParse(validEntry).success).toBe(false);
+    expect(
+      UpdateBloodPressureEntryRequestSchema.safeParse({
+        ...update,
+        measurementTime: { measuredAtLocal: validEntry.measuredAtLocal },
+      }).success,
+    ).toBe(false);
+    expect(
+      UpdateBloodPressureEntryRequestSchema.safeParse({
+        ...update,
+        measuredAtLocal: validEntry.measuredAtLocal,
+        timeZone: validEntry.timeZone,
+      }).success,
+    ).toBe(false);
+    expect(UpdateBloodPressureEntryRequestSchema.safeParse({ ...update, version: 0 }).success).toBe(
+      false,
+    );
   });
 });
 

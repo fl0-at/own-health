@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-11-24, after checkpoint 3 of the approved BP web-diary delivery.
+Last updated: 2026-11-25, after the BP web-diary review corrections.
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **deferred**. Nothing outside the "Implemented" section exists, whatever a directory name,
@@ -33,6 +33,10 @@ a database table or the specification may suggest.
 - Login page and authenticated blood-pressure entry/history UI with explicit tracker
   initialization, edit/delete, validation and retry handling. The dashboard provides
   timezone-aware date filters, exact summaries, charts and an accessible data table.
+- BP value-only edits preserve the stored instant and original timezone/offset; an explicit
+  measurement-time correction resolves the entered time in the identified browser timezone.
+  Create-identifier conflicts can be reconciled in the form without automatically creating
+  another reading. BP and pulse chart axes span the full selected local-date range.
 - Opaque server-side sessions, Argon2id passwords, Origin checks, sign-in rate limiting,
   nonce-based Content Security Policy, security headers, allow-listed logging.
 - OpenAPI 3.1 document generated from the contracts for implemented auth, health and BP
@@ -57,6 +61,13 @@ a database table or the specification may suggest.
 - GitHub Actions workflow definition (`.github/workflows/ci.yml`).
 
 ## Verified
+
+On 2026-11-25, after the BP review corrections, `pnpm verify` passed from generation
+through build, bundle checks and integration: 127 unit, 13 bootstrap, 52 database,
+77 HTTP and 15 Chromium tests passed. The keyboard regression also passed three repeated
+runs. `pnpm test:compose` is separate from `verify` and passed 44 checks. A temporary
+Compose override used unique image tags for the smoke test; the temporary stack and tags
+were removed, and the existing deployment and image tags were left unchanged.
 
 All of the following were run on 2026-11-24 on Windows with Node.js 26.12.0, pnpm 12.23.0
 and Docker 29.9 (Compose 5.7). Container images use Node.js 24.22.3, so everything in the
@@ -90,7 +101,7 @@ and Docker 29.9 (Compose 5.7). Container images use Node.js 24.22.3, so everythi
 
 | What                                              | Why                                                                                                                                                               |
 | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The CI workflow                                   | It has never run: nothing was pushed. It uses the same commands as the local verification.                                                                        |
+| The CI workflow                                   | No GitHub Actions run was observed for these local changes; nothing was pushed.                                                                                   |
 | Lint and the integration suites on Node 24        | Run locally on Node 26.12 only. On Node 24, unit tests and the type check ran in the tools image, and the build and the deployment ran in the container images.   |
 | Browser tests through deployed Caddy              | Playwright currently targets the Next.js development server directly over loopback HTTP. Caddy is tested separately by the Compose smoke suite, not by a browser. |
 | Trusting the private CA in an OS or browser store | Described in the guide; tests pass the CA explicitly instead.                                                                                                     |
@@ -122,3 +133,7 @@ and Docker 29.9 (Compose 5.7). Container images use Node.js 24.22.3, so everythi
 - The deployment is reachable only from the machine it runs on (ADR 0006).
 - Prisma 7 prints an unsupported-version warning on Node 26; the target runtime is Node 24
   (ADR 0001).
+- The BP update contract accepts an optional nested `measurementTime` correction; old
+  top-level update time fields are rejected. The create/retry contract is unchanged.
+- Pending browser form state is in memory only. Reloading or closing the page loses it; there
+  is no offline outbox or durable mutation receipt.

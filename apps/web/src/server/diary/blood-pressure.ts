@@ -54,10 +54,13 @@ interface DailyAggregateRow {
   readonly pulseCount: string;
 }
 
-interface NormalizedEntryInput {
+interface NormalizedMeasurementTime {
   readonly occurredAt: Date;
   readonly originalTimezone: string;
   readonly originalUtcOffsetMinutes: number;
+}
+
+interface NormalizedEntryValues {
   readonly systolicMmhg: number;
   readonly diastolicMmhg: number;
   readonly pulseBpm: number | null;
@@ -65,6 +68,8 @@ interface NormalizedEntryInput {
   readonly arm: 'left' | 'right' | null;
   readonly posture: 'sitting' | 'standing' | 'lying' | null;
 }
+
+interface NormalizedEntryInput extends NormalizedMeasurementTime, NormalizedEntryValues {}
 
 function mapLocalTimeError(error: LocalTimeError): DiaryServiceError {
   if (
@@ -77,9 +82,9 @@ function mapLocalTimeError(error: LocalTimeError): DiaryServiceError {
   return new DiaryServiceError('invalid_request', 400);
 }
 
-function normalizeInput(
-  input: CreateBloodPressureEntryRequest | UpdateBloodPressureEntryRequest,
-): NormalizedEntryInput {
+function normalizeMeasurementTime(
+  input: Pick<CreateBloodPressureEntryRequest, 'measuredAtLocal' | 'timeZone'>,
+): NormalizedMeasurementTime {
   let resolved;
   try {
     resolved = resolveLocalDateTime(input.measuredAtLocal, input.timeZone);
@@ -94,6 +99,13 @@ function normalizeInput(
     occurredAt: new Date(resolved.instant),
     originalTimezone: resolved.timeZone,
     originalUtcOffsetMinutes: resolved.utcOffsetMinutes,
+  };
+}
+
+function normalizeValues(
+  input: CreateBloodPressureEntryRequest | UpdateBloodPressureEntryRequest,
+): NormalizedEntryValues {
+  return {
     systolicMmhg: input.systolicMmhg,
     diastolicMmhg: input.diastolicMmhg,
     pulseBpm: input.pulseBpm ?? null,
@@ -212,7 +224,7 @@ export async function createBloodPressureEntry(
   input: CreateBloodPressureEntryRequest,
 ): Promise<{ entry: BloodPressureEntry; replayed: boolean }> {
   const tracker = await findActiveBloodPressureTracker(db, ownerId);
-  const normalized = normalizeInput(input);
+  const normalized = { ...normalizeValues(input), ...normalizeMeasurementTime(input) };
   try {
     const row = await db.entry.create({
       data: {
@@ -521,7 +533,10 @@ export async function updateBloodPressureEntry(
   id: string,
   input: UpdateBloodPressureEntryRequest,
 ): Promise<BloodPressureEntry> {
-  const normalized = normalizeInput(input);
+  const values = normalizeValues(input);
+  const measurementTime = input.measurementTime
+    ? normalizeMeasurementTime(input.measurementTime)
+    : undefined;
   const rows = await db.entry.updateManyAndReturn({
     where: {
       id,
@@ -531,15 +546,8 @@ export async function updateBloodPressureEntry(
       deletedAt: null,
     },
     data: {
-      occurredAt: normalized.occurredAt,
-      originalTimezone: normalized.originalTimezone,
-      originalUtcOffsetMinutes: normalized.originalUtcOffsetMinutes,
-      systolicMmhg: normalized.systolicMmhg,
-      diastolicMmhg: normalized.diastolicMmhg,
-      pulseBpm: normalized.pulseBpm,
-      note: normalized.note,
-      arm: normalized.arm,
-      posture: normalized.posture,
+      ...values,
+      ...measurementTime,
       version: { increment: 1 },
     },
   });

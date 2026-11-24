@@ -1,9 +1,20 @@
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+
+import { BloodPressureEntrySchema } from '@ownhealth/contracts';
+import {
+  expect,
+  test,
+  type Browser,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 
 import {
   closeBrowserTestDb,
   createBrowserAccount,
   expireBrowserSessions,
+  testDb as browserTestDb,
   uniqueBrowserClientIp,
   type BrowserAccount,
 } from './support/accounts';
@@ -12,9 +23,10 @@ test.afterAll(async () => {
   await closeBrowserTestDb();
 });
 
-async function newIsolatedContext(browser: Browser): Promise<BrowserContext> {
+async function newIsolatedContext(browser: Browser, timeZone?: string): Promise<BrowserContext> {
   return browser.newContext({
     extraHTTPHeaders: { 'x-ownhealth-client-ip': uniqueBrowserClientIp() },
+    ...(timeZone ? { timezoneId: timeZone, locale: 'en-US' } : {}),
   });
 }
 
@@ -25,6 +37,29 @@ async function signIn(page: Page, account: BrowserAccount): Promise<void> {
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByTestId('signed-in-email')).toHaveText(account.email);
   await expect(page.getByRole('button', { name: 'Save reading' })).toBeVisible();
+}
+
+async function chartPointFractions(chart: Locator): Promise<number[]> {
+  const axis = await chart
+    .locator('.recharts-xAxis .recharts-cartesian-axis-line')
+    .evaluate((line) => {
+      const bounds = line.getBoundingClientRect();
+      return { left: bounds.left, width: bounds.width };
+    });
+  if (axis.width <= 0) {
+    throw new Error('The chart has no measurable horizontal axis.');
+  }
+  const centers = await chart
+    .locator('.recharts-scatter')
+    .first()
+    .locator('.recharts-scatter-symbol')
+    .evaluateAll((points) =>
+      points.map((point) => {
+        const bounds = point.getBoundingClientRect();
+        return bounds.left + bounds.width / 2;
+      }),
+    );
+  return centers.map((center) => (center - axis.left) / axis.width);
 }
 
 test('validates, creates, edits and deletes a blood-pressure reading', async ({ browser }) => {
@@ -62,6 +97,129 @@ test('validates, creates, edits and deletes a blood-pressure reading', async ({ 
   await context.close();
 });
 
+test('preserves original time across browser zones and requires explicit corrections', async ({
+  browser,
+}) => {
+  const account = await createBrowserAccount('diary-timezones');
+  const viennaContext = await newIsolatedContext(browser, 'Europe/Vienna');
+  const utcContext = await newIsolatedContext(browser, 'UTC');
+  const vienna = await viennaContext.newPage();
+  const utc = await utcContext.newPage();
+  await signIn(vienna, account);
+
+  await vienna.getByLabel('Systolic (mmHg)').fill('128');
+  await vienna.getByLabel('Diastolic (mmHg)').fill('82');
+  await vienna.getByLabel('Measurement date and time', { exact: true }).fill('2026-04-15T12:34:56');
+  const createResponse = vienna.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' && response.url().endsWith('/api/v1/entries'),
+  );
+  await vienna.getByRole('button', { name: 'Save reading' }).click();
+  const created = BloodPressureEntrySchema.parse(await (await createResponse).json());
+  expect(created).toMatchObject({
+    occurredAt: '2026-04-15T10:34:56.000Z',
+    originalTimezone: 'Europe/Vienna',
+    originalUtcOffsetMinutes: 120,
+  });
+
+  await signIn(utc, account);
+  const reading = utc.getByRole('listitem').filter({ hasText: '128/82 mmHg' });
+  await reading.getByRole('button', { name: 'Edit' }).click();
+  await expect(utc.getByLabel('Measurement date and time', { exact: true })).toHaveValue(
+    '2026-04-15T10:34:56',
+  );
+  await expect(utc.getByLabel('Measurement date and time', { exact: true })).toBeDisabled();
+  await expect(utc.getByLabel('Correct measurement date and time')).not.toBeChecked();
+  await utc.getByLabel('Systolic (mmHg)').fill('130');
+  await utc.getByLabel('Pulse (bpm, optional)').fill('70');
+  await utc.getByLabel('Note (optional)').fill('Edited in UTC');
+  await utc.getByLabel('Arm (optional)').selectOption('left');
+  await utc.getByLabel('Posture (optional)').selectOption('sitting');
+  const updateResponse = utc.waitForResponse(
+    (response) =>
+      response.request().method() === 'PUT' &&
+      response.url().endsWith(`/api/v1/entries/${created.id}`),
+  );
+  await utc.getByRole('button', { name: 'Save changes' }).click();
+  const update = await updateResponse;
+  expect(update.request().postDataJSON()).not.toHaveProperty('measurementTime');
+  const updated = BloodPressureEntrySchema.parse(await update.json());
+  expect(updated).toMatchObject({
+    occurredAt: created.occurredAt,
+    originalTimezone: created.originalTimezone,
+    originalUtcOffsetMinutes: created.originalUtcOffsetMinutes,
+    systolicMmhg: 130,
+    pulseBpm: 70,
+    note: 'Edited in UTC',
+    arm: 'left',
+    posture: 'sitting',
+  });
+
+  const updatedReading = utc.getByRole('listitem').filter({ hasText: '130/82 mmHg' });
+  await updatedReading.getByRole('button', { name: 'Edit' }).click();
+  await utc.getByLabel('Correct measurement date and time').check();
+  await expect(utc.getByText('Times use your browser time zone: UTC')).toBeVisible();
+  await utc.getByLabel('Measurement date and time', { exact: true }).fill('2026-04-15T11:00:00');
+  const correctionResponse = utc.waitForResponse(
+    (response) =>
+      response.request().method() === 'PUT' &&
+      response.url().endsWith(`/api/v1/entries/${created.id}`),
+  );
+  await utc.getByRole('button', { name: 'Save changes' }).click();
+  const correction = await correctionResponse;
+  expect(correction.request().postDataJSON()).toMatchObject({
+    measurementTime: { measuredAtLocal: '2026-04-15T11:00', timeZone: 'UTC' },
+  });
+  expect(BloodPressureEntrySchema.parse(await correction.json())).toMatchObject({
+    occurredAt: '2026-04-15T11:00:00.000Z',
+    originalTimezone: 'UTC',
+    originalUtcOffsetMinutes: 0,
+  });
+
+  const tracker = await browserTestDb().tracker.findUniqueOrThrow({
+    where: { ownerId_builtinKey: { ownerId: account.id, builtinKey: 'blood_pressure' } },
+  });
+  const repeatedId = randomUUID();
+  await browserTestDb().entry.create({
+    data: {
+      id: repeatedId,
+      ownerId: account.id,
+      trackerId: tracker.id,
+      kind: 'blood_pressure',
+      occurredAt: new Date('2026-10-25T00:30:00.000Z'),
+      originalTimezone: 'Europe/Vienna',
+      originalUtcOffsetMinutes: 120,
+      systolicMmhg: 145,
+      diastolicMmhg: 90,
+    },
+  });
+  await vienna.getByRole('button', { name: 'Refresh', exact: true }).click();
+  const repeated = vienna.getByRole('listitem').filter({ hasText: '145/90 mmHg' });
+  await repeated.getByRole('button', { name: 'Edit' }).click();
+  await expect(vienna.getByLabel('Measurement date and time', { exact: true })).toHaveValue(
+    '2026-10-25T02:30',
+  );
+  await expect(vienna.getByLabel('Measurement date and time', { exact: true })).toBeDisabled();
+  await vienna.getByLabel('Systolic (mmHg)').fill('146');
+  const repeatedResponse = vienna.waitForResponse(
+    (response) =>
+      response.request().method() === 'PUT' &&
+      response.url().endsWith(`/api/v1/entries/${repeatedId}`),
+  );
+  await vienna.getByRole('button', { name: 'Save changes' }).click();
+  const repeatedUpdate = await repeatedResponse;
+  expect(repeatedUpdate.status()).toBe(200);
+  expect(BloodPressureEntrySchema.parse(await repeatedUpdate.json())).toMatchObject({
+    occurredAt: '2026-10-25T00:30:00.000Z',
+    originalTimezone: 'Europe/Vienna',
+    originalUtcOffsetMinutes: 120,
+    systolicMmhg: 146,
+  });
+
+  await viennaContext.close();
+  await utcContext.close();
+});
+
 test('preserves entered values when the session expires during save', async ({ browser }) => {
   const account = await createBrowserAccount('diary-expired');
   const context = await newIsolatedContext(browser);
@@ -80,6 +238,179 @@ test('preserves entered values when the session expires during save', async ({ b
   await expect(page.getByLabel('Diastolic (mmHg)')).toHaveValue('79');
   await expect(page.getByRole('link', { name: 'Open sign in in a new tab' })).toBeVisible();
   await context.close();
+});
+
+test('retries a lost create response with the same identifier and payload', async ({ browser }) => {
+  const account = await createBrowserAccount('diary-create-replay');
+  const context = await newIsolatedContext(browser);
+  const page = await context.newPage();
+  await signIn(page, account);
+
+  const requests: unknown[] = [];
+  await page.route('**/api/v1/entries', async (route) => {
+    if (route.request().method() === 'POST') {
+      requests.push(route.request().postDataJSON() as unknown);
+      if (requests.length === 1) {
+        const response = await route.fetch();
+        expect(response.status()).toBe(201);
+        await route.abort();
+        return;
+      }
+      if (requests.length === 2) {
+        await route.fulfill({
+          status: 403,
+          json: { code: 'forbidden_origin', message: 'The request origin was rejected.' },
+        });
+        return;
+      }
+    }
+    await route.continue();
+  });
+
+  await page.getByLabel('Systolic (mmHg)').fill('123');
+  await page.getByLabel('Diastolic (mmHg)').fill('79');
+  await page.getByRole('button', { name: 'Save reading' }).click();
+  await expect(page.getByRole('button', { name: 'Retry save' })).toBeVisible();
+  await page.getByRole('button', { name: 'Retry save' }).click();
+  await expect(page.getByText('The request origin was rejected.')).toBeVisible();
+  await expect(page.getByLabel('Systolic (mmHg)')).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Retry save' })).toBeVisible();
+
+  const retryResponse = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' && response.url().endsWith('/api/v1/entries'),
+  );
+  await page.getByRole('button', { name: 'Retry save' }).click();
+  expect((await retryResponse).status()).toBe(200);
+  await expect(page.getByText('Reading saved.', { exact: true })).toBeVisible();
+  expect(requests).toHaveLength(3);
+  expect(requests[1]).toEqual(requests[0]);
+  expect(requests[2]).toEqual(requests[0]);
+  await expect(page.getByRole('listitem').filter({ hasText: '123/79 mmHg' })).toHaveCount(1);
+  await context.close();
+});
+
+test('reconciles an uncertain create after the saved reading changes elsewhere', async ({
+  browser,
+}) => {
+  const account = await createBrowserAccount('diary-create-conflict');
+  const context = await newIsolatedContext(browser);
+  const otherContext = await newIsolatedContext(browser);
+  const page = await context.newPage();
+  const otherPage = await otherContext.newPage();
+  await signIn(page, account);
+  await signIn(otherPage, account);
+
+  let lostResponse = false;
+  await page.route('**/api/v1/entries', async (route) => {
+    if (route.request().method() === 'POST' && !lostResponse) {
+      const response = await route.fetch();
+      expect(response.status()).toBe(201);
+      lostResponse = true;
+      await route.abort();
+      return;
+    }
+    await route.continue();
+  });
+
+  await page.getByLabel('Systolic (mmHg)').fill('128');
+  await page.getByLabel('Diastolic (mmHg)').fill('82');
+  await page.getByLabel('Note (optional)').fill('Keep this proposed note');
+  await page.getByRole('button', { name: 'Save reading' }).click();
+  const form = page.getByRole('region', { name: 'Add a blood-pressure reading' });
+  await expect(form.getByRole('alert')).toContainText('save outcome is uncertain');
+  await expect(page.getByLabel('Systolic (mmHg)')).toBeDisabled();
+
+  await otherPage.getByRole('button', { name: 'Refresh', exact: true }).click();
+  const otherReading = otherPage.getByRole('listitem').filter({ hasText: '128/82 mmHg' });
+  await otherReading.getByRole('button', { name: 'Edit' }).click();
+  await otherPage.getByLabel('Systolic (mmHg)').fill('132');
+  await otherPage.getByRole('button', { name: 'Save changes' }).click();
+  await expect(otherPage.getByText('Reading updated.', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Retry save' }).click();
+  await expect(form.getByRole('alert')).toContainText('needs review');
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(page.getByLabel('Systolic (mmHg)')).toHaveValue('128');
+  await expect(page.getByLabel('Note (optional)')).toHaveValue('Keep this proposed note');
+  await expect(page.getByLabel('Systolic (mmHg)')).toBeDisabled();
+
+  await page.getByRole('button', { name: 'Check saved reading' }).click();
+  await expect(form).toContainText('Saved reading: 132/82 mmHg');
+  await page.getByRole('button', { name: 'Edit saved reading' }).click();
+  await expect(page.getByLabel('Systolic (mmHg)')).toHaveValue('128');
+  await expect(page.getByLabel('Note (optional)')).toHaveValue('Keep this proposed note');
+  await expect(page.getByLabel('Systolic (mmHg)')).toBeEnabled();
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Reading updated.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: '128/82 mmHg' })).toHaveCount(1);
+  await expect(page.getByRole('listitem').filter({ hasText: '132/82 mmHg' })).toHaveCount(0);
+
+  await context.close();
+  await otherContext.close();
+});
+
+test('requires reconciliation and explicit action before starting another reading', async ({
+  browser,
+}) => {
+  const account = await createBrowserAccount('diary-create-deleted');
+  const context = await newIsolatedContext(browser);
+  const otherContext = await newIsolatedContext(browser);
+  const page = await context.newPage();
+  const otherPage = await otherContext.newPage();
+  await signIn(page, account);
+  await signIn(otherPage, account);
+
+  const postedIds: string[] = [];
+  await page.route('**/api/v1/entries', async (route) => {
+    if (route.request().method() === 'POST') {
+      const body: unknown = route.request().postDataJSON();
+      if (typeof body !== 'object' || body === null || !('id' in body)) {
+        throw new Error('The create request did not contain an identifier.');
+      }
+      postedIds.push(String(body.id));
+      if (postedIds.length === 1) {
+        const response = await route.fetch();
+        expect(response.status()).toBe(201);
+        await route.abort();
+        return;
+      }
+    }
+    await route.continue();
+  });
+
+  await page.getByLabel('Systolic (mmHg)').fill('122');
+  await page.getByLabel('Diastolic (mmHg)').fill('78');
+  await page.getByLabel('Note (optional)').fill('Retain these values');
+  await page.getByRole('button', { name: 'Save reading' }).click();
+  await expect(page.getByRole('button', { name: 'Retry save' })).toBeVisible();
+
+  await otherPage.getByRole('button', { name: 'Refresh', exact: true }).click();
+  const saved = otherPage.getByRole('listitem').filter({ hasText: '122/78 mmHg' });
+  otherPage.once('dialog', (dialog) => dialog.accept());
+  await saved.getByRole('button', { name: 'Delete' }).click();
+  await expect(otherPage.getByText('Reading deleted.', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Retry save' }).click();
+  await expect(page.getByRole('button', { name: 'Check saved reading' })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Start a new reading with these values' }),
+  ).toHaveCount(0);
+  await page.getByRole('button', { name: 'Check saved reading' }).click();
+  await expect(page.getByText(/a previous save cannot be ruled out/)).toBeVisible();
+  await page.getByRole('button', { name: 'Start a new reading with these values' }).click();
+  await expect(page.getByText('No new reading has been saved.', { exact: false })).toBeVisible();
+  await expect(page.getByLabel('Systolic (mmHg)')).toHaveValue('122');
+  await expect(page.getByLabel('Note (optional)')).toHaveValue('Retain these values');
+  expect(postedIds).toHaveLength(2);
+  expect(postedIds[0]).toBe(postedIds[1]);
+
+  await page.getByRole('button', { name: 'Save reading' }).click();
+  await expect(page.getByText('Reading saved.', { exact: true })).toBeVisible();
+  expect(postedIds).toHaveLength(3);
+  expect(postedIds[2]).not.toBe(postedIds[0]);
+  await context.close();
+  await otherContext.close();
 });
 
 test('refreshes summaries after entry changes and applies a local date filter', async ({
@@ -108,6 +439,130 @@ test('refreshes summaries after entry changes and applies a local date filter', 
   await context.close();
 });
 
+test('charts span the selected 30 local days for single and boundary readings', async ({
+  browser,
+}) => {
+  const account = await createBrowserAccount('diary-chart-range');
+  const context = await newIsolatedContext(browser, 'Europe/Vienna');
+  const page = await context.newPage();
+  await signIn(page, account);
+  await expect(page.getByText('No blood-pressure readings in this range.')).toBeVisible();
+
+  async function addReading(measuredAtLocal: string): Promise<void> {
+    await page.getByLabel('Systolic (mmHg)').fill('120');
+    await page.getByLabel('Diastolic (mmHg)').fill('80');
+    await page.getByLabel('Pulse (bpm, optional)').fill('60');
+    await page.getByLabel('Measurement date and time', { exact: true }).fill(measuredAtLocal);
+    const response = page.waitForResponse(
+      (result) => result.request().method() === 'POST' && result.url().endsWith('/api/v1/entries'),
+    );
+    await page.getByRole('button', { name: 'Save reading' }).click();
+    expect((await response).status()).toBe(201);
+  }
+
+  await addReading('2026-03-03T12:00:00');
+  await page.getByLabel('From', { exact: true }).fill('2026-03-01');
+  await page.getByLabel('Through', { exact: true }).fill('2026-03-30');
+  await page.getByRole('button', { name: 'Apply range' }).click();
+  await expect(page.getByTestId('dashboard-reading-count')).toHaveText('1');
+
+  const pressure = page.getByRole('img', {
+    name: /Systolic and diastolic blood-pressure readings/,
+  });
+  const pulse = page.getByRole('img', { name: /Pulse readings/ });
+  await expect(pressure.locator('.recharts-scatter-symbol').first()).toBeVisible();
+  await expect(pulse.locator('.recharts-scatter-symbol').first()).toBeVisible();
+  const start = Date.parse('2026-02-28T23:00:00.000Z');
+  const end = Date.parse('2026-03-30T22:00:00.000Z');
+  const singlePosition = (Date.parse('2026-03-03T11:00:00.000Z') - start) / (end - start);
+  await expect
+    .poll(async () => (await chartPointFractions(pressure))[0])
+    .toBeCloseTo(singlePosition, 2);
+  await expect
+    .poll(async () => (await chartPointFractions(pulse))[0])
+    .toBeCloseTo(singlePosition, 2);
+  await expect(pressure.getByText('Mar 1', { exact: true })).toBeVisible();
+  await expect(pressure.getByText('Mar 30', { exact: true })).toBeVisible();
+  await pressure.locator('.recharts-scatter-symbol').first().hover();
+  await expect(pressure.getByText('Measurement time')).toBeVisible();
+
+  await addReading('2026-03-01T00:00:00');
+  await expect(page.getByTestId('dashboard-reading-count')).toHaveText('2');
+  await addReading('2026-03-30T23:59:59');
+  await expect(page.getByTestId('dashboard-reading-count')).toHaveText('3');
+
+  for (const chart of [pressure, pulse]) {
+    await expect(
+      chart.locator('.recharts-scatter').first().locator('.recharts-scatter-symbol'),
+    ).toHaveCount(3);
+    await expect.poll(async () => (await chartPointFractions(chart))[0]).toBeCloseTo(0, 2);
+    await expect
+      .poll(async () => (await chartPointFractions(chart))[1])
+      .toBeCloseTo(singlePosition, 2);
+    await expect.poll(async () => (await chartPointFractions(chart))[2]).toBeCloseTo(1, 2);
+    await expect(chart.locator('.recharts-scatter-line')).toHaveCount(0);
+  }
+
+  await page.getByLabel('From', { exact: true }).fill('2026-03-03');
+  await page.getByLabel('Through', { exact: true }).fill('2026-03-03');
+  await page.getByRole('button', { name: 'Apply range' }).click();
+  await expect(page.getByTestId('dashboard-reading-count')).toHaveText('1');
+  await expect(pressure.getByText('Mar 3', { exact: true })).toBeVisible();
+
+  await page.getByLabel('From', { exact: true }).fill('2026-01-01');
+  await page.getByLabel('Through', { exact: true }).fill('2026-12-31');
+  await page.getByRole('button', { name: 'Apply range' }).click();
+  await expect(page.getByTestId('dashboard-reading-count')).toHaveText('3');
+  await expect(pressure.getByText('Jan 1', { exact: true })).toBeVisible();
+  await expect(pressure.getByText('Dec 31', { exact: true })).toBeVisible();
+  await context.close();
+});
+
+test('labels aggregate chart points with their local calendar date', async ({ browser }) => {
+  const account = await createBrowserAccount('diary-daily-chart');
+  const context = await newIsolatedContext(browser, 'Europe/Vienna');
+  const page = await context.newPage();
+  await signIn(page, account);
+  const tracker = await browserTestDb().tracker.findUniqueOrThrow({
+    where: { ownerId_builtinKey: { ownerId: account.id, builtinKey: 'blood_pressure' } },
+  });
+  await browserTestDb().entry.createMany({
+    data: Array.from({ length: 1001 }, () => ({
+      id: randomUUID(),
+      ownerId: account.id,
+      trackerId: tracker.id,
+      kind: 'blood_pressure' as const,
+      occurredAt: new Date('2026-10-25T00:30:00.000Z'),
+      originalTimezone: 'Europe/Vienna',
+      originalUtcOffsetMinutes: 120,
+      systolicMmhg: 120,
+      diastolicMmhg: 80,
+      pulseBpm: 60,
+    })),
+  });
+  await page.getByLabel('From', { exact: true }).fill('2026-10-01');
+  await page.getByLabel('Through', { exact: true }).fill('2026-10-30');
+  await page.getByRole('button', { name: 'Apply range' }).click();
+  await expect(page.getByTestId('dashboard-reading-count')).toHaveText('1001');
+
+  const chart = page.getByRole('img', {
+    name: /Systolic and diastolic blood-pressure daily averages/,
+  });
+  await expect(chart.locator('.recharts-scatter-symbol').first()).toBeVisible();
+  const start = Date.parse('2026-09-30T22:00:00.000Z');
+  const end = Date.parse('2026-10-30T23:00:00.000Z');
+  const dayStart = Date.parse('2026-10-24T22:00:00.000Z');
+  await expect
+    .poll(async () => (await chartPointFractions(chart))[0])
+    .toBeCloseTo((dayStart - start) / (end - start), 2);
+  await chart.locator('.recharts-scatter-symbol').first().hover();
+  await expect(chart.getByText('Local date (Europe/Vienna)')).toBeVisible();
+  await expect(chart.getByText('Oct 25, 2026')).toBeVisible();
+  await page.getByText('Accessible data table (1 points)').click();
+  await expect(page.getByRole('table')).toContainText('2026-10-25');
+  await context.close();
+});
+
 test('keeps the dashboard keyboard-accessible and usable at a narrow viewport', async ({
   browser,
 }) => {
@@ -116,6 +571,7 @@ test('keeps the dashboard keyboard-accessible and usable at a narrow viewport', 
   const page = await context.newPage();
   await page.setViewportSize({ width: 320, height: 800 });
   await signIn(page, account);
+  await expect(page.getByTestId('dashboard-reading-count')).toHaveText('0');
 
   const presetGroup = page.getByRole('group', { name: 'Quick date ranges' });
   const lastSevenDays = presetGroup.getByRole('button', { name: 'Last 7 days' });
