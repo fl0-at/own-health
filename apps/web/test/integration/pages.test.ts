@@ -152,8 +152,7 @@ describe('authenticated landing page', () => {
     const html = await response.text();
     expect(html).toContain(account.email);
     expect(html).toContain(account.name);
-    // The slice is honest about what does not exist yet.
-    expect(html).toContain('not implemented yet');
+    expect(html).toContain('Add a blood-pressure reading');
   });
 
   it('never puts the session identifier into the document', async () => {

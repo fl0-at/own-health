@@ -8,8 +8,10 @@ packages:
 # TypeScript 7 (unsupported by typescript-eslint).
 catalog:
   '@eslint/js': 10.0.1
+  '@js-temporal/polyfill': 0.5.1
   '@next/eslint-plugin-next': 16.4.6
   '@node-rs/argon2': 2.2.2
+  '@playwright/test': 1.65.1
   '@prisma/adapter-pg': 7.10.1
   '@prisma/client': 7.10.1
   '@types/node': 26.6.6
@@ -27,6 +29,7 @@ catalog:
   pg: 8.23.1
   prettier: 3.10.1
   prisma: 7.10.1
+  recharts: 3.10.0
   react: 19.3.1
   react-dom: 19.3.1
   server-only: 0.0.1

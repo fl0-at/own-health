@@ -2,9 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import {
   DEFAULT_REPORT_TIME_ZONE,
+  getLocalDateRange,
+  getPresetDateRange,
   formatUtcOffset,
   isSupportedTimeZone,
   isValidUtcOffsetMinutes,
+  LocalTimeError,
+  resolveLocalDateTime,
 } from './time';
 import { BUILTIN_TRACKER_KEYS, BUILTIN_TRACKERS, TRACKER_KINDS } from './trackers';
 
@@ -39,6 +43,63 @@ describe('time zones', () => {
       expect(isSupportedTimeZone(name)).toBe(false);
     },
   );
+});
+
+describe('local wall-time resolution', () => {
+  it('resolves an ordinary local time and preserves its offset', () => {
+    expect(resolveLocalDateTime('2026-03-29T03:30:00', 'Europe/Vienna')).toEqual({
+      instant: '2026-03-29T01:30:00.000Z',
+      timeZone: 'Europe/Vienna',
+      utcOffsetMinutes: 120,
+    });
+  });
+
+  it('rejects ambiguous and nonexistent local times rather than choosing an instant', () => {
+    expect(() => resolveLocalDateTime('2026-10-25T02:30:00', 'Europe/Vienna')).toThrowError(
+      expect.objectContaining({ code: 'ambiguous_local_time' }),
+    );
+    expect(() => resolveLocalDateTime('2026-03-29T02:30:00', 'Europe/Vienna')).toThrowError(
+      expect.objectContaining({ code: 'nonexistent_local_time' }),
+    );
+  });
+
+  it('rejects invalid local times and unsupported zones', () => {
+    expect(() => resolveLocalDateTime('2026-02-30T12:00', 'UTC')).toThrowError(
+      new LocalTimeError('invalid_local_time'),
+    );
+    expect(() => resolveLocalDateTime('2026-01-01T12:00', 'Europe/Nowhere')).toThrowError(
+      new LocalTimeError('invalid_time_zone'),
+    );
+  });
+});
+
+describe('local date ranges', () => {
+  it('uses calendar boundaries across 23-hour and 25-hour DST days', () => {
+    expect(getLocalDateRange('2026-03-29', '2026-03-29', 'Europe/Vienna')).toMatchObject({
+      startInclusive: '2026-03-28T23:00:00.000Z',
+      endExclusive: '2026-03-29T22:00:00.000Z',
+    });
+    expect(getLocalDateRange('2026-10-25', '2026-10-25', 'Europe/Vienna')).toMatchObject({
+      startInclusive: '2026-10-24T22:00:00.000Z',
+      endExclusive: '2026-10-25T23:00:00.000Z',
+    });
+  });
+
+  it('includes today and the preceding N-1 calendar days in presets', () => {
+    expect(getPresetDateRange(7, 'Europe/Vienna', '2026-03-29T12:00:00.000Z')).toEqual({
+      fromDate: '2026-03-23',
+      throughDate: '2026-03-29',
+    });
+  });
+
+  it('rejects reversed and overlong ranges', () => {
+    expect(() => getLocalDateRange('2026-03-30', '2026-03-29', 'UTC')).toThrowError(
+      new LocalTimeError('invalid_local_time'),
+    );
+    expect(() => getLocalDateRange('2025-01-01', '2026-01-01', 'UTC')).toThrow(
+      'date_range_too_large',
+    );
+  });
 });
 
 describe('built-in trackers', () => {

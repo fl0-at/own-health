@@ -24,6 +24,8 @@ packages/database/src/generated/
 coverage/
 .vitest/
 .eslintcache
+apps/web/test-results/
+apps/web/playwright-report/
 
 # Native mobile build output (apps/mobile is not implemented yet)
 apps/mobile/android/

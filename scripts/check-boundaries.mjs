@@ -28,7 +28,7 @@ const SERVER_ONLY = [
 const RULES = [
   {
     manifest: 'packages/domain/package.json',
-    allowedRuntime: [],
+    allowedRuntime: ['@js-temporal/polyfill'],
     forbidden: SERVER_ONLY,
   },
   {

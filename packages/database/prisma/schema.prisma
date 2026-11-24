@@ -103,7 +103,7 @@ model Verification {
 }
 
 // ---------------------------------------------------------------------------
-// Diary. Schema only: no service, endpoint or UI uses these tables yet.
+// Diary. Web services currently use the BP tracker and entry tables.
 // Synchronisation tables (devices, mutation receipts, change log, revision
 // counters) are deliberately absent; see docs/adr/0005.
 // ---------------------------------------------------------------------------

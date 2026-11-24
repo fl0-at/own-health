@@ -1,9 +1,22 @@
 import { createDocument, type ZodOpenApiResponseObject } from 'zod-openapi';
 
 import { LoginRequestSchema, LoginResponseSchema, SessionResponseSchema } from './auth';
+import {
+  BloodPressureEntrySchema,
+  BloodPressureTrackerResponseSchema,
+  CreateBloodPressureEntryRequestSchema,
+  DashboardQuerySchema,
+  DashboardResponseSchema,
+  DeleteBloodPressureEntryRequestSchema,
+  EntryListQuerySchema,
+  EntryListResponseSchema,
+  UpdateBloodPressureEntryRequestSchema,
+  VersionConflictResponseSchema,
+} from './diary';
 import { HealthResponseSchema } from './health';
 import { API_V1_PATHS, NO_STORE_CACHE_CONTROL } from './paths';
 import { ProblemSchema } from './problem';
+import * as z from 'zod';
 
 const SESSION_COOKIE_SECURITY = 'sessionCookie';
 
@@ -36,6 +49,7 @@ export function buildOpenApiDocument(): ReturnType<typeof createDocument> {
     tags: [
       { name: 'auth', description: 'Browser session authentication' },
       { name: 'health', description: 'Liveness and readiness probes' },
+      { name: 'diary', description: 'Blood-pressure tracker and entries' },
     ],
     components: {
       securitySchemes: {
@@ -133,6 +147,155 @@ export function buildOpenApiDocument(): ReturnType<typeof createDocument> {
               description: 'Not ready.',
               content: { 'application/json': { schema: HealthResponseSchema } },
             },
+          },
+        },
+      },
+      [API_V1_PATHS.bloodPressureTracker]: {
+        put: {
+          tags: ['diary'],
+          operationId: 'initializeBloodPressureTracker',
+          summary: 'Create or return the owner’s built-in blood-pressure tracker',
+          security: [{ [SESSION_COOKIE_SECURITY]: [] }],
+          responses: {
+            '200': {
+              description: 'The tracker exists after this operation; safe to repeat.',
+              content: { 'application/json': { schema: BloodPressureTrackerResponseSchema } },
+            },
+            '401': problem('No valid browser session.'),
+            '403': problem('Missing or untrusted Origin header.'),
+            '500': problem('Unexpected server error.'),
+          },
+        },
+      },
+      [API_V1_PATHS.bloodPressureDashboard]: {
+        get: {
+          tags: ['diary'],
+          operationId: 'getBloodPressureDashboard',
+          summary: 'Get a consistent, timezone-aware BP summary and chart',
+          security: [{ [SESSION_COOKIE_SECURITY]: [] }],
+          requestParams: { query: DashboardQuerySchema },
+          responses: {
+            '200': {
+              description: 'Summary and chart data for the inclusive local-date range.',
+              content: { 'application/json': { schema: DashboardResponseSchema } },
+            },
+            '400': problem('Invalid query, timezone or date range.'),
+            '401': problem('No valid browser session.'),
+            '409': problem('The built-in tracker has not been initialized.'),
+            '500': problem('Unexpected server error.'),
+          },
+        },
+      },
+      [API_V1_PATHS.entries]: {
+        get: {
+          tags: ['diary'],
+          operationId: 'listBloodPressureEntries',
+          summary: 'List the owner’s BP entries in stable newest-first pages',
+          security: [{ [SESSION_COOKIE_SECURITY]: [] }],
+          requestParams: { query: EntryListQuerySchema },
+          responses: {
+            '200': {
+              description: 'One page, ordered by measurement instant and identifier.',
+              content: { 'application/json': { schema: EntryListResponseSchema } },
+            },
+            '400': problem('Invalid query, timezone or date range.'),
+            '401': problem('No valid browser session.'),
+            '409': problem('The built-in tracker has not been initialized.'),
+          },
+        },
+        post: {
+          tags: ['diary'],
+          operationId: 'createBloodPressureEntry',
+          summary: 'Create a BP entry with a stable client-generated identifier',
+          security: [{ [SESSION_COOKIE_SECURITY]: [] }],
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: CreateBloodPressureEntryRequestSchema } },
+          },
+          responses: {
+            '201': {
+              description: 'Created. Reuse the same entry identifier and payload on retry.',
+              content: { 'application/json': { schema: BloodPressureEntrySchema } },
+            },
+            '200': {
+              description: 'Idempotent replay of the already persisted entry.',
+              content: { 'application/json': { schema: BloodPressureEntrySchema } },
+            },
+            '400': problem('Malformed request or local measurement time.'),
+            '401': problem('No valid browser session.'),
+            '403': problem('Missing or untrusted Origin header.'),
+            '409': problem('Tracker missing or entry identifier reused with different data.'),
+            '413': problem('Request body too large.'),
+            '415': problem('Content-Type is not application/json.'),
+          },
+        },
+      },
+      [API_V1_PATHS.entry]: {
+        get: {
+          tags: ['diary'],
+          operationId: 'getBloodPressureEntry',
+          summary: 'Read one BP entry owned by the current user',
+          security: [{ [SESSION_COOKIE_SECURITY]: [] }],
+          requestParams: { path: z.strictObject({ id: z.uuid() }) },
+          responses: {
+            '200': {
+              description: 'The owned, non-deleted entry.',
+              content: { 'application/json': { schema: BloodPressureEntrySchema } },
+            },
+            '400': problem('Invalid entry identifier.'),
+            '401': problem('No valid browser session.'),
+            '404': problem('The entry does not exist or is not owned by the current user.'),
+          },
+        },
+        put: {
+          tags: ['diary'],
+          operationId: 'updateBloodPressureEntry',
+          summary: 'Update an entry only if its version still matches',
+          security: [{ [SESSION_COOKIE_SECURITY]: [] }],
+          requestParams: { path: z.strictObject({ id: z.uuid() }) },
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: UpdateBloodPressureEntryRequestSchema } },
+          },
+          responses: {
+            '200': {
+              description: 'Updated entry with its incremented version.',
+              content: { 'application/json': { schema: BloodPressureEntrySchema } },
+            },
+            '400': problem('Malformed request or local measurement time.'),
+            '401': problem('No valid browser session.'),
+            '403': problem('Missing or untrusted Origin header.'),
+            '404': problem('The entry does not exist or is not owned by the current user.'),
+            '409': {
+              description: 'Version conflict. The proposal is not applied.',
+              content: { 'application/json': { schema: VersionConflictResponseSchema } },
+            },
+            '413': problem('Request body too large.'),
+            '415': problem('Content-Type is not application/json.'),
+          },
+        },
+        delete: {
+          tags: ['diary'],
+          operationId: 'deleteBloodPressureEntry',
+          summary: 'Soft-delete an entry only if its version still matches',
+          security: [{ [SESSION_COOKIE_SECURITY]: [] }],
+          requestParams: { path: z.strictObject({ id: z.uuid() }) },
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: DeleteBloodPressureEntryRequestSchema } },
+          },
+          responses: {
+            '204': { description: 'Deleted, or already deleted by the matching retry.' },
+            '400': problem('Malformed request.'),
+            '401': problem('No valid browser session.'),
+            '403': problem('Missing or untrusted Origin header.'),
+            '404': problem('The entry does not exist or is not owned by the current user.'),
+            '409': {
+              description: 'Version conflict. The deletion is not applied.',
+              content: { 'application/json': { schema: VersionConflictResponseSchema } },
+            },
+            '413': problem('Request body too large.'),
+            '415': problem('Content-Type is not application/json.'),
           },
         },
       },

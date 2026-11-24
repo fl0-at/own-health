@@ -158,6 +158,28 @@ async function main() {
         process.stdout.write(`\nFAILED: ${title}\n`);
       }
     }
+
+    const browserPort = await freePort();
+    const browserOrigin = `http://127.0.0.1:${browserPort}`;
+    const browserEnv = {
+      ...testEnv,
+      NODE_ENV: 'development',
+      NODE_OPTIONS: [process.env.NODE_OPTIONS, '--conditions=react-server']
+        .filter(Boolean)
+        .join(' '),
+      OWNHEALTH_ORIGIN: browserOrigin,
+      OWNHEALTH_BROWSER_PORT: String(browserPort),
+    };
+    step('Browser: authentication and navigation in Chromium (direct Next.js app)');
+    const browserResult = await run(
+      process.execPath,
+      [path.join(webDir, 'node_modules', '@playwright', 'test', 'cli.js'), 'test'],
+      { cwd: webDir, env: browserEnv },
+    );
+    if (browserResult.code !== 0) {
+      failed = true;
+      process.stdout.write('\nFAILED: Browser authentication and navigation\n');
+    }
   } finally {
     step('Removing the throwaway PostgreSQL');
     await compose('down', '--volumes', '--remove-orphans');

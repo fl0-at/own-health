@@ -1,7 +1,7 @@
 'use client';
 
 import { API_V1_PATHS } from '@ownhealth/contracts';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 
 type Status = 'idle' | 'submitting';
 
@@ -16,8 +16,14 @@ function messageForStatus(status: number): string {
 }
 
 export function LoginForm() {
+  const [hydrated, setHydrated] = useState(false);
   const [status, setStatus] = useState<Status>('idle');
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => setHydrated(true));
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -47,7 +53,11 @@ export function LoginForm() {
   }
 
   return (
-    <form onSubmit={(event) => void onSubmit(event)} noValidate>
+    <form
+      onSubmit={(event) => void onSubmit(event)}
+      aria-busy={!hydrated || status === 'submitting'}
+      noValidate
+    >
       <div className="field">
         <label htmlFor="email">E-mail</label>
         <input id="email" name="email" type="email" autoComplete="username" required />
@@ -65,7 +75,7 @@ export function LoginForm() {
       <p className="error" role="alert" aria-live="assertive">
         {error}
       </p>
-      <button className="button" type="submit" disabled={status === 'submitting'}>
+      <button className="button" type="submit" disabled={!hydrated || status === 'submitting'}>
         {status === 'submitting' ? 'Signing in…' : 'Sign in'}
       </button>
     </form>

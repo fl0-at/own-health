@@ -71,6 +71,9 @@ jobs:
       - name: Rebuild without any secret
         run: pnpm build
 
+      - name: Install Chromium for browser tests
+        run: pnpm --filter @ownhealth/web exec playwright install --with-deps chromium
+
       - name: Integration tests (fresh PostgreSQL 18, migration and runtime roles)
         run: pnpm test:integration
 

@@ -39,6 +39,26 @@ Trackers and entries end to end, on the web only.
 5. UI: entry forms, timeline, tracker management. Then charts with shared aggregation
    rules and accessible tables (SPEC §9).
 
+## Active delivery — Blood-pressure web diary
+
+The approved current delivery narrows milestone 2 to BP entries, dashboard, charts and
+date filters. It does not remove other tracker, export or Android requirements from the
+long-term specification.
+
+- **Checkpoint 0 — done:** corrected the ADR-0004 layout comment and added Playwright auth
+  coverage against the direct Next.js app and a disposable PostgreSQL database.
+- **Checkpoint 1 — done:** BP tracker initialization, entry API/form/history and
+  PostgreSQL behavior.
+- **Checkpoint 2 — done:** timezone-aware date selection, exact dashboard summaries,
+  bounded raw/daily-aggregate charts, accessible data table and browser refresh/filter
+  coverage.
+- **Checkpoint 3 — done:** responsive and keyboard-accessibility checks, user-facing BP
+  diary guidance, corrected project status and final verification.
+
+The database stores measurement instants in UTC. The UI uses the browser's IANA timezone
+for entry input, display and date filtering, and preserves each entry's original zone and
+offset. The Caddy HTTPS smoke suite remains distinct from the direct-app browser suite.
+
 ## Milestone 3 — Android offline diary
 
 Starts with ADR 0007: a development build on a real device, SQLite migrations, one entry

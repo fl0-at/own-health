@@ -1,3 +1,5 @@
+import { Temporal } from '@js-temporal/polyfill';
+
 /**
  * Time metadata rules. Instants are stored in UTC; each entry additionally
  * keeps the original IANA time zone and UTC offset for faithful display.
@@ -11,6 +13,37 @@ export const MAX_UTC_OFFSET_MINUTES = 840;
 export const TIME_ZONE_MAX_LENGTH = 64;
 
 export const DEFAULT_REPORT_TIME_ZONE = 'Europe/Vienna';
+export const DEFAULT_UI_TIME_ZONE = 'UTC';
+export const MAX_DATE_RANGE_DAYS = 365;
+
+const LOCAL_DATE_TIME_SYNTAX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?$/;
+
+export type LocalTimeErrorCode =
+  | 'invalid_local_time'
+  | 'invalid_time_zone'
+  | 'ambiguous_local_time'
+  | 'nonexistent_local_time'
+  | 'unsupported_utc_offset';
+
+export class LocalTimeError extends Error {
+  constructor(readonly code: LocalTimeErrorCode) {
+    super(code);
+    this.name = 'LocalTimeError';
+  }
+}
+
+export interface ResolvedLocalDateTime {
+  readonly instant: string;
+  readonly timeZone: string;
+  readonly utcOffsetMinutes: number;
+}
+
+export interface LocalDateRange {
+  readonly fromDate: string;
+  readonly throughDate: string;
+  readonly startInclusive: string;
+  readonly endExclusive: string;
+}
 
 export function isValidUtcOffsetMinutes(value: number): boolean {
   return (
@@ -47,4 +80,133 @@ export function isSupportedTimeZone(name: string): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Resolves a browser-local wall time without guessing across DST transitions.
+ * The returned instant is UTC; the original zone and offset are retained.
+ */
+export function resolveLocalDateTime(
+  localDateTime: string,
+  timeZone: string,
+): ResolvedLocalDateTime {
+  if (!LOCAL_DATE_TIME_SYNTAX.test(localDateTime)) {
+    throw new LocalTimeError('invalid_local_time');
+  }
+  if (!isSupportedTimeZone(timeZone)) {
+    throw new LocalTimeError('invalid_time_zone');
+  }
+
+  let local: Temporal.PlainDateTime;
+  try {
+    local = Temporal.PlainDateTime.from(localDateTime, { overflow: 'reject' });
+  } catch (error) {
+    if (error instanceof RangeError) {
+      throw new LocalTimeError('invalid_local_time');
+    }
+    throw error;
+  }
+
+  let zoned: Temporal.ZonedDateTime;
+  try {
+    zoned = local.toZonedDateTime(timeZone, { disambiguation: 'reject' });
+  } catch (error) {
+    if (!(error instanceof RangeError)) {
+      throw error;
+    }
+
+    const earlier = local.toZonedDateTime(timeZone, { disambiguation: 'earlier' });
+    const later = local.toZonedDateTime(timeZone, { disambiguation: 'later' });
+    const earlierMatches = earlier.toPlainDateTime().equals(local);
+    const laterMatches = later.toPlainDateTime().equals(local);
+    if (earlierMatches && laterMatches && earlier.epochNanoseconds !== later.epochNanoseconds) {
+      throw new LocalTimeError('ambiguous_local_time');
+    }
+    throw new LocalTimeError('nonexistent_local_time');
+  }
+
+  const offsetNanoseconds = zoned.offsetNanoseconds;
+  if (offsetNanoseconds % 60_000_000_000 !== 0) {
+    throw new LocalTimeError('unsupported_utc_offset');
+  }
+  const utcOffsetMinutes = offsetNanoseconds / 60_000_000_000;
+  if (!isValidUtcOffsetMinutes(utcOffsetMinutes)) {
+    throw new LocalTimeError('unsupported_utc_offset');
+  }
+
+  return {
+    instant: zoned.toInstant().toString({ fractionalSecondDigits: 3 }),
+    timeZone,
+    utcOffsetMinutes,
+  };
+}
+
+/** Converts a UTC instant to a `datetime-local` value in the requested zone. */
+export function formatLocalDateTime(instant: string, timeZone: string): string {
+  if (!isSupportedTimeZone(timeZone)) {
+    throw new LocalTimeError('invalid_time_zone');
+  }
+  return Temporal.Instant.from(instant)
+    .toZonedDateTimeISO(timeZone)
+    .toPlainDateTime()
+    .toString({ smallestUnit: 'second' });
+}
+
+/** Returns the half-open UTC interval for inclusive local calendar dates. */
+export function getLocalDateRange(
+  fromDate: string,
+  throughDate: string,
+  timeZone: string,
+): LocalDateRange {
+  if (!isSupportedTimeZone(timeZone)) {
+    throw new LocalTimeError('invalid_time_zone');
+  }
+
+  let from: Temporal.PlainDate;
+  let through: Temporal.PlainDate;
+  try {
+    from = Temporal.PlainDate.from(fromDate, { overflow: 'reject' });
+    through = Temporal.PlainDate.from(throughDate, { overflow: 'reject' });
+  } catch (error) {
+    if (error instanceof RangeError) {
+      throw new LocalTimeError('invalid_local_time');
+    }
+    throw error;
+  }
+
+  const days = from.until(through, { largestUnit: 'day' }).days + 1;
+  if (days < 1) {
+    throw new LocalTimeError('invalid_local_time');
+  }
+  if (days > MAX_DATE_RANGE_DAYS) {
+    throw new RangeError('date_range_too_large');
+  }
+
+  const start = from.toZonedDateTime({ timeZone }).startOfDay().toInstant();
+  const end = through.add({ days: 1 }).toZonedDateTime({ timeZone }).startOfDay().toInstant();
+  return {
+    fromDate: from.toString(),
+    throughDate: through.toString(),
+    startInclusive: start.toString({ fractionalSecondDigits: 3 }),
+    endExclusive: end.toString({ fractionalSecondDigits: 3 }),
+  };
+}
+
+/** Presets include today and the preceding `days - 1` local calendar days. */
+export function getPresetDateRange(
+  days: number,
+  timeZone: string,
+  now: string = Temporal.Now.instant().toString(),
+): Pick<LocalDateRange, 'fromDate' | 'throughDate'> {
+  if (!Number.isInteger(days) || days < 1 || days > MAX_DATE_RANGE_DAYS) {
+    throw new RangeError('days is outside the supported range');
+  }
+  if (!isSupportedTimeZone(timeZone)) {
+    throw new LocalTimeError('invalid_time_zone');
+  }
+  const today = Temporal.Instant.from(now).toZonedDateTimeISO(timeZone).toPlainDate();
+  return {
+    fromDate: today.subtract({ days: days - 1 }).toString(),
+    throughDate: today.toString(),
+  };
 }

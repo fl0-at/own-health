@@ -2,17 +2,17 @@
 
 **Your health. Your data.**
 
-OwnHealth is a private, self-hosted personal health diary: blood pressure, weight,
-cigarettes and custom trackers, with a web UI, a companion Android app that works offline,
-and reports for your GP. It runs on your own machine with Docker Compose. No subscription,
-no analytics, no third-party services.
+OwnHealth is a private, self-hosted personal health diary. The current release provides a
+blood-pressure diary and dashboard in the web UI. Other trackers, an offline Android app and
+GP reports remain planned. OwnHealth runs on your own machine with Docker Compose. No
+subscription, no analytics, no third-party services.
 
 It is a diary, not a medical device: it records what you enter and never diagnoses.
 
-> **Status: foundation only.** Today you can deploy OwnHealth, create the account, and sign
-> in and out. There are **no diary features yet** — no trackers, entries, charts, reports,
-> synchronisation or Android app. [`docs/STATUS.md`](docs/STATUS.md) lists exactly what is
-> implemented, what was verified and how, and what is deferred.
+> **Status: BP web diary available.** You can add, edit and delete blood-pressure readings,
+> review history, and view timezone-aware summaries and charts. Other trackers, reports,
+> synchronisation and the Android app are not implemented. See the [BP diary guide](docs/blood-pressure-diary.md)
+> and [`docs/STATUS.md`](docs/STATUS.md) for what is implemented, verified and deferred.
 
 ## Run it
 
@@ -41,11 +41,14 @@ pnpm install --frozen-lockfile
 pnpm generate               # Prisma Client; generated, never committed
 pnpm lint && pnpm typecheck && pnpm check:boundaries && pnpm test:unit
 pnpm build && pnpm check:bundle
-pnpm test:integration       # starts a throwaway PostgreSQL 18 in Docker
+pnpm --filter @ownhealth/web exec playwright install chromium  # once, for local browser tests
+pnpm test:integration       # throwaway PostgreSQL 18 + HTTP and direct-app browser tests
 pnpm test:compose           # builds and exercises the real deployment over HTTPS
 ```
 
 `pnpm verify` runs everything except `test:compose`.
+The Playwright suite uses the Next.js app directly over loopback HTTP; `test:compose`
+separately exercises the deployed Caddy stack over verified HTTPS.
 
 To run the web application locally, open a shell that has a throwaway, migrated database
 configured, create an account in it, and start the development server:
@@ -75,6 +78,7 @@ The database, including that account, is removed when the shell exits.
 
 - [`docs/SPEC.md`](docs/SPEC.md) — the specification; the source of truth
 - [`docs/STATUS.md`](docs/STATUS.md) — implemented, verified, deferred
+- [`docs/blood-pressure-diary.md`](docs/blood-pressure-diary.md) — using the BP diary and dashboard
 - [`docs/implementation-plan.md`](docs/implementation-plan.md) — milestones and next steps
 - [`docs/adr/`](docs/adr) — architecture decisions and their consequences
 - [`docs/threat-model.md`](docs/threat-model.md) — threats, controls, residual risks

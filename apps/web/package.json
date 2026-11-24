@@ -11,6 +11,7 @@
     "typecheck": "next typegen && tsc --noEmit -p tsconfig.json",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
+    "test:browser": "playwright test",
     "admin": "tsx --conditions=react-server src/cli/admin.ts"
   },
   "dependencies": {
@@ -22,11 +23,13 @@
     "next": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "recharts": "catalog:",
     "server-only": "catalog:",
     "tsx": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@playwright/test": "catalog:",
     "@types/node": "catalog:",
     "@types/pg": "catalog:",
     "@types/react": "catalog:",

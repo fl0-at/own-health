@@ -6,8 +6,8 @@ import './globals.css';
 
 // Cache Components is enabled, but this application has no static shell:
 // every document is rendered per request. That is required for the
-// nonce-based Content Security Policy and lets session checks answer with a
-// real HTTP redirect before any HTML is sent. See docs/adr/0004.
+// nonce-based Content Security Policy. With Cache Components, an invalid
+// cookie can receive a streamed redirect in a 200 response. See docs/adr/0004.
 export const instant = false;
 
 export const metadata: Metadata = {
