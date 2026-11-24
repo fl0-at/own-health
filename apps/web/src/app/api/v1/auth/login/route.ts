@@ -1,0 +1,57 @@
+import {
+  API_V1_PATHS,
+  LOGIN_REQUEST_MAX_BYTES,
+  LoginRequestSchema,
+  type LoginResponse,
+} from '@ownhealth/contracts';
+
+import { authContextFromHeaders, signIn } from '@/server/auth/session-service';
+import { apiRoute } from '@/server/http/api-route';
+import { readJsonBody } from '@/server/http/body';
+import { hasTrustedOrigin } from '@/server/http/origin';
+import { jsonResponse, problemResponse } from '@/server/http/responses';
+import { log } from '@/server/logging/logger';
+
+const ROUTE = API_V1_PATHS.authLogin;
+
+const BODY_ERROR_STATUS = {
+  unsupported_media_type: 415,
+  payload_too_large: 413,
+  invalid_request: 400,
+} as const;
+
+export const POST = apiRoute(ROUTE, async (request) => {
+  if (!hasTrustedOrigin(request)) {
+    log('warn', 'auth.origin.rejected', { route: ROUTE });
+    return problemResponse('forbidden_origin', 403);
+  }
+
+  const body = await readJsonBody(request, LOGIN_REQUEST_MAX_BYTES);
+  if (!body.ok) {
+    return problemResponse(body.error, BODY_ERROR_STATUS[body.error]);
+  }
+  const credentials = LoginRequestSchema.safeParse(body.value);
+  if (!credentials.success) {
+    return problemResponse('invalid_request', 400);
+  }
+
+  const result = await signIn(credentials.data, authContextFromHeaders(request.headers));
+  switch (result.kind) {
+    case 'signed_in': {
+      log('info', 'auth.login.succeeded', { route: ROUTE });
+      const responseBody: LoginResponse = { user: result.user };
+      return jsonResponse(responseBody, 200, { setCookies: result.setCookies });
+    }
+    case 'invalid_credentials':
+      log('warn', 'auth.login.rejected', { route: ROUTE });
+      return problemResponse('invalid_credentials', 401);
+    case 'rate_limited':
+      log('warn', 'auth.login.rate_limited', { route: ROUTE });
+      return problemResponse('rate_limited', 429, {
+        headers: { 'Retry-After': String(result.retryAfterSeconds) },
+      });
+    case 'failed':
+      log('error', 'request.failed', { route: ROUTE, status: result.status });
+      return problemResponse('internal_error', 500);
+  }
+});

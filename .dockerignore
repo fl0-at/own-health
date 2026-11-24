@@ -1,0 +1,23 @@
+# Keep the build context small and free of secrets and local state.
+**/node_modules
+**/.next
+**/dist
+**/coverage
+**/*.tsbuildinfo
+**/next-env.d.ts
+.git
+.github
+.vscode
+docs
+apps/mobile
+packages/database/src/generated
+
+# Never send local configuration or certificates to the Docker daemon.
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+**/*.pem
+**/*.key
+**/*.crt

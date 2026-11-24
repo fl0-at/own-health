@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+  CHECKPOINT_DISABLE: '1'
+  # Target runtime: the newest Node.js LTS line that Prisma ORM 7 supports.
+  NODE_VERSION: '24.22.3'
+  PNPM_VERSION: '12.23.0'
+
+jobs:
+  verify:
+    name: Lint, types, unit tests, build, PostgreSQL integration tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      # Actions are pinned to commit SHAs; the comment names the release.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install pnpm
+        run: npm install --global "pnpm@${PNPM_VERSION}"
+
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma Client
+        run: pnpm generate
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Formatting
+        run: pnpm format:check
+
+      - name: Type check
+        run: pnpm typecheck
+
+      - name: Package boundaries
+        run: pnpm check:boundaries
+
+      - name: Unit tests
+        run: pnpm test:unit
+
+      - name: Production build with sentinel secrets in the environment
+        # The build needs no secrets. Sentinels are present only to prove
+        # that nothing from the environment is inlined into client bundles.
+        env:
+          OWNHEALTH_AUTH_SECRET: ci-sentinel-auth-secret-7f3c1a9e5b2d4c68
+          DATABASE_URL: postgresql://ci_sentinel_user:ci-sentinel-db-password-91ae@db.invalid:5432/sentinel
+        run: |
+          pnpm build
+          pnpm check:bundle
+
+      - name: Rebuild without any secret
+        run: pnpm build
+
+      - name: Integration tests (fresh PostgreSQL 18, migration and runtime roles)
+        run: pnpm test:integration
+
+  deployment:
+    name: Container images and Compose smoke test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Build the stack, exercise it over verified HTTPS, restart it, remove it
+        run: node scripts/compose-smoke.mjs

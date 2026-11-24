@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output
+.next/
+dist/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Generated Prisma Client (generated in CI and container builds, never committed)
+packages/database/src/generated/
+
+# Secrets and local configuration. Only .env.example is committed.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+
+# Test and tooling artefacts
+coverage/
+.vitest/
+.eslintcache
+
+# Native mobile build output (apps/mobile is not implemented yet)
+apps/mobile/android/
+apps/mobile/ios/
+apps/mobile/.expo/
+
+# OS and editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

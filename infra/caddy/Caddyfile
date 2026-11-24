@@ -1,0 +1,49 @@
+# OwnHealth reverse proxy.
+#
+# Terminates TLS and forwards everything to the web application. There is no
+# plain-HTTP listener for the application and no caching.
+{
+	# No admin API, no HTTP->HTTPS redirect listener, no telemetry.
+	admin off
+	auto_https disable_redirects
+	persist_config off
+	http_port 8080
+	https_port 8443
+	# HTTP/1.1 and HTTP/2 only: HTTP/3 needs a published UDP port.
+	servers {
+		protocols h1 h2
+	}
+	# The local CA is never installed into any trust store automatically.
+	skip_install_trust
+}
+
+# Container health check only. Bound to the container's loopback interface.
+http://127.0.0.1:8081 {
+	respond /healthz "ok" 200
+	respond 404
+}
+
+https://{$OWNHEALTH_HOSTNAME}:8443 {
+	# Certificate from Caddy's internal CA. Clients must trust its root
+	# certificate explicitly; see docs/operations/local-https.md.
+	tls internal
+
+	request_body {
+		max_size 1MB
+	}
+
+	header {
+		-Server
+		-Via
+		# Enable only for a real hostname. HSTS on "localhost" would also
+		# affect every other local development server on this machine.
+		# Strict-Transport-Security "max-age=31536000"
+	}
+
+	reverse_proxy web:3000 {
+		# The application rate-limits by this header. It is always
+		# overwritten here, so a client cannot choose its own value.
+		header_up X-OwnHealth-Client-IP {remote_host}
+		header_down -Via
+	}
+}

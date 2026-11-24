@@ -1,0 +1,70 @@
+# Implementation plan
+
+Milestones follow `docs/SPEC.md` §15. Each milestone is delivered as small, reviewable
+slices; every slice ends with verification recorded in `docs/STATUS.md`. This file is the
+plan, not a status report.
+
+## Milestone 1 — Foundation
+
+**Slice 1 (done):** workspace and tooling, Prisma schema and initial migration, database
+roles, administrative account creation, login/logout/session, authenticated landing page,
+Compose deployment with local HTTPS, OpenAPI for the implemented endpoints, CI definition,
+ADRs and threat model.
+
+Remaining in milestone 1, in suggested order:
+
+1. **Account recovery and session management in the CLI** — `admin reset-password` and
+   `admin revoke-sessions`. Small, closes the "lost password" gap.
+2. **Backup and restore** (SPEC §12) — documented and tested `pg_dump`/restore to a fresh
+   deployment, an encrypted scheduled-backup example, and what happens to sessions after a
+   restore.
+3. **Run CI for real** — push to a remote, confirm both jobs pass on Node 24, fix what
+   differs from the local runs.
+4. **Update and rollback guide** (SPEC §12).
+5. **Accessibility linting** once `eslint-plugin-jsx-a11y` supports ESLint 10 (ADR 0001).
+
+## Milestone 2 — Web diary
+
+Trackers and entries end to end, on the web only.
+
+1. Contracts and domain rules: tracker and entry schemas, per-kind value validation,
+   unusual-value confirmation, decimal and time-zone handling, fixtures.
+2. One mutation service per operation in `apps/web/src/server`, with explicit owner checks
+   and optimistic concurrency (`version` in the write predicate, affected rows checked).
+   It must be the same service the synchronisation endpoint will call later (SPEC §13).
+3. `/api/v1/trackers` and `/api/v1/entries` with bounded filters and pagination; cross-owner
+   tests with two accounts.
+4. `user_settings` (report time zone, display units); the period representation for
+   manually entered counts (ADR 0005).
+5. UI: entry forms, timeline, tracker management. Then charts with shared aggregation
+   rules and accessible tables (SPEC §9).
+
+## Milestone 3 — Android offline diary
+
+Starts with ADR 0007: a development build on a real device, SQLite migrations, one entry
+with its outbox row committed atomically, process termination and restart. Only then quick
+entry, local charts, retention and secure credentials.
+
+## Milestone 4 — Synchronisation and enrolment
+
+Devices, pairing and device tokens; idempotent mutations with receipts; change log with a
+commit-order-safe per-owner revision; pull, snapshot and conflict handling; LAN HTTPS
+deployment for the phone. This is where the deferred tables of ADR 0005 arrive.
+
+## Milestone 5 — Reports and exports
+
+GP PDF report with containerised Chromium, CSV and versioned JSON export, injection and
+layout tests.
+
+## Milestone 6 — Hardening and release
+
+Restore drill, end-to-end tests, dependency review, operator documentation, optional
+remote-access guide with MFA or passkeys.
+
+## Standing obligations for every slice
+
+- Read the relevant part of `docs/SPEC.md` first; surface conflicts instead of resolving
+  them silently.
+- Check current documentation before adding or upgrading a dependency.
+- New behaviour gets tests; PostgreSQL behaviour is tested on PostgreSQL.
+- Update `docs/STATUS.md`, the threat model and the affected ADRs.

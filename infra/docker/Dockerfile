@@ -1,0 +1,62 @@
+# OwnHealth application images. Build context: repository root.
+#
+#   target web    minimal runtime image of the Next.js standalone server
+#   target tools  one-shot jobs: `prisma migrate deploy` and the admin CLI
+#
+# Nothing here needs a secret: the build runs without DATABASE_URL or any
+# other credential, and no .env file is part of the build context.
+
+ARG NODE_IMAGE=node:24.22.3-trixie-slim@sha256:4d00acb4bcc42c454c4eb801526f7ad7f772ea3bd4fd168c5cc2e384abcbb9d4
+
+# ---------------------------------------------------------------------------
+FROM ${NODE_IMAGE} AS base
+ENV NEXT_TELEMETRY_DISABLED=1 \
+    CHECKPOINT_DISABLE=1 \
+    CI=1
+RUN npm install --global pnpm@12.23.0 && npm cache clean --force
+WORKDIR /repo
+
+# ---------------------------------------------------------------------------
+# Dependencies only, so that source changes do not invalidate this layer.
+FROM base AS deps
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/web/package.json apps/web/
+COPY packages/contracts/package.json packages/contracts/
+COPY packages/database/package.json packages/database/
+COPY packages/domain/package.json packages/domain/
+RUN pnpm install --frozen-lockfile
+
+# ---------------------------------------------------------------------------
+FROM deps AS source
+COPY tsconfig.base.json ./
+COPY packages packages
+COPY apps/web apps/web
+COPY infra/docker/tools-entrypoint.sh infra/docker/tools-entrypoint.sh
+# Prisma Client is generated at build time and never committed.
+RUN pnpm --filter @ownhealth/database generate
+
+# ---------------------------------------------------------------------------
+FROM source AS build
+ENV OWNHEALTH_STANDALONE=1
+RUN pnpm --filter @ownhealth/web build
+
+# ---------------------------------------------------------------------------
+# Migrations and administrative CLI. Contains the Prisma CLI and the
+# migration files, which the web image deliberately does not.
+FROM source AS tools
+ENV NODE_ENV=production
+USER node
+ENTRYPOINT ["sh", "/repo/infra/docker/tools-entrypoint.sh"]
+
+# ---------------------------------------------------------------------------
+FROM ${NODE_IMAGE} AS web
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    HOSTNAME=0.0.0.0 \
+    PORT=3000
+WORKDIR /app
+COPY --from=build --chown=node:node /repo/apps/web/.next/standalone ./
+COPY --from=build --chown=node:node /repo/apps/web/.next/static ./apps/web/.next/static
+USER node
+EXPOSE 3000
+CMD ["node", "apps/web/server.js"]

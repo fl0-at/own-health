@@ -1,0 +1,38 @@
+{
+  "name": "@ownhealth/web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "OwnHealth web UI, /api/v1 Route Handlers and server application services.",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "next typegen && tsc --noEmit -p tsconfig.json",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "admin": "tsx --conditions=react-server src/cli/admin.ts"
+  },
+  "dependencies": {
+    "@node-rs/argon2": "catalog:",
+    "@ownhealth/contracts": "workspace:*",
+    "@ownhealth/database": "workspace:*",
+    "@ownhealth/domain": "workspace:*",
+    "better-auth": "catalog:",
+    "next": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "server-only": "catalog:",
+    "tsx": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/pg": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "pg": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

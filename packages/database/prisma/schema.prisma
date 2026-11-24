@@ -1,0 +1,224 @@
+// OwnHealth server-side data model (Prisma ORM 7, PostgreSQL).
+//
+// - The connection URL is NOT configured here. Prisma CLI commands read
+//   MIGRATION_DATABASE_URL through prisma.config.ts; the application passes
+//   DATABASE_URL (least-privilege role) to the driver adapter at runtime.
+// - CHECK constraints and privilege statements cannot be expressed in this
+//   file. They live as reviewed SQL in prisma/migrations and are covered by
+//   PostgreSQL integration tests.
+// - Generated types are internal. They are not API contracts and not runtime
+//   validation; see packages/contracts.
+
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  runtime                = "nodejs"
+  moduleFormat           = "esm"
+  generatedFileExtension = "ts"
+  importFileExtension    = ""
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Authentication. Table shapes follow the Better Auth 1.7 core schema; names
+// are mapped to snake_case. The password hash (Argon2id, PHC string) lives in
+// auth_accounts.password, not on users.
+// ---------------------------------------------------------------------------
+
+model User {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false) @map("email_verified")
+  image         String?
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  sessions Session[]
+  accounts Account[]
+  trackers Tracker[]
+  entries  Entry[]
+
+  @@map("users")
+}
+
+/// Browser sessions. `token` is the opaque server-side session identifier.
+model Session {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  token     String   @unique
+  userId    String   @map("user_id") @db.Uuid
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("browser_sessions")
+}
+
+/// One authentication method of a user. Only the `credential` provider is
+/// used; the OAuth token columns are required by the library schema and stay
+/// NULL.
+model Account {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountId             String    @map("account_id")
+  providerId            String    @map("provider_id")
+  userId                String    @map("user_id") @db.Uuid
+  accessToken           String?   @map("access_token")
+  refreshToken          String?   @map("refresh_token")
+  idToken               String?   @map("id_token")
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at") @db.Timestamptz(3)
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at") @db.Timestamptz(3)
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+  @@map("auth_accounts")
+}
+
+/// Required by the library schema. No enabled flow writes to it in this slice
+/// (no e-mail verification, no e-mail password reset).
+model Verification {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  identifier String
+  value      String
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([identifier])
+  @@map("auth_verifications")
+}
+
+// ---------------------------------------------------------------------------
+// Diary. Schema only: no service, endpoint or UI uses these tables yet.
+// Synchronisation tables (devices, mutation receipts, change log, revision
+// counters) are deliberately absent; see docs/adr/0005.
+// ---------------------------------------------------------------------------
+
+/// Value shape of a tracker. Mirrors TRACKER_KINDS in packages/domain.
+enum TrackerKind {
+  blood_pressure
+  numeric
+  count
+  duration
+
+  @@map("tracker_kind")
+}
+
+/// Mirrors BUILTIN_TRACKER_KEYS in packages/domain.
+enum BuiltinTracker {
+  blood_pressure
+  cigarettes
+  weight
+  sleep_duration
+  coffee
+
+  @@map("builtin_tracker")
+}
+
+enum BloodPressureArm {
+  left
+  right
+
+  @@map("blood_pressure_arm")
+}
+
+enum BloodPressurePosture {
+  sitting
+  standing
+  lying
+
+  @@map("blood_pressure_posture")
+}
+
+model Tracker {
+  /// Generated by the client so that trackers can be created offline.
+  id                  String          @id @db.Uuid
+  ownerId             String          @map("owner_id") @db.Uuid
+  /// Immutable once entries exist (enforced by the entries foreign key).
+  kind                TrackerKind
+  builtinKey          BuiltinTracker? @map("builtin_key")
+  name                String
+  /// Canonical storage unit label, e.g. "kg". Display units come later.
+  unit                String?
+  displayPrecision    Int?            @map("display_precision") @db.SmallInt
+  /// Optional non-clinical input bounds. Never used to clamp a reading.
+  inputMin            Decimal?        @map("input_min") @db.Decimal(18, 6)
+  inputMax            Decimal?        @map("input_max") @db.Decimal(18, 6)
+  configSchemaVersion Int             @default(1) @map("config_schema_version") @db.SmallInt
+  archivedAt          DateTime?       @map("archived_at") @db.Timestamptz(3)
+  /// Optimistic-concurrency version of this row.
+  version             Int             @default(1)
+  createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  owner   User    @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  entries Entry[]
+
+  /// Target of the entries foreign key: an entry can only reference a tracker
+  /// of the same owner and the same kind.
+  @@unique([id, ownerId, kind])
+  /// At most one tracker per built-in key and owner (NULL keys are distinct).
+  @@unique([ownerId, builtinKey])
+  @@index([ownerId, archivedAt])
+  @@map("trackers")
+}
+
+model Entry {
+  /// Generated by the client so that entries can be created offline.
+  id                       String      @id @db.Uuid
+  ownerId                  String      @map("owner_id") @db.Uuid
+  trackerId                String      @map("tracker_id") @db.Uuid
+  /// Copy of the tracker kind; lets a CHECK constraint validate the value columns.
+  kind                     TrackerKind
+  /// Measurement instant (UTC). Independent of created_at / updated_at.
+  occurredAt               DateTime    @map("occurred_at") @db.Timestamptz(3)
+  /// IANA time zone in effect where the measurement was taken.
+  originalTimezone         String      @map("original_timezone")
+  originalUtcOffsetMinutes Int         @map("original_utc_offset_minutes") @db.SmallInt
+  valueSchemaVersion       Int         @default(1) @map("value_schema_version") @db.SmallInt
+
+  // kind = blood_pressure
+  systolicMmhg    Int?                  @map("systolic_mmhg") @db.SmallInt
+  diastolicMmhg   Int?                  @map("diastolic_mmhg") @db.SmallInt
+  pulseBpm        Int?                  @map("pulse_bpm") @db.SmallInt
+  arm             BloodPressureArm?
+  posture         BloodPressurePosture?
+  // kind = numeric (exact decimal in the tracker's canonical unit)
+  numericValue    Decimal?              @map("numeric_value") @db.Decimal(18, 6)
+  // kind = count
+  countValue      Int?                  @map("count_value")
+  // kind = duration
+  durationSeconds Int?                  @map("duration_seconds")
+
+  note                 String?
+  /// Groups paired readings of one measurement session. Not a browser session.
+  measurementSessionId String?   @map("measurement_session_id") @db.Uuid
+  /// Optimistic-concurrency version of this row.
+  version              Int       @default(1)
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// Deletion marker. Rows are kept so that deletions can be replicated later.
+  deletedAt            DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  owner   User    @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  tracker Tracker @relation(fields: [trackerId, ownerId, kind], references: [id, ownerId, kind], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([ownerId, trackerId, occurredAt(sort: Desc), id])
+  @@index([ownerId, occurredAt(sort: Desc), id])
+  @@index([ownerId, measurementSessionId])
+  @@map("entries")
+}

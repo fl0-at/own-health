@@ -1,0 +1,171 @@
+# OwnHealth deployment: web application, reverse proxy and PostgreSQL.
+#
+#   docker compose --env-file .env -f infra/compose.yaml up -d --build --wait
+#
+# Read docs/operations/first-run.md first. Properties this file guarantees:
+#   - PostgreSQL and the web application publish no host port. They sit on an
+#     internal network that has no route to the outside.
+#   - The only published port is the HTTPS port of the reverse proxy, bound to
+#     the loopback interface unless OWNHEALTH_BIND_ADDRESS says otherwise.
+#   - Migrations are applied by a one-shot container, with the migration
+#     role, and must succeed before the web application starts.
+#   - No credential has a default value.
+name: ownhealth
+
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+x-tools-image: &tools-image
+  image: ownhealth-tools:local
+  build:
+    context: ..
+    dockerfile: infra/docker/Dockerfile
+    target: tools
+
+services:
+  db:
+    <<: *hardening
+    image: postgres:18.7-trixie@sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b
+    restart: unless-stopped
+    # Run as the postgres user from the start instead of root-then-drop.
+    user: postgres
+    environment:
+      POSTGRES_DB: ownhealth
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${OWNHEALTH_DB_SUPERUSER_PASSWORD:?set OWNHEALTH_DB_SUPERUSER_PASSWORD in .env}
+      OWNHEALTH_DB_MIGRATOR_PASSWORD: ${OWNHEALTH_DB_MIGRATOR_PASSWORD:?set OWNHEALTH_DB_MIGRATOR_PASSWORD in .env}
+      OWNHEALTH_DB_APP_PASSWORD: ${OWNHEALTH_DB_APP_PASSWORD:?set OWNHEALTH_DB_APP_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/postgresql
+      - ./postgres/initdb:/docker-entrypoint-initdb.d:ro
+    networks:
+      - backend
+    healthcheck:
+      # TCP check: stays unhealthy until first-run initialisation has finished.
+      test: ['CMD-SHELL', 'pg_isready --host 127.0.0.1 --username postgres --dbname ownhealth']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+
+  migrate:
+    <<: [*hardening, *tools-image]
+    command: ['migrate']
+    restart: 'no'
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      # Migration role: owns the schema, used by nothing else.
+      MIGRATION_DATABASE_URL: postgresql://ownhealth_migrator:${OWNHEALTH_DB_MIGRATOR_PASSWORD:?set OWNHEALTH_DB_MIGRATOR_PASSWORD in .env}@db:5432/ownhealth
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - backend
+
+  web:
+    <<: *hardening
+    image: ownhealth-web:local
+    build:
+      context: ..
+      dockerfile: infra/docker/Dockerfile
+      target: web
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/apps/web/.next/cache:uid=1000,gid=1000
+    environment:
+      # Runtime role: DML only, no DDL.
+      DATABASE_URL: postgresql://ownhealth_app:${OWNHEALTH_DB_APP_PASSWORD:?set OWNHEALTH_DB_APP_PASSWORD in .env}@db:5432/ownhealth
+      OWNHEALTH_ORIGIN: ${OWNHEALTH_ORIGIN:?set OWNHEALTH_ORIGIN in .env}
+      OWNHEALTH_AUTH_SECRET: ${OWNHEALTH_AUTH_SECRET:?set OWNHEALTH_AUTH_SECRET in .env}
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - backend
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/v1/health/ready').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  caddy:
+    <<: *hardening
+    image: ownhealth-caddy:local
+    build:
+      context: .
+      dockerfile: docker/caddy.Dockerfile
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      OWNHEALTH_HOSTNAME: ${OWNHEALTH_HOSTNAME:?set OWNHEALTH_HOSTNAME in .env}
+    ports:
+      # The only published port. Loopback by default.
+      - '${OWNHEALTH_BIND_ADDRESS:-127.0.0.1}:${OWNHEALTH_HTTPS_PORT:?set OWNHEALTH_HTTPS_PORT in .env}:8443'
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+    networks:
+      - edge
+      - backend
+    healthcheck:
+      test: ['CMD', 'wget', '--quiet', '--spider', 'http://127.0.0.1:8081/healthz']
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  # Administrative CLI. Not started by `up`; run it explicitly:
+  #   docker compose --env-file .env -f infra/compose.yaml run --rm admin create-user
+  admin:
+    <<: [*hardening, *tools-image]
+    profiles:
+      - admin
+    entrypoint: ['sh', '/repo/infra/docker/tools-entrypoint.sh', 'admin']
+    restart: 'no'
+    read_only: true
+    tmpfs:
+      - /tmp
+    stdin_open: true
+    tty: true
+    environment:
+      DATABASE_URL: postgresql://ownhealth_app:${OWNHEALTH_DB_APP_PASSWORD:?set OWNHEALTH_DB_APP_PASSWORD in .env}@db:5432/ownhealth
+      OWNHEALTH_ORIGIN: ${OWNHEALTH_ORIGIN:?set OWNHEALTH_ORIGIN in .env}
+      OWNHEALTH_AUTH_SECRET: ${OWNHEALTH_AUTH_SECRET:?set OWNHEALTH_AUTH_SECRET in .env}
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - backend
+
+networks:
+  # No route to the outside: containers on it cannot make outbound requests
+  # and cannot be reached from the host.
+  backend:
+    internal: true
+  # Carries only the published HTTPS port of the reverse proxy.
+  edge: {}
+
+volumes:
+  db-data:
+  caddy-data:
+  caddy-config:

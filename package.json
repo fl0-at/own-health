@@ -1,0 +1,38 @@
+{
+  "name": "ownhealth",
+  "version": "0.0.0",
+  "private": true,
+  "description": "OwnHealth - Your health. Your data. A private, self-hosted personal health diary.",
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": "^24.11.0 || ^26.12.0",
+    "pnpm": "12.23.0"
+  },
+  "scripts": {
+    "generate": "pnpm --filter @ownhealth/database generate",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm -r typecheck",
+    "test:unit": "pnpm -r test:unit",
+    "build": "pnpm --filter @ownhealth/web build",
+    "openapi": "pnpm --filter @ownhealth/contracts openapi",
+    "check:boundaries": "node scripts/check-boundaries.mjs",
+    "check:bundle": "node scripts/check-client-bundle.mjs",
+    "test:integration": "node scripts/run-integration.mjs",
+    "test:compose": "node scripts/compose-smoke.mjs",
+    "verify": "pnpm generate && pnpm lint && pnpm format:check && pnpm typecheck && pnpm check:boundaries && pnpm test:unit && pnpm build && pnpm check:bundle && pnpm test:integration"
+  },
+  "devDependencies": {
+    "@eslint/js": "catalog:",
+    "@next/eslint-plugin-next": "catalog:",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "eslint-plugin-react-hooks": "catalog:",
+    "globals": "catalog:",
+    "prettier": "catalog:",
+    "typescript": "catalog:",
+    "typescript-eslint": "catalog:"
+  }
+}

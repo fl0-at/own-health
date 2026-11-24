@@ -1,0 +1,33 @@
+# Development and test database ONLY. Never use this file for a deployment.
+#
+# It differs from infra/compose.yaml on purpose:
+#   - PostgreSQL is published on the loopback interface so that tests running
+#     on the host can reach it. The deployment file never publishes it.
+#   - Data lives in tmpfs and disappears with the container.
+#
+# No credential has a default: scripts/run-integration.mjs generates random
+# passwords for every run and passes them through the environment.
+name: ownhealth-dev
+
+services:
+  db:
+    image: postgres:18.7-trixie@sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b
+    environment:
+      POSTGRES_DB: ownhealth
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${OWNHEALTH_DB_SUPERUSER_PASSWORD:?set OWNHEALTH_DB_SUPERUSER_PASSWORD}
+      OWNHEALTH_DB_MIGRATOR_PASSWORD: ${OWNHEALTH_DB_MIGRATOR_PASSWORD:?set OWNHEALTH_DB_MIGRATOR_PASSWORD}
+      OWNHEALTH_DB_APP_PASSWORD: ${OWNHEALTH_DB_APP_PASSWORD:?set OWNHEALTH_DB_APP_PASSWORD}
+    ports:
+      - '127.0.0.1:${OWNHEALTH_DEV_DB_PORT:-54329}:5432'
+    tmpfs:
+      - /var/lib/postgresql
+    volumes:
+      - ./postgres/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # TCP check: the temporary server used during initialisation only
+      # listens on a socket, so this stays unhealthy until init has finished.
+      test: ['CMD-SHELL', 'pg_isready --host 127.0.0.1 --username postgres --dbname ownhealth']
+      interval: 2s
+      timeout: 3s
+      retries: 30
