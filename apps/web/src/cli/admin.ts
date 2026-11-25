@@ -2,6 +2,8 @@
  * OwnHealth administrative CLI.
  *
  *   admin create-user [--email <email>] [--name <name>] [--password-stdin]
+ *   admin reset-password [--password-stdin]
+ *   admin revoke-sessions
  *
  * Creates the single account of a deployment. There is no public
  * registration and no default account: until this command has run, nobody can
@@ -18,14 +20,24 @@ import { parseArgs } from 'node:util';
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@ownhealth/contracts';
 import { createPrismaClient } from '@ownhealth/database';
 
-import { AccountExistsError, createAccount, InvalidAccountError } from '@/server/auth/accounts';
+import {
+  AccountExistsError,
+  AccountNotFoundError,
+  createAccount,
+  InvalidAccountError,
+  resetAccountPassword,
+  revokeAccountSessions,
+} from '@/server/auth/accounts';
 import { ConfigurationError, getServerConfig } from '@/server/config/env';
 
-const USAGE = `Usage: admin create-user [--email <email>] [--name <name>] [--password-stdin]
+const USAGE = `Usage:
+  admin create-user [--email <email>] [--name <name>] [--password-stdin]
+  admin reset-password [--password-stdin]
+  admin revoke-sessions
 
-Creates the OwnHealth account. Missing values are asked for interactively.
-The password is typed at a hidden prompt, or read from standard input when
---password-stdin is given. It is never taken from arguments or the environment.
+Passwords are typed at a hidden prompt, or read from standard input when
+--password-stdin is given. A password is never taken from arguments or the environment.
+Resetting a password also revokes all browser sessions.
 
 Required environment: DATABASE_URL, OWNHEALTH_ORIGIN, OWNHEALTH_AUTH_SECRET
 `;
@@ -150,10 +162,92 @@ async function createUser(args: string[]): Promise<void> {
   }
 }
 
+async function resetPassword(args: string[]): Promise<void> {
+  let values;
+  try {
+    ({ values } = parseArgs({
+      args,
+      options: { 'password-stdin': { type: 'boolean', default: false } },
+      strict: true,
+      allowPositionals: false,
+    }));
+  } catch {
+    fail(`Invalid arguments.\n\n${USAGE}`);
+  }
+
+  let config;
+  try {
+    config = getServerConfig();
+  } catch (error) {
+    if (error instanceof ConfigurationError) {
+      fail(error.message);
+    }
+    throw error;
+  }
+
+  const password = await readPassword(values['password-stdin']);
+  const db = createPrismaClient(config.databaseUrl, { poolSize: 2 });
+  try {
+    const revokedSessions = await resetAccountPassword(db, password);
+    process.stdout.write(`Password reset. Revoked ${revokedSessions} browser session(s).\n`);
+  } catch (error) {
+    if (error instanceof AccountNotFoundError || error instanceof InvalidAccountError) {
+      fail(error.message);
+    }
+    fail(
+      `Password reset failed (${error instanceof Error ? error.name : 'unknown error'}). ` +
+        'Check that the database is reachable and migrated.',
+    );
+  } finally {
+    await db.$disconnect();
+  }
+}
+
+async function revokeSessions(args: string[]): Promise<void> {
+  try {
+    parseArgs({ args, options: {}, strict: true, allowPositionals: false });
+  } catch {
+    fail(`Invalid arguments.\n\n${USAGE}`);
+  }
+  let config;
+  try {
+    config = getServerConfig();
+  } catch (error) {
+    if (error instanceof ConfigurationError) {
+      fail(error.message);
+    }
+    throw error;
+  }
+
+  const db = createPrismaClient(config.databaseUrl, { poolSize: 2 });
+  try {
+    const revokedSessions = await revokeAccountSessions(db);
+    process.stdout.write(`Revoked ${revokedSessions} browser session(s).\n`);
+  } catch (error) {
+    if (error instanceof AccountNotFoundError) {
+      fail(error.message);
+    }
+    fail(
+      `Session revocation failed (${error instanceof Error ? error.name : 'unknown error'}). ` +
+        'Check that the database is reachable and migrated.',
+    );
+  } finally {
+    await db.$disconnect();
+  }
+}
+
 async function main(): Promise<void> {
   const [command, ...rest] = process.argv.slice(2);
   if (command === 'create-user') {
     await createUser(rest);
+    return;
+  }
+  if (command === 'reset-password') {
+    await resetPassword(rest);
+    return;
+  }
+  if (command === 'revoke-sessions') {
+    await revokeSessions(rest);
     return;
   }
   process.stdout.write(USAGE);

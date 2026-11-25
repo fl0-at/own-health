@@ -65,12 +65,13 @@ async function main() {
   }
 
   const port = await freePort();
-  const passwords = { superuser: secret(), migrator: secret(), app: secret() };
+  const passwords = { superuser: secret(), migrator: secret(), app: secret(), backup: secret() };
   const composeEnv = {
     ...process.env,
     OWNHEALTH_DB_SUPERUSER_PASSWORD: passwords.superuser,
     OWNHEALTH_DB_MIGRATOR_PASSWORD: passwords.migrator,
     OWNHEALTH_DB_APP_PASSWORD: passwords.app,
+    OWNHEALTH_DB_BACKUP_PASSWORD: passwords.backup,
     OWNHEALTH_DEV_DB_PORT: String(port),
   };
   const compose = (...args) =>
@@ -81,6 +82,7 @@ async function main() {
     CHECKPOINT_DISABLE: '1',
     NEXT_TELEMETRY_DISABLED: '1',
     DATABASE_URL: `postgresql://ownhealth_app:${passwords.app}@127.0.0.1:${port}/ownhealth`,
+    BACKUP_DATABASE_URL: `postgresql://ownhealth_backup:${passwords.backup}@127.0.0.1:${port}/ownhealth`,
     MIGRATION_DATABASE_URL: `postgresql://ownhealth_migrator:${passwords.migrator}@127.0.0.1:${port}/ownhealth`,
     // The public origin as a reverse proxy would present it. The tests talk
     // plain HTTP to the application directly, exactly like the proxy does.

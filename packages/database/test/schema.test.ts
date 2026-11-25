@@ -14,23 +14,26 @@ import { createPrismaClient, type Prisma, type PrismaClient } from '../src/index
 /**
  * PostgreSQL integration tests for the schema itself. They run against a real
  * PostgreSQL to which only `prisma migrate deploy` has been applied, using
- * the two roles of a deployment:
+ * the three roles of a deployment:
  *
  *   app       DATABASE_URL            least-privilege runtime role
  *   migrator  MIGRATION_DATABASE_URL  owner of the schema objects
+ *   backup    BACKUP_DATABASE_URL    read-only access for database backups
  *
  * All rows are synthetic and removed again at the end.
  */
 
 const appUrl = process.env['DATABASE_URL'];
 const migratorUrl = process.env['MIGRATION_DATABASE_URL'];
-if (!appUrl || !migratorUrl) {
+const backupUrl = process.env['BACKUP_DATABASE_URL'];
+if (!appUrl || !migratorUrl || !backupUrl) {
   throw new Error('Run these tests with `pnpm test:integration` from the repository root.');
 }
 
 let db: PrismaClient;
 let app: pg.Client;
 let migrator: pg.Client;
+let backup: pg.Client;
 
 const createdUserIds: string[] = [];
 
@@ -94,8 +97,10 @@ beforeAll(async () => {
   db = createPrismaClient(appUrl, { poolSize: 3 });
   app = new pg.Client({ connectionString: appUrl });
   migrator = new pg.Client({ connectionString: migratorUrl });
+  backup = new pg.Client({ connectionString: backupUrl });
   await app.connect();
   await migrator.connect();
+  await backup.connect();
 });
 
 afterAll(async () => {
@@ -105,6 +110,7 @@ afterAll(async () => {
   await db.$disconnect();
   await app.end();
   await migrator.end();
+  await backup.end();
 });
 
 describe('migrations', () => {
@@ -192,6 +198,23 @@ describe('runtime role privileges', () => {
       'Renamed',
     );
     await db.tracker.delete({ where: { id: tracker.id } });
+  });
+});
+
+describe('backup role privileges', () => {
+  it('can read application data and migration history', async () => {
+    const { rows } = await backup.query<{ migration_name: string }>(
+      'SELECT migration_name FROM _prisma_migrations',
+    );
+    expect(rows.map((row) => row.migration_name)).toContain('20261124170000_init');
+    await expect(backup.query('SELECT id FROM users')).resolves.toBeDefined();
+  });
+
+  it.each([
+    ['create a table', 'CREATE TABLE backup_intruder (id integer)'],
+    ['rewrite a table', 'DELETE FROM _prisma_migrations'],
+  ])('cannot %s', async (_label, sql) => {
+    await expectRejected(backup.query(sql), INSUFFICIENT_PRIVILEGE);
   });
 });
 

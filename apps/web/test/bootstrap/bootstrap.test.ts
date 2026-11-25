@@ -3,9 +3,11 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { closeTestDb, login, testDb } from '../support/app';
+import { API_V1_PATHS } from '@ownhealth/contracts';
+
+import { closeTestDb, login, request, testDb } from '../support/app';
 import { TEST_PASSWORD_MARKER } from '../support/constants';
 
 /**
@@ -40,16 +42,27 @@ function runCli(args: readonly string[], stdin = ''): Promise<CliResult> {
 
 const email = `owner-${randomUUID().slice(0, 8)}@example.test`;
 const password = `${TEST_PASSWORD_MARKER}${randomUUID()}`;
+let migratedCounts: readonly number[];
+
+beforeAll(async () => {
+  migratedCounts = await Promise.all([
+    testDb().user.count(),
+    testDb().account.count(),
+    testDb().session.count(),
+  ]);
+});
+
+beforeEach(async () => {
+  await testDb().user.deleteMany();
+});
 
 afterAll(async () => {
   await closeTestDb();
 });
 
 describe('fresh deployment', () => {
-  it('has no account after the migrations', async () => {
-    expect(await testDb().user.count()).toBe(0);
-    expect(await testDb().account.count()).toBe(0);
-    expect(await testDb().session.count()).toBe(0);
+  it('has no account after the migrations', () => {
+    expect(migratedCounts).toEqual([0, 0, 0]);
   });
 
   it.each([
@@ -65,6 +78,17 @@ describe('fresh deployment', () => {
 });
 
 describe('administrative CLI', () => {
+  it('does not reset or revoke when no credential account exists', async () => {
+    const reset = await runCli(['reset-password', '--password-stdin'], `${password}\n`);
+    const revoke = await runCli(['revoke-sessions']);
+
+    expect(reset.code).toBe(1);
+    expect(reset.output).toContain('No credential account exists');
+    expect(revoke.code).toBe(1);
+    expect(revoke.output).toContain('No credential account exists');
+    expect(await testDb().user.count()).toBe(0);
+  });
+
   it('refuses a password below the minimum length and creates nothing', async () => {
     const result = await runCli(
       ['create-user', '--email', email, '--name', 'Owner', '--password-stdin'],
@@ -132,31 +156,105 @@ describe('administrative CLI', () => {
     expect(await testDb().session.count()).toBe(0);
   });
 
-  it('lets the created account sign in', async () => {
-    const response = await login({ email, password });
-    expect(response.status).toBe(200);
-  });
+  describe('with an independently created account', () => {
+    beforeEach(async () => {
+      const result = await runCli(
+        ['create-user', '--email', email, '--name', 'Owner', '--password-stdin'],
+        `${password}\n`,
+      );
+      expect(result.code).toBe(0);
+    });
 
-  it('refuses to create a second account', async () => {
-    const result = await runCli(
-      [
-        'create-user',
-        '--email',
-        `second-${randomUUID().slice(0, 8)}@example.test`,
-        '--name',
-        'Second',
-        '--password-stdin',
-      ],
-      `${password}\n`,
+    it('lets the created account sign in', async () => {
+      const response = await login({ email, password });
+      expect(response.status).toBe(200);
+    });
+
+    it('resets the password and revokes existing browser sessions', async () => {
+      const oldLogin = await login({ email, password });
+      expect(oldLogin.status).toBe(200);
+      const oldCookie = oldLogin.headers.getSetCookie()[0]?.split(';', 1)[0];
+      if (!oldCookie) throw new Error('Password reset setup did not set a session cookie.');
+      expect((await request(API_V1_PATHS.authSession, { cookie: oldCookie })).status).toBe(200);
+      const sessionsBefore = await testDb().session.count();
+      const replacementPassword = `${TEST_PASSWORD_MARKER}${randomUUID()}`;
+      const result = await runCli(
+        ['reset-password', '--password-stdin'],
+        `${replacementPassword}\n`,
+      );
+
+      expect(result.code).toBe(0);
+      expect(result.output).toContain(`Revoked ${sessionsBefore} browser session(s).`);
+      expect(result.output).not.toContain(replacementPassword);
+      expect(await testDb().session.count()).toBe(0);
+      expect((await request(API_V1_PATHS.authSession, { cookie: oldCookie })).status).toBe(401);
+      expect((await login({ email, password })).status).toBe(401);
+      expect((await login({ email, password: replacementPassword })).status).toBe(200);
+    });
+
+    it('revokes active sessions from the administrative CLI', async () => {
+      const activeLogin = await login({ email, password });
+      const cookie = activeLogin.headers.getSetCookie()[0]?.split(';', 1)[0];
+      expect(activeLogin.status).toBe(200);
+      if (!cookie) throw new Error('Session revocation setup did not set a session cookie.');
+      expect((await request(API_V1_PATHS.authSession, { cookie })).status).toBe(200);
+      expect(await testDb().session.count()).toBe(1);
+
+      const result = await runCli(['revoke-sessions']);
+      expect(result.code).toBe(0);
+      expect(result.output).toBe('Revoked 1 browser session(s).\n');
+      expect(await testDb().session.count()).toBe(0);
+      expect((await request(API_V1_PATHS.authSession, { cookie })).status).toBe(401);
+      const repeated = await runCli(['revoke-sessions']);
+      expect(repeated.code).toBe(0);
+      expect(repeated.output).toBe('Revoked 0 browser session(s).\n');
+    });
+
+    it.each([['--all'], ['--email', email]])(
+      'rejects unsupported revocation scope %s without revoking a session',
+      async (...args) => {
+        const activeLogin = await login({ email, password });
+        expect(activeLogin.status).toBe(200);
+        const cookie = activeLogin.headers.getSetCookie()[0]?.split(';', 1)[0];
+        if (!cookie) throw new Error('Scope rejection setup did not set a session cookie.');
+        expect((await request(API_V1_PATHS.authSession, { cookie })).status).toBe(200);
+        const result = await runCli(['revoke-sessions', ...args]);
+        expect(result.code).toBe(1);
+        expect(result.output).toContain('Invalid arguments.\n\nUsage:\n');
+        expect(result.output).not.toContain(email);
+        expect(result.output).not.toContain(password);
+        expect(result.output).not.toContain(cookie);
+        expect(await testDb().session.count()).toBe(1);
+        expect((await request(API_V1_PATHS.authSession, { cookie })).status).toBe(200);
+      },
     );
-    expect(result.code).toBe(1);
-    expect(result.output).toContain('An account already exists');
-    expect(await testDb().user.count()).toBe(1);
+
+    it('refuses to create a second account', async () => {
+      const result = await runCli(
+        [
+          'create-user',
+          '--email',
+          `second-${randomUUID().slice(0, 8)}@example.test`,
+          '--name',
+          'Second',
+          '--password-stdin',
+        ],
+        `${password}\n`,
+      );
+      expect(result.code).toBe(1);
+      expect(result.output).toContain('An account already exists');
+      expect(await testDb().user.count()).toBe(1);
+    });
   });
 
   it('prints usage for an unknown command', async () => {
     const result = await runCli(['reset-everything']);
     expect(result.code).toBe(1);
-    expect(result.output).toContain('Usage: admin create-user');
+    expect(result.output).toContain(
+      'Usage:\n' +
+        '  admin create-user [--email <email>] [--name <name>] [--password-stdin]\n' +
+        '  admin reset-password [--password-stdin]\n' +
+        '  admin revoke-sessions\n',
+    );
   });
 });

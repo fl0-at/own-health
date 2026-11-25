@@ -93,10 +93,16 @@ Data lives in the named volume `ownhealth_db-data`. The proxy's certificate auth
 in `ownhealth_caddy-data`; deleting it creates a new authority that clients must trust
 again.
 
+## Account recovery and backups
+
+Use the [backup and recovery guide](./backup-and-restore.md) to create and verify encrypted
+backups, restore to a separate fresh project, reset the account password, or revoke sessions.
+`admin reset-password` also revokes all sessions. The restore drill is automated, but local
+verification depends on Docker being available.
+
 ## Limits of this slice
 
-- **No backup procedure yet.** `down --volumes` and a lost volume are permanent.
-- **No password reset yet.** Do not lose the password.
+- Backup scheduling, off-host replication and retention remain operator responsibilities.
 - **No offline web diary.** Keep the browser open when a save outcome is uncertain; a
   reload discards unsaved form state.
 - **This machine only.** Access from a phone or another computer needs a LAN setup that is

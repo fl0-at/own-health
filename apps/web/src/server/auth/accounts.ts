@@ -11,6 +11,7 @@ import * as z from 'zod';
 
 import type { ServerConfig } from '../config/env';
 import { createAuth } from './auth';
+import { hashPassword } from './password';
 
 /**
  * Administrative account creation. Reachable only in-process (administrative
@@ -29,6 +30,13 @@ export class AccountExistsError extends Error {
   constructor() {
     super('An account already exists. OwnHealth v1 serves one person.');
     this.name = 'AccountExistsError';
+  }
+}
+
+export class AccountNotFoundError extends Error {
+  constructor() {
+    super('No credential account exists.');
+    this.name = 'AccountNotFoundError';
   }
 }
 
@@ -73,4 +81,44 @@ export async function createAccount(
     },
   });
   return { id: result.user.id, email: result.user.email };
+}
+
+export async function resetAccountPassword(db: PrismaClient, input: unknown): Promise<number> {
+  const parsed = NewAccountSchema.shape.password.safeParse(input);
+  if (!parsed.success) {
+    throw new InvalidAccountError(['password']);
+  }
+  const passwordHash = await hashPassword(parsed.data);
+
+  return db.$transaction(async (transaction) => {
+    const account = await transaction.account.findFirst({
+      where: { providerId: 'credential' },
+      select: { id: true, userId: true },
+    });
+    if (!account) {
+      throw new AccountNotFoundError();
+    }
+
+    await transaction.account.update({
+      where: { id: account.id },
+      data: { password: passwordHash },
+    });
+    const { count } = await transaction.session.deleteMany({
+      where: { userId: account.userId },
+    });
+    return count;
+  });
+}
+
+export async function revokeAccountSessions(db: PrismaClient): Promise<number> {
+  const account = await db.account.findFirst({
+    where: { providerId: 'credential' },
+    select: { userId: true },
+  });
+  if (!account) {
+    throw new AccountNotFoundError();
+  }
+
+  const { count } = await db.session.deleteMany({ where: { userId: account.userId } });
+  return count;
 }

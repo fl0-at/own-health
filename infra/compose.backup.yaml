@@ -1,0 +1,34 @@
+# One-shot PostgreSQL backup tooling. Include with infra/compose.yaml:
+#
+#   docker compose --env-file .env -f infra/compose.yaml -f infra/compose.backup.yaml run --rm backup
+#
+# OWNHEALTH_BACKUP_DIR must point to a protected directory outside the repo.
+services:
+  backup:
+    profiles:
+      - backup
+    image: ownhealth-backup:local
+    build:
+      context: ..
+      dockerfile: infra/docker/backup.Dockerfile
+    user: '${OWNHEALTH_BACKUP_UID:-1000}:${OWNHEALTH_BACKUP_GID:-1000}'
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=${OWNHEALTH_BACKUP_TMPFS_SIZE:-1g},uid=${OWNHEALTH_BACKUP_UID:-1000},gid=${OWNHEALTH_BACKUP_GID:-1000},mode=0700
+    environment:
+      OWNHEALTH_DB_BACKUP_PASSWORD: ${OWNHEALTH_DB_BACKUP_PASSWORD:?set OWNHEALTH_DB_BACKUP_PASSWORD in .env}
+      OWNHEALTH_AGE_RECIPIENT: ${OWNHEALTH_AGE_RECIPIENT:?set OWNHEALTH_AGE_RECIPIENT in .env}
+    volumes:
+      - type: bind
+        source: '${OWNHEALTH_BACKUP_DIR:?set OWNHEALTH_BACKUP_DIR to a protected path outside the repository}'
+        target: /backups
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - backend
+    entrypoint: ['sh', '/usr/local/bin/ownhealth-backup']

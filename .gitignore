@@ -19,6 +19,12 @@ packages/database/src/generated/
 *.pem
 *.key
 *.crt
+*.dump
+*.dump.age
+*.dump.age.sha256
+*.agekey
+*.agekey.txt
+age-identity*
 
 # Test and tooling artefacts
 coverage/

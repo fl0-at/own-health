@@ -109,6 +109,7 @@ async function main() {
     superuser: secret(),
     migrator: secret(),
     app: secret(),
+    backup: secret(),
   };
   const account = {
     email: `smoke-${randomBytes(3).toString('hex')}@example.test`,
@@ -130,12 +131,43 @@ async function main() {
       `OWNHEALTH_DB_SUPERUSER_PASSWORD=${secrets.superuser}`,
       `OWNHEALTH_DB_MIGRATOR_PASSWORD=${secrets.migrator}`,
       `OWNHEALTH_DB_APP_PASSWORD=${secrets.app}`,
+      `OWNHEALTH_DB_BACKUP_PASSWORD=${secrets.backup}`,
       '',
     ].join('\n'),
     { mode: 0o600 },
   );
 
-  const composeArgs = ['compose', '-p', project, '--env-file', envFile, '-f', composeFile];
+  const imageOverride = path.join(workDir, 'image-tags.yaml');
+  const images = {
+    web: `${project}-web:local`,
+    tools: `${project}-tools:local`,
+    caddy: `${project}-caddy:local`,
+  };
+  writeFileSync(
+    imageOverride,
+    `services:
+  web:
+    image: ${images.web}
+  migrate:
+    image: ${images.tools}
+  admin:
+    image: ${images.tools}
+  caddy:
+    image: ${images.caddy}
+`,
+    { mode: 0o600 },
+  );
+  const composeArgs = [
+    'compose',
+    '-p',
+    project,
+    '--env-file',
+    envFile,
+    '-f',
+    composeFile,
+    '-f',
+    imageOverride,
+  ];
   const compose = (args, options) => run('docker', [...composeArgs, ...args], options);
   const exec = (service, command) => compose(['exec', '-T', service, ...command]);
 
@@ -543,11 +575,21 @@ async function main() {
   } finally {
     if (keep) {
       process.stdout.write(
-        `\nStack kept running. Env file: ${envFile}\nRemove with: docker compose -p ${project} --env-file "${envFile}" -f infra/compose.yaml down --volumes\n`,
+        `\nStack kept running. Env file: ${envFile}\nRemove with: docker compose -p ${project} --env-file "${envFile}" -f infra/compose.yaml -f "${imageOverride}" down --volumes\n`,
       );
     } else {
       step('Removing the stack and its volumes');
-      await compose(['down', '--volumes', '--remove-orphans'], { inherit: true });
+      const removed = await compose(['down', '--volumes', '--remove-orphans'], { inherit: true });
+      check('the isolated stack and volumes were removed', removed.code === 0);
+      if (removed.code === 0) {
+        for (const image of Object.values(images)) {
+          const inspected = await run('docker', ['image', 'inspect', image]);
+          if (inspected.code === 0) {
+            const result = await run('docker', ['image', 'rm', image]);
+            check(`the isolated image ${image} was removed`, result.code === 0, result.stderr);
+          }
+        }
+      }
       rmSync(workDir, { recursive: true, force: true });
     }
   }

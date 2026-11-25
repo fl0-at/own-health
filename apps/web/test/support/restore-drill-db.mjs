@@ -1,0 +1,158 @@
+import { randomUUID } from 'node:crypto';
+
+import pg from 'pg';
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const [operation, ownerId, bloodPressureTrackerId] = process.argv.slice(2);
+const databaseUrl = process.env['DATABASE_URL'];
+
+if (!databaseUrl) {
+  process.stderr.write('Restore drill database URL is missing.\n');
+  process.exit(1);
+}
+
+const client = new pg.Client({ connectionString: databaseUrl });
+let connected = false;
+
+async function seed(owner, tracker) {
+  const dstEntries = [
+    {
+      id: randomUUID(),
+      occurredAt: '2026-10-25T00:30:00.000Z',
+      offset: 120,
+      systolic: 126,
+      diastolic: 82,
+      note: 'Synthetic repeated autumn hour, UTC+02:00',
+    },
+    {
+      id: randomUUID(),
+      occurredAt: '2026-10-25T01:30:00.000Z',
+      offset: 60,
+      systolic: 128,
+      diastolic: 84,
+      note: 'Synthetic repeated autumn hour, UTC+01:00',
+    },
+  ];
+
+  for (const entry of dstEntries) {
+    await client.query(
+      `INSERT INTO entries (
+        id, owner_id, tracker_id, kind, occurred_at, original_timezone,
+        original_utc_offset_minutes, systolic_mmhg, diastolic_mmhg,
+        pulse_bpm, arm, posture, note
+      ) VALUES (
+        $1::uuid, $2::uuid, $3::uuid, 'blood_pressure', $4::timestamptz,
+        'Europe/Vienna', $5, $6, $7, 64, 'left', 'sitting', $8
+      )`,
+      [
+        entry.id,
+        owner,
+        tracker,
+        entry.occurredAt,
+        entry.offset,
+        entry.systolic,
+        entry.diastolic,
+        entry.note,
+      ],
+    );
+  }
+
+  const numericTrackerId = randomUUID();
+  await client.query(
+    `INSERT INTO trackers (id, owner_id, kind, name, unit, display_precision)
+     VALUES ($1::uuid, $2::uuid, 'numeric', 'Synthetic decimal restore fixture', 'unit', 6)`,
+    [numericTrackerId, owner],
+  );
+  await client.query(
+    `INSERT INTO entries (
+       id, owner_id, tracker_id, kind, occurred_at, original_timezone,
+       original_utc_offset_minutes, numeric_value, note
+     ) VALUES (
+       $1::uuid, $2::uuid, $3::uuid, 'numeric', '2026-10-25T02:15:00.000Z',
+       'Europe/Vienna', 60, '123456789012.340006', 'Synthetic exact decimal'
+     )`,
+    [randomUUID(), owner, numericTrackerId],
+  );
+}
+
+async function snapshot(owner) {
+  const [trackers, entries, sessions] = await Promise.all([
+    client.query(
+      `SELECT id, owner_id, kind, builtin_key, name, unit, display_precision,
+              input_min::text, input_max::text, config_schema_version, archived_at,
+              version, created_at, updated_at
+         FROM trackers WHERE owner_id = $1::uuid ORDER BY id`,
+      [owner],
+    ),
+    client.query(
+      `SELECT id, owner_id, tracker_id, kind, occurred_at, original_timezone,
+              original_utc_offset_minutes, value_schema_version, systolic_mmhg,
+              diastolic_mmhg, pulse_bpm, arm, posture, numeric_value::text,
+              count_value, duration_seconds, note, measurement_session_id,
+              version, created_at, updated_at, deleted_at
+         FROM entries WHERE owner_id = $1::uuid ORDER BY id`,
+      [owner],
+    ),
+    client.query('SELECT count(*)::int AS count FROM browser_sessions WHERE user_id = $1::uuid', [
+      owner,
+    ]),
+  ]);
+  return {
+    trackers: trackers.rows,
+    entries: entries.rows,
+    sessionCount: sessions.rows[0].count,
+  };
+}
+
+async function assertRuntimeBoundaries() {
+  for (const sql of [
+    'CREATE TABLE public.restore_drill_ddl_probe (id integer)',
+    'SELECT * FROM _prisma_migrations',
+  ]) {
+    const error = await client.query(sql).then(
+      () => null,
+      (reason) => reason,
+    );
+    if (!error && sql.startsWith('CREATE TABLE')) {
+      await client.query('DROP TABLE public.restore_drill_ddl_probe');
+    }
+    if (!error || error.code !== '42501') {
+      throw new Error('Runtime role database boundary check failed.');
+    }
+  }
+}
+
+async function main() {
+  await client.connect();
+  connected = true;
+  if (operation === 'seed-dst') {
+    if (!uuidPattern.test(ownerId ?? '') || !uuidPattern.test(bloodPressureTrackerId ?? '')) {
+      throw new Error('Invalid restore drill fixture identifiers.');
+    }
+    await seed(ownerId, bloodPressureTrackerId);
+    process.stdout.write('seeded\n');
+    return;
+  }
+  if (operation === 'snapshot') {
+    if (!uuidPattern.test(ownerId ?? '')) {
+      throw new Error('Invalid restore drill fixture identifier.');
+    }
+    process.stdout.write(`${JSON.stringify(await snapshot(ownerId))}\n`);
+    return;
+  }
+  if (operation === 'assert-runtime') {
+    await assertRuntimeBoundaries();
+    process.stdout.write('verified\n');
+    return;
+  }
+  throw new Error('Unknown restore drill database operation.');
+}
+
+main()
+  .catch(() => {
+    process.stderr.write('Restore drill database operation failed.\n');
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    if (connected) await client.end();
+  });

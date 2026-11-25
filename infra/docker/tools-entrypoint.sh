@@ -3,7 +3,7 @@
 #
 #   migrate            apply committed migrations (prisma migrate deploy)
 #   migrate-status     show the migration status
-#   admin <args...>    administrative CLI, e.g. `admin create-user`
+#   admin <args...>    administrative CLI: create-user, reset-password, revoke-sessions
 set -eu
 
 command="${1:-}"

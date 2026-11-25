@@ -45,12 +45,13 @@ if (command.length === 0) {
 }
 
 const port = await freePort();
-const passwords = { superuser: secret(), migrator: secret(), app: secret() };
+const passwords = { superuser: secret(), migrator: secret(), app: secret(), backup: secret() };
 const composeEnv = {
   ...process.env,
   OWNHEALTH_DB_SUPERUSER_PASSWORD: passwords.superuser,
   OWNHEALTH_DB_MIGRATOR_PASSWORD: passwords.migrator,
   OWNHEALTH_DB_APP_PASSWORD: passwords.app,
+  OWNHEALTH_DB_BACKUP_PASSWORD: passwords.backup,
   OWNHEALTH_DEV_DB_PORT: String(port),
 };
 const compose = (...args) =>

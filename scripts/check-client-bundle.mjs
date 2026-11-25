@@ -39,6 +39,7 @@ const MARKERS = [
   ['server environment variable name', 'OWNHEALTH_AUTH_SECRET'],
   ['migration role name', 'ownhealth_migrator'],
   ['runtime role name', 'ownhealth_app'],
+  ['backup role name', 'ownhealth_backup'],
   ['server configuration module', 'ConfigurationError'],
   ['administrative account service', 'AccountExistsError'],
   ['database table name', 'browser_sessions'],
@@ -51,6 +52,7 @@ const SECRET_VARIABLES = [
   'DATABASE_URL',
   'MIGRATION_DATABASE_URL',
   'OWNHEALTH_DB_APP_PASSWORD',
+  'OWNHEALTH_DB_BACKUP_PASSWORD',
   'OWNHEALTH_DB_MIGRATOR_PASSWORD',
   'OWNHEALTH_DB_SUPERUSER_PASSWORD',
 ];

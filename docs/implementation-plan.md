@@ -13,15 +13,10 @@ ADRs and threat model.
 
 Remaining in milestone 1, in suggested order:
 
-1. **Account recovery and session management in the CLI** — `admin reset-password` and
-   `admin revoke-sessions`. Small, closes the "lost password" gap.
-2. **Backup and restore** (SPEC §12) — documented and tested `pg_dump`/restore to a fresh
-   deployment, an encrypted scheduled-backup example, and what happens to sessions after a
-   restore.
-3. **Run CI for real** — push to a remote, confirm both jobs pass on Node 24, fix what
+1. **Run CI for real** — push to a remote, confirm both jobs pass on Node 24, fix what
    differs from the local runs.
-4. **Update and rollback guide** (SPEC §12).
-5. **Accessibility linting** once `eslint-plugin-jsx-a11y` supports ESLint 10 (ADR 0001).
+2. **Update and rollback guide** (SPEC §12).
+3. **Accessibility linting** once `eslint-plugin-jsx-a11y` supports ESLint 10 (ADR 0001).
 
 ## Milestone 2 — Web diary
 
@@ -55,6 +50,19 @@ long-term specification.
 - **Checkpoint 3 — done:** responsive and keyboard-accessibility checks, user-facing BP
   diary guidance, corrected project status and final verification.
 
+## Recovery delivery — Backup, restore and account recovery
+
+- **Checkpoint 1 — implemented:** read-only PostgreSQL backup role, custom-format `pg_dump`
+  encrypted with age, protected artifacts and checksum, plus a separate backup Compose
+  profile.
+- **Checkpoint 2 — implemented:** guarded restore to a fresh Compose project, session-data
+  exclusion, post-restore migration checks, and an isolated restore drill covering exact
+  decimals, DST repeated hours, CRUD and invalid restore inputs.
+- **Checkpoint 3 — implemented:** `admin reset-password` and `admin revoke-sessions` use
+  shared server-side services; password reset also revokes all browser sessions.
+
+The drill is included in CI. A successful CI run is not recorded here until one is observed.
+
 The database stores measurement instants in UTC. The UI uses the browser's IANA timezone
 detected at page load for entry input, display and date filtering. Ordinary edits preserve
 the stored instant, original zone and offset; an explicitly selected time correction uses
@@ -80,8 +88,7 @@ layout tests.
 
 ## Milestone 6 — Hardening and release
 
-Restore drill, end-to-end tests, dependency review, operator documentation, optional
-remote-access guide with MFA or passkeys.
+End-to-end tests, dependency review, optional remote-access guide with MFA or passkeys.
 
 ## Standing obligations for every slice
 

@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-11-25, after the BP web-diary review corrections.
+Last updated: 2026-11-26, after correcting and verifying the existing-volume backup upgrade.
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **deferred**. Nothing outside the "Implemented" section exists, whatever a directory name,
@@ -22,12 +22,16 @@ a database table or the specification may suggest.
   (`users`, `auth_accounts`, `browser_sessions`, `auth_verifications`) and the diary tables
   `trackers` and `entries` with typed value columns, ownership foreign keys and CHECK
   constraints.
-- Three database roles: superuser, migration role, least-privilege runtime role.
+- Four database roles: superuser, migration role, least-privilege runtime role and read-only
+  backup role. Existing volumes have a repeatable, transactional superuser SQL upgrade
+  for the backup role, existing-object grants and migration-role default privileges.
 - BP tracker and entry services use the existing typed diary tables; no migration was needed.
 
 ### Application
 
-- Administrative CLI `admin create-user`: the only way to create the (single) account.
+- Administrative CLI `admin create-user`: the only way to create the (single) account;
+  `admin reset-password` and `admin revoke-sessions` provide account recovery. Resetting the
+  password also revokes all browser sessions.
 - `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/session`.
 - `GET /api/v1/health/live`, `GET /api/v1/health/ready`.
 - Login page and authenticated blood-pressure entry/history UI with explicit tracker
@@ -52,22 +56,88 @@ a database table or the specification may suggest.
 
 - Docker Compose: PostgreSQL 18, one-shot migration job, Next.js standalone server, Caddy
   with a private CA. Loopback-only entry point, internal backend network, non-root
-  containers.
+  containers. A read-only backup profile writes age-encrypted custom-format archives; a
+  separate restore profile refuses non-empty targets and omits browser-session data.
 
 ### Documentation and CI
 
-- README, BP diary guide, seven ADRs, threat model, implementation plan, operator guides
-  (first run, local HTTPS, database roles and migrations), `.env.example`, agent instructions.
-- GitHub Actions workflow definition (`.github/workflows/ci.yml`).
+- README, BP diary guide, eight ADRs, threat model, implementation plan, operator guides
+  (first run, local HTTPS, database roles and migrations, backup and recovery), `.env.example`,
+  agent instructions.
+- GitHub Actions workflow definition (`.github/workflows/ci.yml`) includes a disposable
+  encrypted backup/restore drill.
 
 ## Verified
 
-On 2026-11-25, after the BP review corrections, `pnpm verify` passed from generation
-through build, bundle checks and integration: 127 unit, 13 bootstrap, 52 database,
-77 HTTP and 15 Chromium tests passed. The keyboard regression also passed three repeated
-runs. `pnpm test:compose` is separate from `verify` and passed 44 checks. A temporary
-Compose override used unique image tags for the smoke test; the temporary stack and tags
-were removed, and the existing deployment and image tags were left unchanged.
+`pnpm verify` excludes both `test:compose` and `test:restore`; those deployment checks
+must be run separately.
+
+Existing-volume corrective checks on 2026-11-26 (Windows, Docker Desktop/Linux amd64):
+
+- `pnpm verify` passed after removing generated Prisma Client, Next.js build output,
+  TypeScript build information and browser-test output: 127 unit, 18 bootstrap,
+  55 database, 77 HTTP and 15 Chromium tests, plus generation, lint, formatting,
+  type checks, boundaries, production build and client-bundle checks.
+- `pnpm test:restore` passed with the historical roles script from `c43b356`: absent/empty
+  upgrade passwords failed without role changes, the SQL upgrade succeeded twice,
+  existing tables were backed up, writes/DDL were denied, and a later real Prisma
+  migration's table and sequence remained readable but not writable. Its data survived
+  a second encrypted backup and restore into a fresh-install target.
+- The first drill attempts exposed PostgreSQL 18 ignoring an exit-code argument to
+  `\quit`. The upgrade now raises an explicit SQL exception for missing/empty passwords;
+  the full drill was rerun successfully.
+- `pnpm test:compose` passed all 48 checks against an isolated fresh installation.
+- Resource audits found no `ownhealth-restore-drill-*`, `ownhealth-it-*` or
+  `ownhealth-smoke-*` containers, volumes, networks or tagged images. Operator container
+  IDs, states/start-stop timestamps, volumes, OwnHealth networks and image tags were
+  unchanged; its stopped stack was never started. In the final clean rerun of all three
+  commands, `docker ps -a`, `volume ls`, `network ls`, `image ls` and `compose ls`
+  snapshots taken before and after were identical. No commit, push or deployment was
+  performed.
+
+Prior baseline (2026-11-25, before recovery changes): `pnpm verify` passed from generation
+through build, bundle checks and integration: 127 unit, 13 bootstrap, 52 database, 77 HTTP
+and 15 Chromium tests passed. The keyboard regression also passed three repeated runs.
+`pnpm test:compose` passed 44 checks. A temporary Compose override used unique image tags;
+the temporary stack and tags were removed, and the existing deployment was left unchanged.
+
+Recovery delivery checks run on 2026-11-25: lint, typecheck, 127 unit tests, production build,
+client-bundle scan, package-boundary check, Bash syntax checks for both container scripts,
+and Compose configuration validation for both overlays passed.
+
+Corrective verification on Docker Desktop (Linux amd64), Windows, Node 26.12.0 and pnpm
+12.23.0 on 2026-11-25:
+
+- `pnpm test:restore` completed the entire two-project drill, including encrypted backup,
+  missing/wrong-key and corrupt-archive rejection, non-empty-target refusal, restore,
+  migration no-op, old-session rejection, API/dashboard/database equivalence, exact
+  decimal/DST preservation, runtime-role checks and a backup of the restored deployment.
+- `pnpm test:integration` passed: 18 bootstrap, 55 database, 77 HTTP and 15 Chromium tests.
+  Bootstrap cases now set up their own credentials and session state; migration-time
+  account/session counts are captured before any fixture cleanup. The suites also passed
+  with shuffled Vitest execution (`--sequence.shuffle --sequence.seed=327197`).
+- `pnpm test:compose` passed all 48 checks (the existing 44 plus isolated stack/image
+  cleanup checks). It now uses randomized image tags rather than operator deployment tags.
+- `pnpm verify` passed generation, lint, formatting, type checks, boundaries, all 127 unit
+  tests, production build, client-bundle scan and the complete integration suites.
+- A local fault-injection harness exercised the actual restore-drill source with a failed
+  Docker build and failed image cleanup: stderr retained the original error and exit code,
+  redacted generated passwords/database URL credentials, and appended the cleanup failure.
+  It also checked age output containing comments and rejected a genuinely published
+  database port while accepting an exposed-only container port.
+- Docker resource audits found no leftover drill, integration or smoke containers, volumes
+  or networks after verification. Operator container IDs, states/timestamps, volumes,
+  networks and web/tools/Caddy image tags were unchanged. The operator stack was already
+  stopped at the initial inspection; verification did not start or stop it.
+
+The initial backup tooling build failed because Docker cannot expand `COPY --from`
+variables. An architecture-selected `FROM` stage fixes this without changing pinned tools.
+Further drill failures were harness defects: image overrides were overwritten by later
+overlays, backup/restore services were not profile-gated in generated overrides, age
+identity comments were mistaken for the key, exposed ports were mistaken for published
+ports, and DELETE JSON lacked `Content-Length`. No authentication product-code change
+was needed. Revocation has no user/all-users scope options in v1; tests verify unsupported
+scope arguments fail without invalidating an active session.
 
 All of the following were run on 2026-11-24 on Windows with Node.js 26.12.0, pnpm 12.23.0
 and Docker 29.9 (Compose 5.7). Container images use Node.js 24.22.3, so everything in the
@@ -102,6 +172,7 @@ and Docker 29.9 (Compose 5.7). Container images use Node.js 24.22.3, so everythi
 | What                                              | Why                                                                                                                                                               |
 | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The CI workflow                                   | No GitHub Actions run was observed for these local changes; nothing was pushed.                                                                                   |
+| Backup tooling on Linux arm64                     | The Docker-backed corrective runs exercised Linux amd64 only.                                                                                                     |
 | Lint and the integration suites on Node 24        | Run locally on Node 26.12 only. On Node 24, unit tests and the type check ran in the tools image, and the build and the deployment ran in the container images.   |
 | Browser tests through deployed Caddy              | Playwright currently targets the Next.js development server directly over loopback HTTP. Caddy is tested separately by the Compose smoke suite, not by a browser. |
 | Trusting the private CA in an OS or browser store | Described in the guide; tests pass the CA explicitly instead.                                                                                                     |
@@ -113,8 +184,7 @@ and Docker 29.9 (Compose 5.7). Container images use Node.js 24.22.3, so everythi
 
 | Item                                                             | Planned            |
 | ---------------------------------------------------------------- | ------------------ |
-| Password reset and session revocation commands in the CLI        | milestone 1, next  |
-| Backup, restore, update and rollback procedures (SPEC §12)       | milestone 1        |
+| Update and rollback procedures (SPEC §12)                        | milestone 1        |
 | MFA or passkeys (required before any public deployment)          | before milestone 6 |
 | Accessibility linting (`jsx-a11y`), blocked on ESLint 10 support | milestone 2        |
 | Non-BP tracker services, endpoints and UI                        | milestone 2        |
@@ -129,7 +199,7 @@ and Docker 29.9 (Compose 5.7). Container images use Node.js 24.22.3, so everythi
   in-response redirect, not an HTTP redirect (ADR 0004). No protected content is sent.
 - Session tokens are stored unhashed in the database (ADR 0003).
 - Rate limiting is in memory and may apply to all clients together behind Docker (ADR 0003).
-- There is no way to recover from a lost password yet.
+- Password recovery is operator-only through the admin CLI; there is no self-service reset.
 - The deployment is reachable only from the machine it runs on (ADR 0006).
 - Prisma 7 prints an unsupported-version warning on Node 26; the target runtime is Node 24
   (ADR 0001).

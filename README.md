@@ -13,6 +13,8 @@ It is a diary, not a medical device: it records what you enter and never diagnos
 > review history, and view timezone-aware summaries and charts. Other trackers, reports,
 > synchronisation and the Android app are not implemented. See the [BP diary guide](docs/blood-pressure-diary.md)
 > and [`docs/STATUS.md`](docs/STATUS.md) for what is implemented, verified and deferred.
+> Encrypted backups, isolated restore, password reset and session revocation are available
+> as operator commands; see the [backup and recovery guide](docs/operations/backup-and-restore.md).
 
 ## Run it
 
@@ -44,9 +46,10 @@ pnpm build && pnpm check:bundle
 pnpm --filter @ownhealth/web exec playwright install chromium  # once, for local browser tests
 pnpm test:integration       # throwaway PostgreSQL 18 + HTTP and direct-app browser tests
 pnpm test:compose           # builds and exercises the real deployment over HTTPS
+pnpm test:restore           # isolated encrypted backup, restore and recovery drill
 ```
 
-`pnpm verify` runs everything except `test:compose`.
+`pnpm verify` runs everything except `test:compose` and `test:restore`.
 The Playwright suite uses the Next.js app directly over loopback HTTP; `test:compose`
 separately exercises the deployed Caddy stack over verified HTTPS.
 
@@ -82,7 +85,7 @@ The database, including that account, is removed when the shell exits.
 - [`docs/implementation-plan.md`](docs/implementation-plan.md) — milestones and next steps
 - [`docs/adr/`](docs/adr) — architecture decisions and their consequences
 - [`docs/threat-model.md`](docs/threat-model.md) — threats, controls, residual risks
-- [`docs/operations/`](docs/operations) — first run, local HTTPS, database roles and migrations
+- [`docs/operations/`](docs/operations) — first run, HTTPS, database roles, backup and recovery
 - [`packages/contracts/openapi/openapi.v1.json`](packages/contracts/openapi/openapi.v1.json) — API description
 
 ## Security

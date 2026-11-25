@@ -80,7 +80,7 @@ jobs:
   deployment:
     name: Container images and Compose smoke test
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -90,5 +90,11 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
 
+      - name: Install pnpm
+        run: npm install --global "pnpm@${PNPM_VERSION}"
+
       - name: Build the stack, exercise it over verified HTTPS, restart it, remove it
-        run: node scripts/compose-smoke.mjs
+        run: pnpm test:compose
+
+      - name: Encrypted backup and isolated restore drill
+        run: pnpm test:restore

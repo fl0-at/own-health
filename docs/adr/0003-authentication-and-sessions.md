@@ -77,8 +77,9 @@ address comes from `X-OwnHealth-Client-IP`, which the reverse proxy always overw
   publishing every client may appear with the same address, so the limit is effectively
   global: an attacker can lock the owner out of signing in for a minute at a time, but
   cannot try more than five passwords per minute.
-- **No self-service password reset.** Recovery needs an administrative CLI command that
-  does not exist yet (next task candidate).
+- **No self-service password reset.** Recovery uses `admin reset-password`; the command
+  replaces the Argon2id hash and revokes every browser session. `admin revoke-sessions`
+  independently invalidates all browser sessions without changing the password.
 - **Password only.** Sufficient for loopback or LAN use. SPEC §11.3 requires MFA or
   passkeys before any public deployment.
 - The library owns the shape of four tables. Unused OAuth columns in `auth_accounts` and

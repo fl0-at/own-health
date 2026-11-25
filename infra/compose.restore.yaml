@@ -1,0 +1,38 @@
+# Isolated restore helper. Use only with a newly named Compose project and
+# its own empty database volume; the service can connect only to that project's db.
+services:
+  restore:
+    profiles:
+      - restore
+    image: ownhealth-backup:local
+    build:
+      context: ..
+      dockerfile: infra/docker/backup.Dockerfile
+    user: '${OWNHEALTH_BACKUP_UID:-1000}:${OWNHEALTH_BACKUP_GID:-1000}'
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=${OWNHEALTH_BACKUP_TMPFS_SIZE:-1g},uid=${OWNHEALTH_BACKUP_UID:-1000},gid=${OWNHEALTH_BACKUP_GID:-1000},mode=0700
+    environment:
+      OWNHEALTH_DB_MIGRATOR_PASSWORD: ${OWNHEALTH_DB_MIGRATOR_PASSWORD:?set OWNHEALTH_DB_MIGRATOR_PASSWORD in .env}
+      OWNHEALTH_RESTORE_TARGET_PROJECT: ${OWNHEALTH_RESTORE_TARGET_PROJECT:?set the new restore Compose project name}
+      OWNHEALTH_RESTORE_ACTUAL_PROJECT: ${COMPOSE_PROJECT_NAME:?set the actual restore Compose project name}
+      OWNHEALTH_RESTORE_CONFIRMATION: ${OWNHEALTH_RESTORE_CONFIRMATION:?set the exact restore confirmation phrase}
+    volumes:
+      - type: bind
+        source: '${OWNHEALTH_BACKUP_DIR:?set OWNHEALTH_BACKUP_DIR to a protected path outside the repository}'
+        target: /backups
+        read_only: true
+      - type: bind
+        source: '${OWNHEALTH_AGE_IDENTITY_FILE:?set OWNHEALTH_AGE_IDENTITY_FILE to the private age identity}'
+        target: /run/age/identity
+        read_only: true
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - backend
+    entrypoint: ['sh', '/usr/local/bin/ownhealth-restore']

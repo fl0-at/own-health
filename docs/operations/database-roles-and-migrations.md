@@ -2,7 +2,7 @@
 
 ## Roles
 
-The first start of the database container creates three roles
+The first start of the database container creates four roles
 (`infra/postgres/initdb/10-ownhealth-roles.sh`):
 
 | Role                 | Password variable                 | Used by                      | May do                                            |
@@ -10,14 +10,18 @@ The first start of the database container creates three roles
 | `postgres`           | `OWNHEALTH_DB_SUPERUSER_PASSWORD` | the database container only  | everything; for maintenance through `docker exec` |
 | `ownhealth_migrator` | `OWNHEALTH_DB_MIGRATOR_PASSWORD`  | the one-shot `migrate` job   | create and alter objects in schema `public`       |
 | `ownhealth_app`      | `OWNHEALTH_DB_APP_PASSWORD`       | web application, `admin` CLI | read and write rows; **no** schema changes        |
+| `ownhealth_backup`   | `OWNHEALTH_DB_BACKUP_PASSWORD`    | one-shot backup container    | read rows and sequences; **no** writes or DDL     |
 
 The runtime role cannot create, alter, drop or truncate tables, cannot create roles or
 databases, and cannot read or change the migration history. New tables created by later
-migrations become accessible to it automatically through default privileges. No other role
-can connect to the `ownhealth` database.
+migrations become accessible to it automatically through default privileges. Only `postgres`
+and these three application roles can connect to `ownhealth`.
 
 The web container receives only `DATABASE_URL` for `ownhealth_app`. The migration URL exists
 only in the `migrate` container, which exits after its job.
+
+For a database volume created before the backup role was added, see the repeatable upgrade in
+[backup and recovery](./backup-and-restore.md#existing-database-volumes).
 
 The init script runs **only when the data volume is empty**. Changing a password in `.env`
 later does not change the role. To rotate one:
@@ -48,10 +52,9 @@ Status:
 docker compose --env-file .env -f infra/compose.yaml run --rm migrate migrate-status
 ```
 
-Updating to a newer version of OwnHealth is therefore: get the new sources, then
-`up -d --build --wait`. **Take a backup first** once a backup procedure exists; a migration
-that removes or rewrites data cannot be undone without restoring one. There is no
-"down" migration.
+Updating to a newer version of OwnHealth is therefore: get the new sources, take and verify
+a backup, then `up -d --build --wait`. A migration that removes or rewrites data cannot be
+undone without restoring a backup. There is no "down" migration.
 
 Never run `prisma db push`, `prisma migrate reset` or `prisma migrate dev` against a
 deployment.

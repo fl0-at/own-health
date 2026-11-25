@@ -38,6 +38,7 @@ services:
       POSTGRES_PASSWORD: ${OWNHEALTH_DB_SUPERUSER_PASSWORD:?set OWNHEALTH_DB_SUPERUSER_PASSWORD in .env}
       OWNHEALTH_DB_MIGRATOR_PASSWORD: ${OWNHEALTH_DB_MIGRATOR_PASSWORD:?set OWNHEALTH_DB_MIGRATOR_PASSWORD in .env}
       OWNHEALTH_DB_APP_PASSWORD: ${OWNHEALTH_DB_APP_PASSWORD:?set OWNHEALTH_DB_APP_PASSWORD in .env}
+      OWNHEALTH_DB_BACKUP_PASSWORD: ${OWNHEALTH_DB_BACKUP_PASSWORD:?set OWNHEALTH_DB_BACKUP_PASSWORD in .env}
     volumes:
       - db-data:/var/lib/postgresql
       - ./postgres/initdb:/docker-entrypoint-initdb.d:ro
@@ -134,6 +135,8 @@ services:
 
   # Administrative CLI. Not started by `up`; run it explicitly:
   #   docker compose --env-file .env -f infra/compose.yaml run --rm admin create-user
+  #   ... run --rm admin reset-password
+  #   ... run --rm admin revoke-sessions
   admin:
     <<: [*hardening, *tools-image]
     profiles:
