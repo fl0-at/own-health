@@ -1,29 +1,72 @@
+import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
 
+import { DiaryNotice } from '@/components/diary/diary-notice';
+import { DiaryProvider } from '@/components/diary/diary-provider';
+import { EntrySheet } from '@/components/diary/entry-sheet';
+import { TrackerStatus } from '@/components/diary/tracker-status';
 import { LogoutButton } from '@/components/logout-button';
+import { BottomNav, SideNav } from '@/components/shell/navigation';
+import { AddReadingButton, TimeZoneChip } from '@/components/shell/top-bar-actions';
+import { ThemeSelect } from '@/components/theme-select';
+import { BrandMark } from '@/components/ui/icons';
 import { requireSession } from '@/server/auth/current-session';
+import { parseThemeCookie, THEME_COOKIE_NAME } from '@/theme-cookie';
 
 export const instant = false;
 
 /**
- * Shell of the authenticated area. Layouts are not re-rendered on every
- * navigation, so each page below also calls `requireSession()` itself.
+ * App shell of the authenticated area: sidebar (desktop), rail (tablet) or
+ * bottom navigation (phone), a top bar, and the entry sheet. Layouts are not
+ * re-rendered on every navigation, so each page below also calls
+ * `requireSession()` itself.
  */
 export default async function AuthenticatedLayout({ children }: Readonly<{ children: ReactNode }>) {
   const session = await requireSession();
+  const theme = parseThemeCookie((await cookies()).get(THEME_COOKIE_NAME)?.value) ?? 'system';
   return (
-    <div className="page authenticated-page">
-      <header className="topbar">
-        <div>
-          <h1 className="brand">OwnHealth</h1>
-          <span className="muted">
-            Signed in as <span data-testid="signed-in-email">{session.user.email}</span> (
-            {session.user.name})
-          </span>
+    <DiaryProvider>
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
+      <div className="app-shell">
+        <aside className="sidebar">
+          <div className="sidebar-inner">
+            <p className="brand">
+              <BrandMark className="brand-mark" />
+              <span className="brand-name">OwnHealth</span>
+            </p>
+            <SideNav />
+          </div>
+        </aside>
+        <div className="app-column">
+          <header className="top-bar">
+            <p className="brand top-bar-brand">
+              <BrandMark className="brand-mark" />
+              <span className="brand-name">OwnHealth</span>
+            </p>
+            <div className="top-bar-actions">
+              <TimeZoneChip />
+              <AddReadingButton />
+              <ThemeSelect initial={theme} />
+              <p className="account">
+                <span className="account-identity">
+                  Signed in as <span data-testid="signed-in-email">{session.user.email}</span> (
+                  {session.user.name})
+                </span>
+              </p>
+              <LogoutButton />
+            </div>
+          </header>
+          <main id="main" className="app-content" tabIndex={-1}>
+            <TrackerStatus inPage />
+            <DiaryNotice />
+            {children}
+          </main>
         </div>
-        <LogoutButton />
-      </header>
-      {children}
-    </div>
+        <BottomNav />
+      </div>
+      <EntrySheet />
+    </DiaryProvider>
   );
 }

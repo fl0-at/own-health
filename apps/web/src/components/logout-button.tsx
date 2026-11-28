@@ -3,6 +3,8 @@
 import { API_V1_PATHS } from '@ownhealth/contracts';
 import { useState } from 'react';
 
+import { SignOutIcon } from './ui/icons';
+
 export function LogoutButton() {
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -31,12 +33,13 @@ export function LogoutButton() {
   return (
     <div>
       <button
-        className="button button-secondary"
+        className="button button-secondary logout-button"
         type="button"
         onClick={() => void onClick()}
         disabled={pending}
       >
-        Sign out
+        <SignOutIcon />
+        <span className="logout-label">Sign out</span>
       </button>
       {failed ? (
         <p className="error" role="alert">

@@ -85,7 +85,11 @@ export default tseslint.config(
   // Platform-neutral packages: consumed by the browser and, later, by React
   // Native. No Node, framework, or server imports.
   {
-    files: ['packages/contracts/src/**/*.ts', 'packages/domain/src/**/*.ts'],
+    files: [
+      'packages/contracts/src/**/*.ts',
+      'packages/domain/src/**/*.ts',
+      'packages/design-tokens/src/**/*.ts',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -104,7 +108,8 @@ export default tseslint.config(
                 'better-auth',
                 'better-auth/*',
               ],
-              message: 'packages/contracts and packages/domain must stay platform-neutral.',
+              message:
+                'packages/contracts, packages/domain and packages/design-tokens must stay platform-neutral.',
             },
           ],
         },

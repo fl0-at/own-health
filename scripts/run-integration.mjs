@@ -14,7 +14,7 @@
 // Requires Docker and a prior `pnpm generate && pnpm build`.
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -173,6 +173,11 @@ async function main() {
       OWNHEALTH_BROWSER_PORT: String(browserPort),
     };
     step('Browser: authentication and navigation in Chromium (direct Next.js app)');
+    // Start `next dev` from an empty dev cache. A Turbopack dev cache persisted by an
+    // earlier run was observed to put the dev server into a recompile/reload loop
+    // ("Compiled in 2ms" after every browser log), so pages never hydrated. The
+    // production build in .next is not touched.
+    rmSync(path.join(webDir, '.next', 'dev'), { recursive: true, force: true });
     const browserResult = await run(
       process.execPath,
       [path.join(webDir, 'node_modules', '@playwright', 'test', 'cli.js'), 'test'],

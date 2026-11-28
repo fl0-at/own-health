@@ -423,8 +423,16 @@ export function BloodPressureDashboard({
                     <YAxis domain={['auto', 'auto']} unit=" mmHg" />
                     <Tooltip formatter={chartTooltipFormatter(timeZone, dashboard.chart.mode)} />
                     <Legend />
-                    <Scatter dataKey="systolic" name="Systolic" fill="var(--accent)" />
-                    <Scatter dataKey="diastolic" name="Diastolic" fill="var(--chart-secondary)" />
+                    <Scatter
+                      dataKey="systolic"
+                      name="Systolic"
+                      fill="var(--color-series-systolic)"
+                    />
+                    <Scatter
+                      dataKey="diastolic"
+                      name="Diastolic"
+                      fill="var(--color-series-diastolic)"
+                    />
                   </ScatterChart>
                 </ResponsiveContainer>
               </div>
@@ -461,7 +469,7 @@ export function BloodPressureDashboard({
                     />
                     <YAxis domain={['auto', 'auto']} unit=" bpm" />
                     <Tooltip formatter={chartTooltipFormatter(timeZone, dashboard.chart.mode)} />
-                    <Scatter dataKey="pulse" name="Pulse" fill="var(--chart-pulse)" />
+                    <Scatter dataKey="pulse" name="Pulse" fill="var(--color-series-pulse)" />
                   </ScatterChart>
                 </ResponsiveContainer>
               </div>

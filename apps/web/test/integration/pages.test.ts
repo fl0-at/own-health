@@ -163,6 +163,68 @@ describe('authenticated landing page', () => {
   });
 });
 
+describe('history page', () => {
+  it('redirects without a session', async () => {
+    const response = await request('/history');
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe(`${origin()}/login`);
+  });
+
+  it('renders nothing protected for a forged session', async () => {
+    const response = await request('/history', {
+      cookie: `${SESSION_COOKIE_NAME}=forged.value`,
+    });
+    expectNotCacheable(response);
+    const html = await response.text();
+    expect(html).toContain(streamedRedirectMarker('/login'));
+    expect(html).not.toContain(account.email);
+  });
+
+  it('renders for the signed-in user and cannot be cached', async () => {
+    const response = await request('/history', { cookie: session.cookie });
+    expect(response.status).toBe(200);
+    expectNotCacheable(response);
+    const html = await response.text();
+    expect(html).toContain('<title>History · OwnHealth</title>');
+    expect(html).toContain(account.email);
+  });
+});
+
+describe('theme preference', () => {
+  function htmlTag(html: string): string {
+    return /<html[^>]*>/.exec(html)?.[0] ?? '';
+  }
+
+  it('follows the system preference when no choice is stored', async () => {
+    const html = await (await request('/login')).text();
+    expect(htmlTag(html)).not.toContain('data-theme');
+  });
+
+  it.each(['dark', 'light'])('server-renders a stored %s choice', async (theme) => {
+    const response = await request('/login', { cookie: `ownhealth-theme=${theme}` });
+    expectNotCacheable(response);
+    expect(htmlTag(await response.text())).toContain(`data-theme="${theme}"`);
+  });
+
+  it('applies the stored choice on authenticated pages too', async () => {
+    const html = await (
+      await request('/', { cookie: `${session.cookie}; ownhealth-theme=light` })
+    ).text();
+    expect(htmlTag(html)).toContain('data-theme="light"');
+  });
+
+  it.each(['system', 'blue', '"><script>', ''])(
+    'ignores an unrecognised value %j',
+    async (value) => {
+      const response = await request('/login', {
+        cookie: `ownhealth-theme=${encodeURIComponent(value)}`,
+      });
+      expect(response.status).toBe(200);
+      expect(htmlTag(await response.text())).not.toContain('data-theme');
+    },
+  );
+});
+
 describe('unknown pages', () => {
   it('answers 404 to a signed-in user', async () => {
     const response = await request('/definitely-not-a-page', { cookie: session.cookie });

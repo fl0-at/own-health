@@ -36,7 +36,27 @@ async function signIn(page: Page, account: BrowserAccount): Promise<void> {
   await page.getByLabel('Password').fill(account.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByTestId('signed-in-email')).toHaveText(account.email);
-  await expect(page.getByRole('button', { name: 'Save reading' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add reading' })).toBeVisible();
+  // The tracker is provisioned after sign-in; the range controls unlock once it is ready.
+  await expect(page.getByRole('button', { name: 'Apply range' })).toBeEnabled();
+}
+
+function entrySheet(page: Page, name = 'Add a blood-pressure reading'): Locator {
+  return page.getByRole('dialog', { name });
+}
+
+/** Opens the entry sheet from the app shell and waits until the form is ready. */
+async function openEntrySheet(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: 'Add reading' }).click();
+  const sheet = entrySheet(page);
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole('button', { name: /^(Save reading|Retry save)$/ })).toBeVisible();
+  return sheet;
+}
+
+async function openHistory(page: Page): Promise<void> {
+  await page.getByRole('link', { name: 'History' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
 }
 
 async function chartPointFractions(chart: Locator): Promise<number[]> {
@@ -68,18 +88,19 @@ test('validates, creates, edits and deletes a blood-pressure reading', async ({ 
   const page = await context.newPage();
   await signIn(page, account);
 
+  const sheet = await openEntrySheet(page);
   await page.getByLabel('Systolic (mmHg)').fill('1000');
   await page.getByLabel('Diastolic (mmHg)').fill('82');
   await page.getByRole('button', { name: 'Save reading' }).click();
-  await expect(
-    page.getByRole('region', { name: 'Add a blood-pressure reading' }).getByRole('alert'),
-  ).toContainText('Enter whole-number');
+  await expect(sheet.getByRole('alert')).toContainText('Enter whole-number');
   await expect(page.getByLabel('Systolic (mmHg)')).toHaveValue('1000');
 
   await page.getByLabel('Systolic (mmHg)').fill('128');
   await page.getByLabel('Note (optional)').fill('After a walk');
   await page.getByRole('button', { name: 'Save reading' }).click();
   await expect(page.getByText('Reading saved.', { exact: true })).toBeVisible();
+  await expect(sheet).toBeHidden();
+  await openHistory(page);
   const reading = page.getByRole('listitem').filter({ hasText: '128/82 mmHg' });
   await expect(reading).toContainText('After a walk');
 
@@ -93,7 +114,9 @@ test('validates, creates, edits and deletes a blood-pressure reading', async ({ 
 
   page.once('dialog', (dialog) => dialog.accept());
   await updatedReading.getByRole('button', { name: 'Delete' }).click();
-  await expect(page.getByText('No readings yet. Add your first reading above.')).toBeVisible();
+  await expect(
+    page.getByText('No readings yet. Use Add reading to record your first one.'),
+  ).toBeVisible();
   await context.close();
 });
 
@@ -107,6 +130,7 @@ test('preserves original time across browser zones and requires explicit correct
   const utc = await utcContext.newPage();
   await signIn(vienna, account);
 
+  await openEntrySheet(vienna);
   await vienna.getByLabel('Systolic (mmHg)').fill('128');
   await vienna.getByLabel('Diastolic (mmHg)').fill('82');
   await vienna.getByLabel('Measurement date and time', { exact: true }).fill('2026-04-15T12:34:56');
@@ -123,6 +147,7 @@ test('preserves original time across browser zones and requires explicit correct
   });
 
   await signIn(utc, account);
+  await openHistory(utc);
   const reading = utc.getByRole('listitem').filter({ hasText: '128/82 mmHg' });
   await reading.getByRole('button', { name: 'Edit' }).click();
   await expect(utc.getByLabel('Measurement date and time', { exact: true })).toHaveValue(
@@ -193,6 +218,7 @@ test('preserves original time across browser zones and requires explicit correct
       diastolicMmhg: 90,
     },
   });
+  await openHistory(vienna);
   await vienna.getByRole('button', { name: 'Refresh', exact: true }).click();
   const repeated = vienna.getByRole('listitem').filter({ hasText: '145/90 mmHg' });
   await repeated.getByRole('button', { name: 'Edit' }).click();
@@ -226,14 +252,13 @@ test('preserves entered values when the session expires during save', async ({ b
   const page = await context.newPage();
   await signIn(page, account);
 
+  const sheet = await openEntrySheet(page);
   await page.getByLabel('Systolic (mmHg)').fill('121');
   await page.getByLabel('Diastolic (mmHg)').fill('79');
   await expireBrowserSessions(account.id);
   await page.getByRole('button', { name: 'Save reading' }).click();
 
-  await expect(
-    page.getByRole('region', { name: 'Add a blood-pressure reading' }).getByRole('alert'),
-  ).toContainText('Your session expired');
+  await expect(sheet.getByRole('alert')).toContainText('Your session expired');
   await expect(page.getByLabel('Systolic (mmHg)')).toHaveValue('121');
   await expect(page.getByLabel('Diastolic (mmHg)')).toHaveValue('79');
   await expect(page.getByRole('link', { name: 'Open sign in in a new tab' })).toBeVisible();
@@ -267,6 +292,7 @@ test('retries a lost create response with the same identifier and payload', asyn
     await route.continue();
   });
 
+  await openEntrySheet(page);
   await page.getByLabel('Systolic (mmHg)').fill('123');
   await page.getByLabel('Diastolic (mmHg)').fill('79');
   await page.getByRole('button', { name: 'Save reading' }).click();
@@ -286,6 +312,7 @@ test('retries a lost create response with the same identifier and payload', asyn
   expect(requests).toHaveLength(3);
   expect(requests[1]).toEqual(requests[0]);
   expect(requests[2]).toEqual(requests[0]);
+  await openHistory(page);
   await expect(page.getByRole('listitem').filter({ hasText: '123/79 mmHg' })).toHaveCount(1);
   await context.close();
 });
@@ -313,14 +340,15 @@ test('reconciles an uncertain create after the saved reading changes elsewhere',
     await route.continue();
   });
 
+  const form = await openEntrySheet(page);
   await page.getByLabel('Systolic (mmHg)').fill('128');
   await page.getByLabel('Diastolic (mmHg)').fill('82');
   await page.getByLabel('Note (optional)').fill('Keep this proposed note');
   await page.getByRole('button', { name: 'Save reading' }).click();
-  const form = page.getByRole('region', { name: 'Add a blood-pressure reading' });
   await expect(form.getByRole('alert')).toContainText('save outcome is uncertain');
   await expect(page.getByLabel('Systolic (mmHg)')).toBeDisabled();
 
+  await openHistory(otherPage);
   await otherPage.getByRole('button', { name: 'Refresh', exact: true }).click();
   const otherReading = otherPage.getByRole('listitem').filter({ hasText: '128/82 mmHg' });
   await otherReading.getByRole('button', { name: 'Edit' }).click();
@@ -330,7 +358,13 @@ test('reconciles an uncertain create after the saved reading changes elsewhere',
 
   await page.getByRole('button', { name: 'Retry save' }).click();
   await expect(form.getByRole('alert')).toContainText('needs review');
+  // Closing the sheet, navigating and refreshing history keeps the locked values.
+  await form.getByRole('button', { name: 'Close' }).click();
+  await expect(form).toBeHidden();
+  await openHistory(page);
   await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await page.getByRole('button', { name: 'Add reading' }).click();
+  await expect(form).toBeVisible();
   await expect(page.getByLabel('Systolic (mmHg)')).toHaveValue('128');
   await expect(page.getByLabel('Note (optional)')).toHaveValue('Keep this proposed note');
   await expect(page.getByLabel('Systolic (mmHg)')).toBeDisabled();
@@ -379,12 +413,14 @@ test('requires reconciliation and explicit action before starting another readin
     await route.continue();
   });
 
+  await openEntrySheet(page);
   await page.getByLabel('Systolic (mmHg)').fill('122');
   await page.getByLabel('Diastolic (mmHg)').fill('78');
   await page.getByLabel('Note (optional)').fill('Retain these values');
   await page.getByRole('button', { name: 'Save reading' }).click();
   await expect(page.getByRole('button', { name: 'Retry save' })).toBeVisible();
 
+  await openHistory(otherPage);
   await otherPage.getByRole('button', { name: 'Refresh', exact: true }).click();
   const saved = otherPage.getByRole('listitem').filter({ hasText: '122/78 mmHg' });
   otherPage.once('dialog', (dialog) => dialog.accept());
@@ -422,6 +458,7 @@ test('refreshes summaries after entry changes and applies a local date filter', 
   await signIn(page, account);
 
   await expect(page.getByTestId('dashboard-reading-count')).toHaveText('0');
+  await openEntrySheet(page);
   await page.getByLabel('Systolic (mmHg)').fill('126');
   await page.getByLabel('Diastolic (mmHg)').fill('81');
   await page.getByRole('button', { name: 'Save reading' }).click();
@@ -449,6 +486,7 @@ test('charts span the selected 30 local days for single and boundary readings', 
   await expect(page.getByText('No blood-pressure readings in this range.')).toBeVisible();
 
   async function addReading(measuredAtLocal: string): Promise<void> {
+    await openEntrySheet(page);
     await page.getByLabel('Systolic (mmHg)').fill('120');
     await page.getByLabel('Diastolic (mmHg)').fill('80');
     await page.getByLabel('Pulse (bpm, optional)').fill('60');
@@ -584,6 +622,7 @@ test('keeps the dashboard keyboard-accessible and usable at a narrow viewport', 
   ).toBe(true);
   await expect(page.getByLabel('From')).toBeVisible();
 
+  await openEntrySheet(page);
   await page.getByLabel('Systolic (mmHg)').fill('124');
   await page.getByLabel('Diastolic (mmHg)').fill('78');
   await page.getByRole('button', { name: 'Save reading' }).click();

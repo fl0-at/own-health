@@ -1,0 +1,137 @@
+import { mkdir } from 'node:fs/promises';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+
+import { expect, test, type Page } from '@playwright/test';
+
+import {
+  closeBrowserTestDb,
+  createBrowserAccount,
+  testDb,
+  type BrowserAccount,
+} from './support/accounts';
+import { newIsolatedContext, signIn } from './support/ui';
+
+/**
+ * Review screenshots, not assertions. Skipped unless OWNHEALTH_SCREENSHOTS names
+ * the output folder, for example `OWNHEALTH_SCREENSHOTS=checkpoint-1`. Output goes
+ * to apps/web/screenshots/<name>/, which is git-ignored. All data is synthetic.
+ */
+const label = process.env['OWNHEALTH_SCREENSHOTS'];
+test.skip(!label, 'Set OWNHEALTH_SCREENSHOTS=<folder> to capture review screenshots.');
+
+const outputDir = path.join(process.cwd(), 'screenshots', label ?? 'unused');
+const VIEWPORTS = [
+  { name: 'desktop-1440', width: 1440, height: 900 },
+  { name: 'tablet-820', width: 820, height: 1180 },
+  { name: 'phone-390', width: 390, height: 844 },
+] as const;
+const SCHEMES = ['dark', 'light'] as const;
+
+test.afterAll(async () => {
+  await closeBrowserTestDb();
+});
+
+async function seedReadings(account: BrowserAccount): Promise<void> {
+  const tracker = await testDb().tracker.findUniqueOrThrow({
+    where: { ownerId_builtinKey: { ownerId: account.id, builtinKey: 'blood_pressure' } },
+  });
+  // Deterministic pseudo-random values so successive checkpoints are comparable.
+  let seed = 7;
+  const next = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  const data = [];
+  for (let daysAgo = 27; daysAgo >= 0; daysAgo -= 1) {
+    // Leave a few gaps so the chart shows days without readings.
+    if ([20, 19, 11, 4].includes(daysAgo)) continue;
+    for (const hour of daysAgo % 3 === 0 ? [7] : [7, 19]) {
+      const occurredAt = new Date(today.getTime() - daysAgo * 86_400_000 + hour * 3_600_000);
+      if (occurredAt.getTime() > Date.now()) continue;
+      const withoutPulse = daysAgo % 9 === 0 && hour === 19;
+      data.push({
+        id: randomUUID(),
+        ownerId: account.id,
+        trackerId: tracker.id,
+        kind: 'blood_pressure' as const,
+        occurredAt,
+        originalTimezone: 'UTC',
+        originalUtcOffsetMinutes: 0,
+        systolicMmhg: 112 + Math.round(next() * 22),
+        diastolicMmhg: 70 + Math.round(next() * 14),
+        pulseBpm: withoutPulse ? null : 58 + Math.round(next() * 20),
+        note: daysAgo === 2 && hour === 7 ? 'After a short walk.' : null,
+      });
+    }
+  }
+  await testDb().entry.createMany({ data });
+}
+
+async function settle(page: Page): Promise<void> {
+  // `networkidle` never settles against `next dev` (its HMR connection stays open), so
+  // wait for explicit readiness instead: data loaded, fonts ready, chart animation done.
+  await expect(
+    page.getByRole('status').filter({ hasText: /Loading|Preparing|Detecting/ }),
+  ).toHaveCount(0);
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(800);
+}
+
+for (const state of ['empty', 'data'] as const) {
+  test(`captures ${state} screenshots`, async ({ browser }) => {
+    test.setTimeout(240_000);
+    await mkdir(outputDir, { recursive: true });
+    const account = await createBrowserAccount(`screens-${state}`);
+    let seeded = state === 'empty';
+
+    for (const viewport of VIEWPORTS) {
+      for (const scheme of SCHEMES) {
+        const context = await newIsolatedContext(browser, {
+          viewport: { width: viewport.width, height: viewport.height },
+          colorScheme: scheme,
+          timeZone: 'UTC',
+        });
+        const page = await context.newPage();
+        const shot = async (name: string, fullPage = true) => {
+          await settle(page);
+          const file = (suffix = '') =>
+            path.join(outputDir, `${name}-${state}-${viewport.name}-${scheme}${suffix}.png`);
+          await page.screenshot({ path: file(), fullPage, animations: 'disabled' });
+          // Fixed bars land mid-page in a full-page capture; add what the phone screen shows.
+          if (fullPage && viewport.name.startsWith('phone')) {
+            await page.screenshot({ path: file('-viewport'), animations: 'disabled' });
+          }
+        };
+        try {
+          await signIn(page, account);
+          if (!seeded) {
+            // signIn waits until the tracker exists, so readings can be attached to it.
+            await seedReadings(account);
+            seeded = true;
+            await page.reload();
+            await expect(page.getByRole('button', { name: 'Apply range' })).toBeEnabled();
+          }
+          await shot('dashboard');
+
+          await page
+            .getByRole('navigation', { name: 'Main' })
+            .getByRole('link', { name: 'History' })
+            .click();
+          await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
+          await shot('history');
+
+          await page.getByRole('button', { name: 'Add reading' }).click();
+          await expect(
+            page.getByRole('dialog', { name: 'Add a blood-pressure reading' }),
+          ).toBeVisible();
+          await shot('entry-sheet', false);
+        } finally {
+          await context.close();
+        }
+      }
+    }
+  });
+}

@@ -1,0 +1,25 @@
+{
+  "name": "@ownhealth/design-tokens",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Platform-neutral OwnHealth design tokens (colour themes, spacing, radii, type, elevation, motion). The web app consumes them as CSS variables; React Native can consume the same values as numbers.",
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./tokens.css": "./generated/tokens.css"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p scripts/tsconfig.json",
+    "test:unit": "vitest run",
+    "tokens": "tsx scripts/generate-css.ts"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

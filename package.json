@@ -18,6 +18,7 @@
     "test:unit": "pnpm -r test:unit",
     "build": "pnpm --filter @ownhealth/web build",
     "openapi": "pnpm --filter @ownhealth/contracts openapi",
+    "tokens": "pnpm --filter @ownhealth/design-tokens tokens",
     "check:boundaries": "node scripts/check-boundaries.mjs",
     "check:bundle": "node scripts/check-client-bundle.mjs",
     "test:integration": "node scripts/run-integration.mjs",

@@ -31,7 +31,12 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
 
   // Workspace packages ship TypeScript sources.
-  transpilePackages: ['@ownhealth/contracts', '@ownhealth/database', '@ownhealth/domain'],
+  transpilePackages: [
+    '@ownhealth/contracts',
+    '@ownhealth/database',
+    '@ownhealth/design-tokens',
+    '@ownhealth/domain',
+  ],
   // Native addon; must be loaded from node_modules, not bundled.
   serverExternalPackages: ['@node-rs/argon2'],
 

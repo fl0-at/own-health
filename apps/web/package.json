@@ -18,6 +18,7 @@
     "@node-rs/argon2": "catalog:",
     "@ownhealth/contracts": "workspace:*",
     "@ownhealth/database": "workspace:*",
+    "@ownhealth/design-tokens": "workspace:*",
     "@ownhealth/domain": "workspace:*",
     "better-auth": "catalog:",
     "next": "catalog:",

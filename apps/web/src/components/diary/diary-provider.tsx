@@ -12,11 +12,17 @@ import {
   type BloodPressureEntry,
 } from '@ownhealth/contracts';
 import { DEFAULT_UI_TIME_ZONE, formatLocalDateTime } from '@ownhealth/domain';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 
-import { BloodPressureDashboard } from './blood-pressure-dashboard';
-
-interface EntryForm {
+export interface EntryFormValues {
   readonly measuredAtLocal: string;
   readonly systolicMmhg: string;
   readonly diastolicMmhg: string;
@@ -26,10 +32,21 @@ interface EntryForm {
   readonly posture: string;
 }
 
-type CreateReconciliation =
+export type CreateReconciliation =
   { readonly kind: 'saved'; readonly entry: BloodPressureEntry } | { readonly kind: 'unavailable' };
 
-const EMPTY_FORM: EntryForm = {
+/**
+ * Page-level feedback for outcomes that happen while the entry sheet is
+ * closed (a completed save, a deletion). Errors inside the sheet stay there.
+ */
+export interface DiaryNotice {
+  readonly tone: 'success' | 'error';
+  readonly message: string;
+  /** Offer to load the current version after a delete version conflict. */
+  readonly offerCurrentVersion?: boolean;
+}
+
+const EMPTY_FORM: EntryFormValues = {
   measuredAtLocal: '',
   systolicMmhg: '',
   diastolicMmhg: '',
@@ -44,7 +61,7 @@ function browserTimeZone(): string {
   return resolved || DEFAULT_UI_TIME_ZONE;
 }
 
-function formForEntry(entry: BloodPressureEntry, timeZone: string): EntryForm {
+function formForEntry(entry: BloodPressureEntry, timeZone: string): EntryFormValues {
   return {
     measuredAtLocal: formatLocalDateTime(entry.occurredAt, timeZone),
     systolicMmhg: String(entry.systolicMmhg),
@@ -56,7 +73,7 @@ function formForEntry(entry: BloodPressureEntry, timeZone: string): EntryForm {
   };
 }
 
-function entryDateTime(entry: BloodPressureEntry, timeZone: string): string {
+export function entryDateTime(entry: BloodPressureEntry, timeZone: string): string {
   return new Intl.DateTimeFormat(undefined, {
     dateStyle: 'medium',
     timeStyle: 'short',
@@ -95,9 +112,73 @@ function hasStorageBoundary(values: readonly string[]): boolean {
   return values.some((value) => value === '1' || value === '999');
 }
 
-export function BloodPressureDiary() {
+export function isSessionExpiredMessage(message: string): boolean {
+  return message.startsWith('Your session expired');
+}
+
+interface DiaryContextValue {
+  readonly timeZone: string | null;
+  readonly trackerReady: boolean;
+  readonly initializing: boolean;
+  readonly dashboardRefreshVersion: number;
+
+  readonly form: EntryFormValues;
+  readonly editing: BloodPressureEntry | null;
+  readonly editingTime: boolean;
+  readonly conflictCurrent: BloodPressureEntry | null;
+  readonly operationId: string | null;
+  readonly createConflict: boolean;
+  readonly reconciliation: CreateReconciliation | null;
+  readonly saving: boolean;
+  readonly reconciling: boolean;
+  readonly formLocked: boolean;
+  readonly error: string | null;
+  readonly success: string | null;
+
+  readonly entries: readonly BloodPressureEntry[];
+  readonly nextCursor: string | null;
+  readonly loadingEntries: boolean;
+  readonly historyError: string | null;
+
+  readonly sheetOpen: boolean;
+  readonly notice: DiaryNotice | null;
+
+  readonly initializeTracker: () => Promise<void>;
+  readonly loadEntries: (cursor?: string | null, replace?: boolean) => Promise<void>;
+  readonly updateForm: (field: keyof EntryFormValues, value: string) => void;
+  readonly setEditingTime: (value: boolean) => void;
+  readonly submit: (event: FormEvent<HTMLFormElement>) => Promise<void>;
+  readonly checkSavedReading: () => Promise<void>;
+  readonly editReconciledReading: () => void;
+  readonly startNewReading: () => void;
+  readonly beginEdit: (entry: BloodPressureEntry) => void;
+  readonly cancelEdit: () => void;
+  readonly deleteEntry: (entry: BloodPressureEntry) => Promise<void>;
+  readonly loadCurrentVersion: () => void;
+  readonly openSheet: () => void;
+  readonly closeSheet: () => void;
+  readonly dismissNotice: () => void;
+}
+
+const DiaryContext = createContext<DiaryContextValue | null>(null);
+
+export function useDiary(): DiaryContextValue {
+  const value = useContext(DiaryContext);
+  if (!value) {
+    throw new Error('useDiary must be used inside <DiaryProvider>.');
+  }
+  return value;
+}
+
+/**
+ * Client state of the blood-pressure diary, shared by the app shell, the
+ * entry sheet, the dashboard and the history page. It lives in the
+ * authenticated layout, so an unsaved draft or a pending (locked) save
+ * survives navigation between pages and closing the sheet.
+ */
+export function DiaryProvider({ children }: { readonly children: ReactNode }) {
   const [timeZone, setTimeZone] = useState<string | null>(null);
-  const [form, setForm] = useState<EntryForm>(EMPTY_FORM);
+  const [form, setForm] = useState<EntryFormValues>(EMPTY_FORM);
   const [trackerReady, setTrackerReady] = useState(false);
   const [dashboardRefreshVersion, setDashboardRefreshVersion] = useState(0);
   const [initializing, setInitializing] = useState(true);
@@ -116,6 +197,8 @@ export function BloodPressureDiary() {
   const [error, setError] = useState<string | null>(null);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [notice, setNotice] = useState<DiaryNotice | null>(null);
 
   const loadEntries = useCallback(
     async (cursor: string | null = null, replace = true): Promise<void> => {
@@ -206,13 +289,20 @@ export function BloodPressureDiary() {
     return () => window.cancelAnimationFrame(frame);
   }, [initializeTracker, timeZone]);
 
-  function updateForm(field: keyof EntryForm, value: string): void {
+  function updateForm(field: keyof EntryFormValues, value: string): void {
     setForm((current) => ({ ...current, [field]: value }));
     setError(null);
     setSuccess(null);
     if (field === 'systolicMmhg' || field === 'diastolicMmhg' || field === 'pulseBpm') {
       setConfirmedBoundary(null);
     }
+  }
+
+  // A completed save closes the sheet; its confirmation moves to the page.
+  function completeSave(message: string): void {
+    setSuccess(null);
+    setSheetOpen(false);
+    setNotice({ tone: 'success', message });
   }
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -296,7 +386,7 @@ export function BloodPressureDiary() {
           setError('The server response could not be verified. Reload history before continuing.');
           return;
         }
-        setSuccess('Reading updated.');
+        completeSave('Reading updated.');
         setDashboardRefreshVersion((current) => current + 1);
         setEditing(null);
         setEditingTime(false);
@@ -369,7 +459,7 @@ export function BloodPressureDiary() {
         measuredAtLocal: formatLocalDateTime(new Date().toISOString(), timeZone),
       });
       setDashboardRefreshVersion((current) => current + 1);
-      setSuccess('Reading saved.');
+      completeSave('Reading saved.');
       await loadEntries();
     } catch {
       setOperationId(id);
@@ -454,14 +544,26 @@ export function BloodPressureDiary() {
     setForm(formForEntry(entry, timeZone));
     setError(null);
     setSuccess(null);
+    setNotice(null);
+    setSheetOpen(true);
+  }
+
+  function cancelEdit(): void {
+    setEditing(null);
+    setEditingTime(false);
+    setConflictCurrent(null);
+    setForm({
+      ...EMPTY_FORM,
+      measuredAtLocal: timeZone ? formatLocalDateTime(new Date().toISOString(), timeZone) : '',
+    });
+    setError(null);
   }
 
   async function deleteEntry(entry: BloodPressureEntry): Promise<void> {
     if (!window.confirm('Delete this reading? This cannot be undone.')) {
       return;
     }
-    setError(null);
-    setSuccess(null);
+    setNotice(null);
     setSaving(true);
     try {
       const response = await fetch(`${API_V1_PATHS.entries}/${entry.id}`, {
@@ -479,14 +581,20 @@ export function BloodPressureDiary() {
         const conflict = VersionConflictResponseSchema.safeParse(body);
         if (conflict.success) {
           setConflictCurrent(conflict.data.current);
-          setError(
-            'This reading changed in another session. Load its current version before retrying.',
-          );
+          setNotice({
+            tone: 'error',
+            message:
+              'This reading changed in another session. Load its current version before retrying.',
+            offerCurrentVersion: true,
+          });
           return;
         }
       }
       if (!response.ok) {
-        setError(problemMessage(body) ?? 'The reading was not deleted. Retry.');
+        setNotice({
+          tone: 'error',
+          message: problemMessage(body) ?? 'The reading was not deleted. Retry.',
+        });
         return;
       }
       if (editing?.id === entry.id) {
@@ -498,18 +606,20 @@ export function BloodPressureDiary() {
         });
       }
       setDashboardRefreshVersion((current) => current + 1);
-      setSuccess('Reading deleted.');
+      setNotice({ tone: 'success', message: 'Reading deleted.' });
       await loadEntries();
     } catch {
-      setError(
-        'The delete outcome is uncertain. Retry the same version; deletion is safe to repeat.',
-      );
+      setNotice({
+        tone: 'error',
+        message:
+          'The delete outcome is uncertain. Retry the same version; deletion is safe to repeat.',
+      });
     } finally {
       setSaving(false);
     }
   }
 
-  function useCurrentVersion(): void {
+  function loadCurrentVersion(): void {
     if (!conflictCurrent || !timeZone) {
       return;
     }
@@ -518,388 +628,54 @@ export function BloodPressureDiary() {
     setForm(formForEntry(conflictCurrent, timeZone));
     setConflictCurrent(null);
     setError(null);
+    setNotice(null);
+    setSheetOpen(true);
   }
 
   const formLocked = saving || reconciling || operationId !== null;
 
-  return (
-    <main className="diary-layout">
-      <section className="card diary-card" aria-labelledby="entry-heading">
-        <div className="section-heading">
-          <div>
-            <h2 id="entry-heading">{editing ? 'Edit reading' : 'Add a blood-pressure reading'}</h2>
-            <p className="muted">Your health. Your data. Measurements are saved as entered.</p>
-          </div>
-        </div>
+  const value: DiaryContextValue = {
+    timeZone,
+    trackerReady,
+    initializing,
+    dashboardRefreshVersion,
+    form,
+    editing,
+    editingTime,
+    conflictCurrent,
+    operationId,
+    createConflict,
+    reconciliation,
+    saving,
+    reconciling,
+    formLocked,
+    error,
+    success,
+    entries,
+    nextCursor,
+    loadingEntries,
+    historyError,
+    sheetOpen,
+    notice,
+    initializeTracker,
+    loadEntries,
+    updateForm,
+    setEditingTime,
+    submit,
+    checkSavedReading,
+    editReconciledReading,
+    startNewReading,
+    beginEdit,
+    cancelEdit,
+    deleteEntry,
+    loadCurrentVersion,
+    openSheet: () => {
+      setNotice(null);
+      setSheetOpen(true);
+    },
+    closeSheet: () => setSheetOpen(false),
+    dismissNotice: () => setNotice(null),
+  };
 
-        {initializing ? <p role="status">Preparing your blood-pressure tracker…</p> : null}
-        {!trackerReady && !initializing ? (
-          <div>
-            <p className="error" role="alert">
-              {error ?? 'Blood-pressure setup is not ready.'}
-            </p>
-            <button className="button" type="button" onClick={() => void initializeTracker()}>
-              Retry setup
-            </button>
-          </div>
-        ) : null}
-
-        {trackerReady ? (
-          <form onSubmit={(event) => void submit(event)} noValidate>
-            <div className="measurement-grid">
-              <div className="field">
-                <label htmlFor="systolic">Systolic (mmHg)</label>
-                <input
-                  id="systolic"
-                  name="systolicMmhg"
-                  type="number"
-                  inputMode="numeric"
-                  min="1"
-                  max="999"
-                  step="1"
-                  required
-                  value={form.systolicMmhg}
-                  disabled={formLocked}
-                  onChange={(event) => updateForm('systolicMmhg', event.target.value)}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="diastolic">Diastolic (mmHg)</label>
-                <input
-                  id="diastolic"
-                  name="diastolicMmhg"
-                  type="number"
-                  inputMode="numeric"
-                  min="1"
-                  max="999"
-                  step="1"
-                  required
-                  value={form.diastolicMmhg}
-                  disabled={formLocked}
-                  onChange={(event) => updateForm('diastolicMmhg', event.target.value)}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="pulse">Pulse (bpm, optional)</label>
-                <input
-                  id="pulse"
-                  name="pulseBpm"
-                  type="number"
-                  inputMode="numeric"
-                  min="1"
-                  max="999"
-                  step="1"
-                  value={form.pulseBpm}
-                  disabled={formLocked}
-                  onChange={(event) => updateForm('pulseBpm', event.target.value)}
-                />
-              </div>
-            </div>
-
-            {editing ? (
-              <p>
-                <label htmlFor="correct-measurement-time">
-                  <input
-                    id="correct-measurement-time"
-                    type="checkbox"
-                    checked={editingTime}
-                    disabled={formLocked}
-                    onChange={(event) => setEditingTime(event.target.checked)}
-                  />{' '}
-                  Correct measurement date and time
-                </label>
-              </p>
-            ) : null}
-            <div className="field">
-              <label htmlFor="measuredAtLocal">Measurement date and time</label>
-              <input
-                id="measuredAtLocal"
-                name="measuredAtLocal"
-                type="datetime-local"
-                step="1"
-                required
-                value={
-                  editing && !editingTime && timeZone
-                    ? formatLocalDateTime(editing.occurredAt, timeZone)
-                    : form.measuredAtLocal
-                }
-                disabled={formLocked || !timeZone || (editing !== null && !editingTime)}
-                onChange={(event) => updateForm('measuredAtLocal', event.target.value)}
-              />
-              <span className="muted">
-                {timeZone
-                  ? editing && !editingTime
-                    ? `Displayed in ${timeZone}. The original measurement time and timezone are preserved.`
-                    : `Times use your browser time zone: ${timeZone}`
-                  : 'Detecting time zone…'}
-              </span>
-            </div>
-
-            <div className="measurement-grid">
-              <div className="field">
-                <label htmlFor="arm">Arm (optional)</label>
-                <select
-                  id="arm"
-                  value={form.arm}
-                  disabled={formLocked}
-                  onChange={(event) => updateForm('arm', event.target.value)}
-                >
-                  <option value="">Not recorded</option>
-                  <option value="left">Left</option>
-                  <option value="right">Right</option>
-                </select>
-              </div>
-              <div className="field">
-                <label htmlFor="posture">Posture (optional)</label>
-                <select
-                  id="posture"
-                  value={form.posture}
-                  disabled={formLocked}
-                  onChange={(event) => updateForm('posture', event.target.value)}
-                >
-                  <option value="">Not recorded</option>
-                  <option value="sitting">Sitting</option>
-                  <option value="standing">Standing</option>
-                  <option value="lying">Lying</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="field">
-              <label htmlFor="note">Note (optional)</label>
-              <textarea
-                id="note"
-                name="note"
-                maxLength={4000}
-                rows={3}
-                value={form.note}
-                disabled={formLocked}
-                onChange={(event) => updateForm('note', event.target.value)}
-              />
-            </div>
-
-            {error ? (
-              <div className="error-block" role="alert">
-                <p className="error">{error}</p>
-                {error.startsWith('Your session expired') ? (
-                  <a href="/login" target="_blank" rel="noreferrer">
-                    Open sign in in a new tab
-                  </a>
-                ) : null}
-                {conflictCurrent ? (
-                  <div>
-                    <p>
-                      Current saved value: {conflictCurrent.systolicMmhg}/
-                      {conflictCurrent.diastolicMmhg} mmHg, version {conflictCurrent.version}.
-                    </p>
-                    <button
-                      className="button button-secondary"
-                      type="button"
-                      onClick={useCurrentVersion}
-                    >
-                      Load saved version
-                    </button>
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
-            {operationId ? (
-              <p className="muted">
-                Inputs are locked so a retry uses the same identifier and unchanged values.
-              </p>
-            ) : null}
-            {createConflict ? (
-              <div className="error-block">
-                <p>
-                  Check the saved reading and compare it with your entered values before deciding
-                  whether they describe the same measurement.
-                </p>
-                <button
-                  className="button button-secondary"
-                  type="button"
-                  disabled={saving || reconciling}
-                  onClick={() => void checkSavedReading()}
-                >
-                  {reconciling ? 'Checking…' : 'Check saved reading'}
-                </button>
-                {reconciliation ? (
-                  <div aria-live="polite">
-                    {reconciliation.kind === 'saved' ? (
-                      <>
-                        <p>
-                          Saved reading: {reconciliation.entry.systolicMmhg}/
-                          {reconciliation.entry.diastolicMmhg} mmHg, version{' '}
-                          {reconciliation.entry.version}.
-                        </p>
-                        <p>
-                          {timeZone ? entryDateTime(reconciliation.entry, timeZone) : ''}; recorded
-                          in {reconciliation.entry.originalTimezone} (UTC offset{' '}
-                          {reconciliation.entry.originalUtcOffsetMinutes} min). Pulse:{' '}
-                          {reconciliation.entry.pulseBpm ?? 'not recorded'}; arm:{' '}
-                          {reconciliation.entry.arm ?? 'not recorded'}; posture:{' '}
-                          {reconciliation.entry.posture ?? 'not recorded'}.
-                        </p>
-                        <p>Saved note: {reconciliation.entry.note ?? 'None'}</p>
-                        <button
-                          className="button button-secondary"
-                          type="button"
-                          disabled={saving || reconciling}
-                          onClick={editReconciledReading}
-                        >
-                          Edit saved reading
-                        </button>
-                      </>
-                    ) : (
-                      <p>
-                        No active saved reading is available for this identifier. It may have been
-                        deleted or may not be accessible, so a previous save cannot be ruled out.
-                      </p>
-                    )}
-                    <p>
-                      Start a new reading only if these values describe a different measurement;
-                      otherwise you could create a duplicate.
-                    </p>
-                    <button
-                      className="button button-secondary"
-                      type="button"
-                      disabled={saving || reconciling}
-                      onClick={startNewReading}
-                    >
-                      Start a new reading with these values
-                    </button>
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
-            {success ? (
-              <p className="success" role="status">
-                {success}
-              </p>
-            ) : null}
-
-            <div className="form-actions">
-              <button
-                className="button"
-                type="submit"
-                disabled={saving || reconciling || !timeZone}
-              >
-                {saving
-                  ? 'Saving…'
-                  : operationId
-                    ? 'Retry save'
-                    : editing
-                      ? 'Save changes'
-                      : 'Save reading'}
-              </button>
-              {editing ? (
-                <button
-                  className="button button-secondary"
-                  type="button"
-                  disabled={saving}
-                  onClick={() => {
-                    setEditing(null);
-                    setEditingTime(false);
-                    setConflictCurrent(null);
-                    setForm({
-                      ...EMPTY_FORM,
-                      measuredAtLocal: timeZone
-                        ? formatLocalDateTime(new Date().toISOString(), timeZone)
-                        : '',
-                    });
-                    setError(null);
-                  }}
-                >
-                  Cancel edit
-                </button>
-              ) : null}
-            </div>
-          </form>
-        ) : null}
-      </section>
-      <BloodPressureDashboard
-        timeZone={timeZone}
-        trackerReady={trackerReady}
-        refreshVersion={dashboardRefreshVersion}
-      />
-      <section className="card history-card" aria-labelledby="history-heading">
-        <div className="section-heading">
-          <div>
-            <h2 id="history-heading">Reading history</h2>
-            <p className="muted">Newest measurement first. Each reading is kept individually.</p>
-          </div>
-          <button
-            className="button button-secondary"
-            type="button"
-            disabled={loadingEntries || !trackerReady}
-            onClick={() => void loadEntries()}
-          >
-            Refresh
-          </button>
-        </div>
-
-        {loadingEntries && entries.length === 0 ? <p role="status">Loading readings…</p> : null}
-        {historyError ? (
-          <p className="error" role="alert">
-            {historyError}
-          </p>
-        ) : null}
-        {!historyError && !loadingEntries && entries.length === 0 && trackerReady ? (
-          <p>No readings yet. Add your first reading above.</p>
-        ) : null}
-        {entries.length > 0 ? (
-          <ol className="reading-list">
-            {entries.map((entry) => (
-              <li className="reading-item" key={entry.id}>
-                <div className="reading-values">
-                  <strong>
-                    {entry.systolicMmhg}/{entry.diastolicMmhg} mmHg
-                  </strong>
-                  {entry.pulseBpm === null ? null : <span> · {entry.pulseBpm} bpm</span>}
-                </div>
-                <time dateTime={entry.occurredAt}>
-                  {timeZone ? entryDateTime(entry, timeZone) : entry.occurredAt}
-                </time>
-                <p className="muted">
-                  Recorded in {entry.originalTimezone} (UTC offset{' '}
-                  {entry.originalUtcOffsetMinutes >= 0 ? '+' : ''}
-                  {entry.originalUtcOffsetMinutes} min)
-                  {entry.arm ? ` · ${entry.arm} arm` : ''}
-                  {entry.posture ? ` · ${entry.posture}` : ''}
-                </p>
-                {entry.note ? <p className="reading-note">{entry.note}</p> : null}
-                <div className="form-actions">
-                  <button
-                    className="button button-secondary"
-                    type="button"
-                    disabled={formLocked}
-                    onClick={() => beginEdit(entry)}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    className="button button-secondary"
-                    type="button"
-                    disabled={formLocked}
-                    onClick={() => void deleteEntry(entry)}
-                  >
-                    Delete
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ol>
-        ) : null}
-        {nextCursor ? (
-          <button
-            className="button button-secondary"
-            type="button"
-            disabled={loadingEntries}
-            onClick={() => void loadEntries(nextCursor, false)}
-          >
-            {loadingEntries ? 'Loading…' : 'Load more'}
-          </button>
-        ) : null}
-      </section>
-    </main>
-  );
+  return <DiaryContext.Provider value={value}>{children}</DiaryContext.Provider>;
 }

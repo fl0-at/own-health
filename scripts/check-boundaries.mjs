@@ -3,8 +3,8 @@
 // their manifests. pnpm's strict node_modules layout means a package can only
 // import what it declares, so the declared graph is the real one.
 //
-//   contracts, domain   platform-neutral: no server, Node-only or framework
-//                       dependency, and never the database package
+//   contracts, domain,  platform-neutral: no server, Node-only or framework
+//   design-tokens       dependency, and never the database package
 //   database            server-only: nothing but Prisma and the driver
 //   mobile (later)      never the database package or any server dependency
 import { existsSync, readFileSync } from 'node:fs';
@@ -29,6 +29,11 @@ const RULES = [
   {
     manifest: 'packages/domain/package.json',
     allowedRuntime: ['@js-temporal/polyfill'],
+    forbidden: SERVER_ONLY,
+  },
+  {
+    manifest: 'packages/design-tokens/package.json',
+    allowedRuntime: [],
     forbidden: SERVER_ONLY,
   },
   {

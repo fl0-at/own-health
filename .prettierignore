@@ -6,4 +6,5 @@ pnpm-lock.yaml
 packages/database/src/generated
 packages/database/prisma/migrations
 packages/contracts/openapi
+packages/design-tokens/generated
 docs/SPEC.md
