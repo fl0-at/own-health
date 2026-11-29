@@ -11,16 +11,19 @@ import {
   VersionConflictResponseSchema,
   type BloodPressureEntry,
 } from '@ownhealth/contracts';
-import { DEFAULT_UI_TIME_ZONE, formatLocalDateTime } from '@ownhealth/domain';
+import { formatLocalDateTime } from '@ownhealth/domain';
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type FormEvent,
   type ReactNode,
 } from 'react';
+
+import { useDisplay } from '../shell/display-provider';
 
 export interface EntryFormValues {
   readonly measuredAtLocal: string;
@@ -55,11 +58,6 @@ const EMPTY_FORM: EntryFormValues = {
   arm: '',
   posture: '',
 };
-
-function browserTimeZone(): string {
-  const resolved = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  return resolved || DEFAULT_UI_TIME_ZONE;
-}
 
 function formForEntry(entry: BloodPressureEntry, timeZone: string): EntryFormValues {
   return {
@@ -174,10 +172,12 @@ export function useDiary(): DiaryContextValue {
  * Client state of the blood-pressure diary, shared by the app shell, the
  * entry sheet, the dashboard and the history page. It lives in the
  * authenticated layout, so an unsaved draft or a pending (locked) save
- * survives navigation between pages and closing the sheet.
+ * survives navigation between pages and closing the sheet. The listed
+ * entries are those of the active date range of `DisplayProvider`.
  */
 export function DiaryProvider({ children }: { readonly children: ReactNode }) {
-  const [timeZone, setTimeZone] = useState<string | null>(null);
+  const { timeZone, range } = useDisplay();
+  const entriesRequest = useRef(0);
   const [form, setForm] = useState<EntryFormValues>(EMPTY_FORM);
   const [trackerReady, setTrackerReady] = useState(false);
   const [dashboardRefreshVersion, setDashboardRefreshVersion] = useState(0);
@@ -202,12 +202,20 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
 
   const loadEntries = useCallback(
     async (cursor: string | null = null, replace = true): Promise<void> => {
-      if (!timeZone) {
+      if (!timeZone || !range) {
         return;
       }
+      // Only the newest request may change the list (the range can change mid-flight).
+      const request = ++entriesRequest.current;
+      const isCurrent = () => request === entriesRequest.current;
       setLoadingEntries(true);
       setHistoryError(null);
-      const query = new URLSearchParams({ timeZone, limit: '20' });
+      const query = new URLSearchParams({
+        timeZone,
+        fromDate: range.fromDate,
+        throughDate: range.throughDate,
+        limit: '20',
+      });
       if (cursor) {
         query.set('cursor', cursor);
       }
@@ -216,6 +224,9 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
           credentials: 'same-origin',
           cache: 'no-store',
         });
+        if (!isCurrent()) {
+          return;
+        }
         if (!response.ok) {
           const body: unknown = await response.json().catch(() => null);
           setHistoryError(
@@ -227,6 +238,9 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
           return;
         }
         const result = EntryListResponseSchema.safeParse(await response.json());
+        if (!isCurrent()) {
+          return;
+        }
         if (!result.success) {
           setHistoryError(
             'History could not be read because the server returned an invalid response.',
@@ -238,12 +252,16 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
         );
         setNextCursor(result.data.nextCursor);
       } catch {
-        setHistoryError('The server could not be reached. History is not shown as empty.');
+        if (isCurrent()) {
+          setHistoryError('The server could not be reached. History is not shown as empty.');
+        }
       } finally {
-        setLoadingEntries(false);
+        if (isCurrent()) {
+          setLoadingEntries(false);
+        }
       }
     },
-    [timeZone],
+    [range, timeZone],
   );
 
   const initializeTracker = useCallback(async (): Promise<void> => {
@@ -261,25 +279,30 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
         return;
       }
       setTrackerReady(true);
-      await loadEntries();
     } catch {
       setError('The server could not be reached. Retry blood-pressure setup.');
     } finally {
       setInitializing(false);
     }
-  }, [loadEntries]);
+  }, []);
 
+  // The entry form starts at "now" once the display time zone is known.
   useEffect(() => {
+    if (!timeZone) {
+      return;
+    }
     const frame = window.requestAnimationFrame(() => {
-      const zone = browserTimeZone();
-      setTimeZone(zone);
-      setForm((current) => ({
-        ...current,
-        measuredAtLocal: formatLocalDateTime(new Date().toISOString(), zone),
-      }));
+      setForm((current) =>
+        current.measuredAtLocal
+          ? current
+          : {
+              ...current,
+              measuredAtLocal: formatLocalDateTime(new Date().toISOString(), timeZone),
+            },
+      );
     });
     return () => window.cancelAnimationFrame(frame);
-  }, []);
+  }, [timeZone]);
 
   useEffect(() => {
     if (!timeZone) {
@@ -288,6 +311,19 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
     const frame = window.requestAnimationFrame(() => void initializeTracker());
     return () => window.cancelAnimationFrame(frame);
   }, [initializeTracker, timeZone]);
+
+  // A new range replaces the list: readings of the previous range never show under it.
+  useEffect(() => {
+    if (!trackerReady || !range) {
+      return;
+    }
+    const frame = window.requestAnimationFrame(() => {
+      setEntries([]);
+      setNextCursor(null);
+      void loadEntries();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [loadEntries, range, trackerReady]);
 
   function updateForm(field: keyof EntryFormValues, value: string): void {
     setForm((current) => ({ ...current, [field]: value }));

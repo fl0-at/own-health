@@ -8,8 +8,10 @@ import {
   formatUtcOffset,
   isSupportedTimeZone,
   isValidUtcOffsetMinutes,
+  listLocalDates,
   LocalTimeError,
   resolveLocalDateTime,
+  toLocalDate,
 } from './time';
 import { BUILTIN_TRACKER_KEYS, BUILTIN_TRACKERS, TRACKER_KINDS } from './trackers';
 
@@ -114,6 +116,30 @@ describe('local date ranges', () => {
     );
     expect(() => getLocalDateRange('2025-01-01', '2026-01-01', 'UTC')).toThrow(
       'date_range_too_large',
+    );
+  });
+
+  it('lists every calendar date of a range, including across DST and leap days', () => {
+    expect(listLocalDates('2028-02-27', '2028-03-01')).toEqual([
+      '2028-02-27',
+      '2028-02-28',
+      '2028-02-29',
+      '2028-03-01',
+    ]);
+    expect(listLocalDates('2026-03-29', '2026-03-29')).toEqual(['2026-03-29']);
+    expect(listLocalDates('2026-01-01', '2026-12-31')).toHaveLength(365);
+    expect(() => listLocalDates('2026-03-30', '2026-03-29')).toThrow(LocalTimeError);
+    expect(() => listLocalDates('2025-01-01', '2026-01-01')).toThrow('date_range_too_large');
+  });
+
+  it('maps an instant to its local calendar date in the display zone', () => {
+    expect(toLocalDate('2026-10-24T22:30:00.000Z', 'Europe/Vienna')).toBe('2026-10-25');
+    expect(toLocalDate('2026-10-24T22:30:00.000Z', 'UTC')).toBe('2026-10-24');
+    expect(toLocalDate('2026-03-01T02:00:00.000Z', 'America/Argentina/Buenos_Aires')).toBe(
+      '2026-02-28',
+    );
+    expect(() => toLocalDate('2026-03-01T02:00:00.000Z', 'Europe/Nowhere')).toThrowError(
+      new LocalTimeError('invalid_time_zone'),
     );
   });
 });

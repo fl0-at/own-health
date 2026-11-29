@@ -1,0 +1,85 @@
+.dashboard {
+  display: grid;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-4);
+}
+
+.main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+@media (min-width: 64rem) {
+  .main {
+    grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
+    grid-template-areas:
+      'pressure recent'
+      'pulse recent';
+    align-items: start;
+  }
+
+  .pressure {
+    grid-area: pressure;
+  }
+
+  .pulse {
+    grid-area: pulse;
+  }
+
+  .recent {
+    grid-area: recent;
+  }
+}
+
+.note {
+  margin-bottom: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-body-sm);
+}
+
+.error {
+  margin-bottom: 0;
+}
+
+.errorActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.skeleton {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-sunken);
+}
+
+.skeletonKpi {
+  min-height: 9.5rem;
+}
+
+.skeletonChart {
+  min-height: 24rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton {
+    animation: pulse 1.6s var(--easing-standard) infinite alternate;
+  }
+}
+
+@keyframes pulse {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0.55;
+  }
+}

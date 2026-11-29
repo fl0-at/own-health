@@ -215,6 +215,23 @@ export function getLocalDateTickInstants(
   });
 }
 
+/** Every calendar date of an inclusive local date range, oldest first. */
+export function listLocalDates(fromDate: string, throughDate: string): string[] {
+  // Validates both dates, their order and the maximum range length.
+  const range = getLocalDateRange(fromDate, throughDate, 'UTC');
+  const first = Temporal.PlainDate.from(range.fromDate);
+  const days = first.until(Temporal.PlainDate.from(range.throughDate), { largestUnit: 'day' }).days;
+  return Array.from({ length: days + 1 }, (_, index) => first.add({ days: index }).toString());
+}
+
+/** The local calendar date (`YYYY-MM-DD`) of a UTC instant in the given zone. */
+export function toLocalDate(instant: string, timeZone: string): string {
+  if (!isSupportedTimeZone(timeZone)) {
+    throw new LocalTimeError('invalid_time_zone');
+  }
+  return Temporal.Instant.from(instant).toZonedDateTimeISO(timeZone).toPlainDate().toString();
+}
+
 /** Presets include today and the preceding `days - 1` local calendar days. */
 export function getPresetDateRange(
   days: number,

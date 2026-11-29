@@ -52,6 +52,35 @@ a database table or the specification may suggest.
 - The root-layout comment documents the streamed-redirect behavior from ADR 0004; auth
   behavior is unchanged.
 
+### Web UI redesign (in progress)
+
+Visual and information-architecture change only: BP behaviour, API, schema and validation
+are unchanged.
+
+- `packages/design-tokens`: platform-neutral colours (dark and light), spacing, radii, type
+  scale and elevation, emitted as CSS custom properties for the web. Dark-first, follows
+  `prefers-color-scheme`; a per-device `ownhealth-theme` cookie stores only an explicit
+  choice and is server-rendered without a flash of the wrong theme (ADR 0009).
+- App shell: sidebar on wide screens, bottom navigation on phones (Dashboard, History), a
+  top bar with the date-range selector, display time zone and Add reading.
+- One active date range and display time zone live in `DisplayProvider`
+  (`components/shell/display-provider.tsx`), a client context in the authenticated layout.
+  The dashboard, both charts, the recent-readings card and `/history` all read it. It
+  survives client-side navigation, resets to the last 30 days on a full reload and is never
+  persisted.
+- Dashboard (CSS Modules): KPI row (latest reading with pulse and time; period mean with
+  sample counts; readings count; days logged out of days in range) with `aria-hidden`
+  sparklines that have a text equivalent and show missing days as gaps; separate BP and
+  pulse chart cards whose series differ by marker shape (filled triangle, hollow circle,
+  filled diamond) and mean-line dash pattern as well as colour, with a text legend; the full
+  selected-range axis, no connecting lines, raw-versus-daily labelling, no mean line for a
+  single value and an explicit no-pulse state; the accessible data table; a read-only
+  recent-readings card linking to `/history`. A failed load shows an error with Retry and
+  never zero figures.
+- Not yet redesigned: the entry sheet, history row actions and the remaining designed
+  states (checkpoint 3), and responsive/accessibility polish and documentation
+  (checkpoint 4).
+
 ### Deployment
 
 - Docker Compose: PostgreSQL 18, one-shot migration job, Next.js standalone server, Caddy
@@ -167,18 +196,29 @@ and Docker 29.9 (Compose 5.7). Container images use Node.js 24.22.3, so everythi
 | Image builds; startup order; only the proxy publishes a port, on loopback; internal network; HTTPS verified against the exported private CA and refused without it; interactive account creation with a hidden prompt; sign-in, isolation and Origin check through Caddy; non-root containers; no outbound route from the web container; no migration credential or tooling in the web image; readiness follows the database; restart keeps the account and sessions; client-address headers cannot bypass rate limiting; no secrets in container logs | `pnpm test:compose`                                                                  | 44 of 44 checks passed     |
 | Development mode (`next dev`, plain HTTP on loopback): sign-in, redirects, Origin check                                                                                                                                                                                                                                                                                                                                                                                                                                                                | manual probe                                                                         | passed                     |
 
+### UI redesign, checkpoint 2 (2026-11-29, same host)
+
+`pnpm verify`: lint, formatting, types, boundaries; unit tests 240 passed (design tokens 105,
+domain 66, contracts 26, web 43); build and bundle check passed; bootstrap 18, database 55
+and HTTP 88 passed. Browser: 34 passed in Chromium against the production build
+(`next start`) behind a local TLS forwarder, including the theme cookie attributes,
+dashboard KPI definitions, chart marker shapes and dash patterns, single-reading and
+no-pulse states, the shared range between dashboard and history, a failed load with retry,
+and `@axe-core/playwright` scans (desktop and phone, dark and light) with no violations.
+`pnpm test:compose` and `pnpm test:restore` were not re-run at this checkpoint.
+
 ## Not verified
 
-| What                                              | Why                                                                                                                                                               |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The CI workflow                                   | No GitHub Actions run was observed for these local changes; nothing was pushed.                                                                                   |
-| Backup tooling on Linux arm64                     | The Docker-backed corrective runs exercised Linux amd64 only.                                                                                                     |
-| Lint and the integration suites on Node 24        | Run locally on Node 26.12 only. On Node 24, unit tests and the type check ran in the tools image, and the build and the deployment ran in the container images.   |
-| Browser tests through deployed Caddy              | Playwright currently targets the Next.js development server directly over loopback HTTP. Caddy is tested separately by the Compose smoke suite, not by a browser. |
-| Trusting the private CA in an OS or browser store | Described in the guide; tests pass the CA explicitly instead.                                                                                                     |
-| Linux and macOS hosts                             | Only Docker Desktop on Windows was used.                                                                                                                          |
-| Argon2id cost on the deployment host              | Parameters are fixed; no benchmark was run.                                                                                                                       |
-| Concurrent runs of `admin create-user`            | The single-account check is not atomic.                                                                                                                           |
+| What                                              | Why                                                                                                                                                                      |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The CI workflow                                   | No GitHub Actions run was observed for these local changes; nothing was pushed.                                                                                          |
+| Backup tooling on Linux arm64                     | The Docker-backed corrective runs exercised Linux amd64 only.                                                                                                            |
+| Lint and the integration suites on Node 24        | Run locally on Node 26.12 only. On Node 24, unit tests and the type check ran in the tools image, and the build and the deployment ran in the container images.          |
+| Browser tests through deployed Caddy              | Playwright targets the production build (`next start`) behind a local TLS forwarder, not Caddy. Caddy is tested separately by the Compose smoke suite, not by a browser. |
+| Trusting the private CA in an OS or browser store | Described in the guide; tests pass the CA explicitly instead.                                                                                                            |
+| Linux and macOS hosts                             | Only Docker Desktop on Windows was used.                                                                                                                                 |
+| Argon2id cost on the deployment host              | Parameters are fixed; no benchmark was run.                                                                                                                              |
+| Concurrent runs of `admin create-user`            | The single-account check is not atomic.                                                                                                                                  |
 
 ## Deferred
 

@@ -66,7 +66,7 @@ test.describe('app shell', () => {
   test('phone uses the bottom bar with an Add reading action', async ({ browser }) => {
     const context = await newIsolatedContext(browser, {
       viewport: PHONE,
-      // A long zone name must not push the top bar onto a second row.
+      // A long zone name must fit beside the date range without overflowing.
       timeZone: 'America/Argentina/Buenos_Aires',
     });
     const page = await context.newPage();
@@ -79,8 +79,19 @@ test.describe('app shell', () => {
       await expect(page.locator('.side-nav')).toBeHidden();
       expect(await hasHorizontalOverflow(page)).toBe(false);
       await expect(page.getByText('Display time zone:')).toBeAttached();
-      const topBar = await page.getByRole('banner').boundingBox();
-      expect(topBar!.height).toBeLessThan(72);
+      // Two compact rows on phones: brand and account actions, then the shared date range
+      // and display time zone side by side.
+      const banner = page.getByRole('banner');
+      const bannerBox = await banner.boundingBox();
+      const brandBox = await banner.locator('.top-bar-brand').boundingBox();
+      const rangeBox = await page.getByRole('button', { name: /^Date range:/ }).boundingBox();
+      const zoneBox = await page.locator('.time-zone-chip').boundingBox();
+      expect(bannerBox!.height).toBeLessThan(120);
+      expect(rangeBox!.y).toBeGreaterThanOrEqual(brandBox!.y + brandBox!.height);
+      expect(
+        Math.abs(rangeBox!.y + rangeBox!.height / 2 - (zoneBox!.y + zoneBox!.height / 2)),
+      ).toBeLessThan(4);
+      expect(zoneBox!.x + zoneBox!.width).toBeLessThanOrEqual(PHONE.width);
 
       await nav.getByRole('link', { name: 'History' }).click();
       await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
@@ -215,9 +226,21 @@ test.describe('theme', () => {
       expect(await response?.text()).toMatch(/<html[^>]*data-theme="light"/);
       await expect(page.getByLabel('Theme')).toHaveValue('light');
 
-      // The cookie is the bare choice: no identifiers, flags or other preferences.
+      // The cookie is the bare choice: no identifiers, flags or other preferences. It is
+      // host-only, Path=/, SameSite=Lax, Secure under HTTPS (the browser tests run behind
+      // TLS like the deployment), readable by the theme control, and kept for one year.
       const cookie = (await context.cookies()).find((c) => c.name === 'ownhealth-theme');
-      expect(cookie).toMatchObject({ value: 'light', path: '/', sameSite: 'Lax' });
+      expect(cookie).toMatchObject({
+        value: 'light',
+        domain: new URL(page.url()).hostname,
+        path: '/',
+        sameSite: 'Lax',
+        secure: true,
+        httpOnly: false,
+      });
+      const oneYearFromNow = Date.now() / 1000 + 365 * 24 * 60 * 60;
+      expect(cookie?.expires).toBeGreaterThan(oneYearFromNow - 120);
+      expect(cookie?.expires).toBeLessThan(oneYearFromNow + 120);
 
       await page.getByLabel('Theme').selectOption('system');
       await expect(page.locator('html')).not.toHaveAttribute('data-theme');

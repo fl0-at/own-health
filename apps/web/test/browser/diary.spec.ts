@@ -18,6 +18,7 @@ import {
   uniqueBrowserClientIp,
   type BrowserAccount,
 } from './support/accounts';
+import { choosePreset, hasHorizontalOverflow, setRange } from './support/ui';
 
 test.afterAll(async () => {
   await closeBrowserTestDb();
@@ -37,8 +38,9 @@ async function signIn(page: Page, account: BrowserAccount): Promise<void> {
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByTestId('signed-in-email')).toHaveText(account.email);
   await expect(page.getByRole('button', { name: 'Add reading' })).toBeVisible();
-  // The tracker is provisioned after sign-in; the range controls unlock once it is ready.
-  await expect(page.getByRole('button', { name: 'Apply range' })).toBeEnabled();
+  // The tracker is provisioned after sign-in; the dashboard figures appear once it is ready
+  // and the first range has loaded.
+  await expect(page.getByTestId('dashboard-reading-count')).toBeVisible();
 }
 
 function entrySheet(page: Page, name = 'Add a blood-pressure reading'): Locator {
@@ -115,7 +117,9 @@ test('validates, creates, edits and deletes a blood-pressure reading', async ({ 
   page.once('dialog', (dialog) => dialog.accept());
   await updatedReading.getByRole('button', { name: 'Delete' }).click();
   await expect(
-    page.getByText('No readings yet. Use Add reading to record your first one.'),
+    page.getByText(
+      'No readings in this range. Choose a longer date range, or use Add reading to record one.',
+    ),
   ).toBeVisible();
   await context.close();
 });
@@ -147,6 +151,8 @@ test('preserves original time across browser zones and requires explicit correct
   });
 
   await signIn(utc, account);
+  // History shows the shared range; widen it to cover both test readings.
+  await setRange(utc, '2026-04-01', '2026-10-31');
   await openHistory(utc);
   const reading = utc.getByRole('listitem').filter({ hasText: '128/82 mmHg' });
   await reading.getByRole('button', { name: 'Edit' }).click();
@@ -218,6 +224,7 @@ test('preserves original time across browser zones and requires explicit correct
       diastolicMmhg: 90,
     },
   });
+  await setRange(vienna, '2026-04-01', '2026-10-31');
   await openHistory(vienna);
   await vienna.getByRole('button', { name: 'Refresh', exact: true }).click();
   const repeated = vienna.getByRole('listitem').filter({ hasText: '145/90 mmHg' });
@@ -465,12 +472,10 @@ test('refreshes summaries after entry changes and applies a local date filter', 
   await expect(page.getByText('Reading saved.', { exact: true })).toBeVisible();
   await expect(page.getByTestId('dashboard-reading-count')).toHaveText('1');
 
-  await page.locator('#dashboard-from-date').fill('2000-01-01');
-  await page.locator('#dashboard-through-date').fill('2000-01-01');
-  await page.getByRole('button', { name: 'Apply range' }).click();
+  await setRange(page, '2000-01-01', '2000-01-01');
   await expect(page.getByTestId('dashboard-reading-count')).toHaveText('0');
 
-  await page.getByRole('button', { name: 'Last 30 days' }).click();
+  await choosePreset(page, 30);
   await expect(page.getByTestId('dashboard-reading-count')).toHaveText('1');
   await expect(page.getByText('Individual readings. Points are not connected.')).toBeVisible();
   await context.close();
@@ -499,9 +504,7 @@ test('charts span the selected 30 local days for single and boundary readings', 
   }
 
   await addReading('2026-03-03T12:00:00');
-  await page.getByLabel('From', { exact: true }).fill('2026-03-01');
-  await page.getByLabel('Through', { exact: true }).fill('2026-03-30');
-  await page.getByRole('button', { name: 'Apply range' }).click();
+  await setRange(page, '2026-03-01', '2026-03-30');
   await expect(page.getByTestId('dashboard-reading-count')).toHaveText('1');
 
   const pressure = page.getByRole('img', {
@@ -541,15 +544,11 @@ test('charts span the selected 30 local days for single and boundary readings', 
     await expect(chart.locator('.recharts-scatter-line')).toHaveCount(0);
   }
 
-  await page.getByLabel('From', { exact: true }).fill('2026-03-03');
-  await page.getByLabel('Through', { exact: true }).fill('2026-03-03');
-  await page.getByRole('button', { name: 'Apply range' }).click();
+  await setRange(page, '2026-03-03', '2026-03-03');
   await expect(page.getByTestId('dashboard-reading-count')).toHaveText('1');
   await expect(pressure.getByText('Mar 3', { exact: true })).toBeVisible();
 
-  await page.getByLabel('From', { exact: true }).fill('2026-01-01');
-  await page.getByLabel('Through', { exact: true }).fill('2026-12-31');
-  await page.getByRole('button', { name: 'Apply range' }).click();
+  await setRange(page, '2026-01-01', '2026-12-31');
   await expect(page.getByTestId('dashboard-reading-count')).toHaveText('3');
   await expect(pressure.getByText('Jan 1', { exact: true })).toBeVisible();
   await expect(pressure.getByText('Dec 31', { exact: true })).toBeVisible();
@@ -578,9 +577,7 @@ test('labels aggregate chart points with their local calendar date', async ({ br
       pulseBpm: 60,
     })),
   });
-  await page.getByLabel('From', { exact: true }).fill('2026-10-01');
-  await page.getByLabel('Through', { exact: true }).fill('2026-10-30');
-  await page.getByRole('button', { name: 'Apply range' }).click();
+  await setRange(page, '2026-10-01', '2026-10-30');
   await expect(page.getByTestId('dashboard-reading-count')).toHaveText('1001');
 
   const chart = page.getByRole('img', {
@@ -611,16 +608,40 @@ test('keeps the dashboard keyboard-accessible and usable at a narrow viewport', 
   await signIn(page, account);
   await expect(page.getByTestId('dashboard-reading-count')).toHaveText('0');
 
+  const trigger = page.getByRole('button', { name: /^Date range:/ });
   const presetGroup = page.getByRole('group', { name: 'Quick date ranges' });
-  const lastSevenDays = presetGroup.getByRole('button', { name: 'Last 7 days' });
-  await expect(lastSevenDays).toBeEnabled();
-  await lastSevenDays.focus();
+  await expect(trigger).toBeEnabled();
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  await expect(presetGroup.getByRole('button', { name: 'Last 30 days' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.keyboard.press('Tab');
+  await expect(presetGroup.getByRole('button', { name: 'Last 7 days' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(presetGroup.getByRole('button', { name: 'Last 30 days' })).toBeFocused();
   expect(
     await page.evaluate(() => document.activeElement?.matches(':focus-visible') ?? false),
   ).toBe(true);
-  await expect(page.getByLabel('From')).toBeVisible();
+  await expect(page.getByLabel('From', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Through', { exact: true })).toBeVisible();
+  expect(await hasHorizontalOverflow(page)).toBe(false);
+
+  // Choosing a preset closes the panel and returns focus to the trigger.
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Enter');
+  await expect(presetGroup).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(presetGroup.getByRole('button', { name: 'Last 7 days' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.keyboard.press('Escape');
+  await expect(presetGroup).toBeHidden();
+  await expect(trigger).toBeFocused();
 
   await openEntrySheet(page);
   await page.getByLabel('Systolic (mmHg)').fill('124');

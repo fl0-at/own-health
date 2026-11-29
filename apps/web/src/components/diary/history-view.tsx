@@ -25,7 +25,8 @@ export function HistoryView() {
             Reading history
           </h2>
           <p className="card-subtitle">
-            Newest measurement first. Each reading is kept individually.
+            Newest measurement first, within the selected date range. Each reading is kept
+            individually.
           </p>
         </div>
         <button
@@ -45,7 +46,9 @@ export function HistoryView() {
         </p>
       ) : null}
       {!historyError && !loadingEntries && entries.length === 0 && trackerReady ? (
-        <p>No readings yet. Use Add reading to record your first one.</p>
+        <p>
+          No readings in this range. Choose a longer date range, or use Add reading to record one.
+        </p>
       ) : null}
       {entries.length > 0 ? (
         <ol className="reading-list">

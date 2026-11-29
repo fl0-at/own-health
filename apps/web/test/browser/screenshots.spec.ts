@@ -71,8 +71,8 @@ async function seedReadings(account: BrowserAccount): Promise<void> {
 }
 
 async function settle(page: Page): Promise<void> {
-  // `networkidle` never settles against `next dev` (its HMR connection stays open), so
-  // wait for explicit readiness instead: data loaded, fonts ready, chart animation done.
+  // Wait for explicit readiness rather than `networkidle`: data loaded, fonts ready, chart
+  // animation done.
   await expect(
     page.getByRole('status').filter({ hasText: /Loading|Preparing|Detecting/ }),
   ).toHaveCount(0);
@@ -112,9 +112,14 @@ for (const state of ['empty', 'data'] as const) {
             await seedReadings(account);
             seeded = true;
             await page.reload();
-            await expect(page.getByRole('button', { name: 'Apply range' })).toBeEnabled();
+            await expect(page.getByTestId('dashboard-reading-count')).toBeVisible();
           }
           await shot('dashboard');
+
+          await page.getByRole('button', { name: /^Date range:/ }).click();
+          await expect(page.getByRole('group', { name: 'Quick date ranges' })).toBeVisible();
+          await shot('range-panel', false);
+          await page.keyboard.press('Escape');
 
           await page
             .getByRole('navigation', { name: 'Main' })

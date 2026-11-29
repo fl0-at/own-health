@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 
-import { DashboardView } from '@/components/diary/dashboard-view';
+import { Dashboard } from '@/components/dashboard/dashboard';
+import { ActiveRangeText } from '@/components/shell/active-range-text';
 import { requireSession } from '@/server/auth/current-session';
 
 export const instant = false;
@@ -13,9 +14,9 @@ export default async function DashboardPage() {
     <>
       <header className="page-header">
         <h1 className="page-title">Dashboard</h1>
-        <p className="page-subtitle">Your health. Your data. Blood-pressure readings over time.</p>
+        <ActiveRangeText prefix="Blood-pressure readings from" />
       </header>
-      <DashboardView />
+      <Dashboard />
     </>
   );
 }

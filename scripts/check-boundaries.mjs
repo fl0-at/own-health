@@ -7,6 +7,7 @@
 //   design-tokens       dependency, and never the database package
 //   database            server-only: nothing but Prisma and the driver
 //   mobile (later)      never the database package or any server dependency
+//   web                 test tooling (Playwright, axe, Vitest) only as dev dependencies
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -50,6 +51,11 @@ const RULES = [
     manifest: 'apps/mobile/package.json',
     optional: true,
     forbidden: SERVER_ONLY,
+  },
+  {
+    // Test tooling stays a dev dependency: it must never reach a production bundle.
+    manifest: 'apps/web/package.json',
+    forbidden: ['@axe-core/playwright', 'axe-core', '@playwright/test', 'vitest'],
   },
 ];
 

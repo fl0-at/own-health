@@ -9,12 +9,16 @@
 //      account, administrative CLI),
 //   4. runs the database tests and the HTTP tests against the production
 //      build of the web application using the least-privilege runtime role,
-//   5. removes the container and its data.
+//   5. runs the Playwright browser tests against the same production build,
+//      behind a local TLS-terminating forwarder that plays the reverse proxy,
+//   6. removes the container and its data.
 //
 // Requires Docker and a prior `pnpm generate && pnpm build`.
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync } from 'node:fs';
+import http from 'node:http';
+import https from 'node:https';
 import { createServer } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -55,6 +59,82 @@ function run(command, args, { cwd = root, env = process.env, capture = false } =
   });
 }
 
+/**
+ * A throwaway self-signed certificate for `localhost`, valid for one day. It is
+ * minted by the OpenSSL that ships in the pinned PostgreSQL image (so no host tool
+ * or extra dependency is needed), is held only in memory, and dies with this run.
+ */
+async function localhostCertificate(composeArgs, env) {
+  const result = await run(
+    'docker',
+    [
+      ...composeArgs,
+      'exec',
+      '-T',
+      'db',
+      'openssl',
+      'req',
+      '-x509',
+      '-newkey',
+      'ec',
+      '-pkeyopt',
+      'ec_paramgen_curve:prime256v1',
+      '-nodes',
+      '-days',
+      '1',
+      '-subj',
+      '/CN=localhost',
+      '-addext',
+      'subjectAltName=DNS:localhost',
+      '-keyout',
+      '-',
+      '-out',
+      '-',
+    ],
+    { env, capture: true },
+  );
+  const key = /-----BEGIN PRIVATE KEY-----[\s\S]+?-----END PRIVATE KEY-----/.exec(result.output);
+  const cert = /-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/.exec(result.output);
+  if (result.code !== 0 || !key || !cert) {
+    throw new Error('Could not create the throwaway TLS certificate for the browser tests');
+  }
+  return { key: `${key[0]}\n`, cert: `${cert[0]}\n` };
+}
+
+/**
+ * Terminates TLS on the loopback interface and forwards every request, streamed and
+ * unchanged, to the application over plain HTTP, as Caddy does in the deployment.
+ * The production build only accepts an https public origin.
+ */
+function startTlsForwarder({ key, cert }, listenPort, upstreamPort) {
+  const server = https.createServer({ key, cert }, (request, response) => {
+    const upstream = http.request(
+      {
+        host: '127.0.0.1',
+        port: upstreamPort,
+        method: request.method,
+        path: request.url,
+        headers: request.headers,
+      },
+      (upstreamResponse) => {
+        response.writeHead(upstreamResponse.statusCode ?? 502, upstreamResponse.rawHeaders);
+        upstreamResponse.pipe(response);
+      },
+    );
+    upstream.once('error', () => {
+      if (!response.headersSent) {
+        response.writeHead(502);
+      }
+      response.end();
+    });
+    request.pipe(upstream);
+  });
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(listenPort, '127.0.0.1', () => resolve(server));
+  });
+}
+
 function step(title) {
   process.stdout.write(`\n=== ${title} ===\n`);
 }
@@ -74,8 +154,8 @@ async function main() {
     OWNHEALTH_DB_BACKUP_PASSWORD: passwords.backup,
     OWNHEALTH_DEV_DB_PORT: String(port),
   };
-  const compose = (...args) =>
-    run('docker', ['compose', '-p', project, '-f', composeFile, ...args], { env: composeEnv });
+  const composeArgs = ['compose', '-p', project, '-f', composeFile];
+  const compose = (...args) => run('docker', [...composeArgs, ...args], { env: composeEnv });
 
   const testEnv = {
     ...process.env,
@@ -161,28 +241,34 @@ async function main() {
       }
     }
 
-    const browserPort = await freePort();
-    const browserOrigin = `http://127.0.0.1:${browserPort}`;
+    const appPort = await freePort();
+    const tlsPort = await freePort();
     const browserEnv = {
       ...testEnv,
-      NODE_ENV: 'development',
       NODE_OPTIONS: [process.env.NODE_OPTIONS, '--conditions=react-server']
         .filter(Boolean)
         .join(' '),
-      OWNHEALTH_ORIGIN: browserOrigin,
-      OWNHEALTH_BROWSER_PORT: String(browserPort),
+      // What the browser sees; 'localhost' resolves locally without host rules.
+      OWNHEALTH_ORIGIN: `https://localhost:${tlsPort}`,
+      OWNHEALTH_BROWSER_PORT: String(appPort),
     };
-    step('Browser: authentication and navigation in Chromium (direct Next.js app)');
-    // Start `next dev` from an empty dev cache. A Turbopack dev cache persisted by an
-    // earlier run was observed to put the dev server into a recompile/reload loop
-    // ("Compiled in 2ms" after every browser log), so pages never hydrated. The
-    // production build in .next is not touched.
-    rmSync(path.join(webDir, '.next', 'dev'), { recursive: true, force: true });
-    const browserResult = await run(
-      process.execPath,
-      [path.join(webDir, 'node_modules', '@playwright', 'test', 'cli.js'), 'test'],
-      { cwd: webDir, env: browserEnv },
+    step('Browser: Chromium against the production build behind a local TLS forwarder');
+    const forwarder = await startTlsForwarder(
+      await localhostCertificate(composeArgs, composeEnv),
+      tlsPort,
+      appPort,
     );
+    let browserResult;
+    try {
+      browserResult = await run(
+        process.execPath,
+        [path.join(webDir, 'node_modules', '@playwright', 'test', 'cli.js'), 'test'],
+        { cwd: webDir, env: browserEnv },
+      );
+    } finally {
+      forwarder.closeAllConnections();
+      forwarder.close();
+    }
     if (browserResult.code !== 0) {
       failed = true;
       process.stdout.write('\nFAILED: Browser authentication and navigation\n');

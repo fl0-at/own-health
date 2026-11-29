@@ -7,6 +7,8 @@ import { EntrySheet } from '@/components/diary/entry-sheet';
 import { TrackerStatus } from '@/components/diary/tracker-status';
 import { LogoutButton } from '@/components/logout-button';
 import { BottomNav, SideNav } from '@/components/shell/navigation';
+import { DateRangeSelector } from '@/components/shell/date-range-selector';
+import { DisplayProvider } from '@/components/shell/display-provider';
 import { AddReadingButton, TimeZoneChip } from '@/components/shell/top-bar-actions';
 import { ThemeSelect } from '@/components/theme-select';
 import { BrandMark } from '@/components/ui/icons';
@@ -25,48 +27,53 @@ export default async function AuthenticatedLayout({ children }: Readonly<{ child
   const session = await requireSession();
   const theme = parseThemeCookie((await cookies()).get(THEME_COOKIE_NAME)?.value) ?? 'system';
   return (
-    <DiaryProvider>
-      <a className="skip-link" href="#main">
-        Skip to content
-      </a>
-      <div className="app-shell">
-        <aside className="sidebar">
-          <div className="sidebar-inner">
-            <p className="brand">
-              <BrandMark className="brand-mark" />
-              <span className="brand-name">OwnHealth</span>
-            </p>
-            <SideNav />
-          </div>
-        </aside>
-        <div className="app-column">
-          <header className="top-bar">
-            <p className="brand top-bar-brand">
-              <BrandMark className="brand-mark" />
-              <span className="brand-name">OwnHealth</span>
-            </p>
-            <div className="top-bar-actions">
-              <TimeZoneChip />
-              <AddReadingButton />
-              <ThemeSelect initial={theme} />
-              <p className="account">
-                <span className="account-identity">
-                  Signed in as <span data-testid="signed-in-email">{session.user.email}</span> (
-                  {session.user.name})
-                </span>
+    <DisplayProvider>
+      <DiaryProvider>
+        <a className="skip-link" href="#main">
+          Skip to content
+        </a>
+        <div className="app-shell">
+          <aside className="sidebar">
+            <div className="sidebar-inner">
+              <p className="brand">
+                <BrandMark className="brand-mark" />
+                <span className="brand-name">OwnHealth</span>
               </p>
-              <LogoutButton />
+              <SideNav />
             </div>
-          </header>
-          <main id="main" className="app-content" tabIndex={-1}>
-            <TrackerStatus inPage />
-            <DiaryNotice />
-            {children}
-          </main>
+          </aside>
+          <div className="app-column">
+            <header className="top-bar">
+              <p className="brand top-bar-brand">
+                <BrandMark className="brand-mark" />
+                <span className="brand-name">OwnHealth</span>
+              </p>
+              <div className="top-bar-context">
+                <DateRangeSelector />
+                <TimeZoneChip />
+              </div>
+              <div className="top-bar-actions">
+                <AddReadingButton />
+                <ThemeSelect initial={theme} />
+                <p className="account">
+                  <span className="account-identity">
+                    Signed in as <span data-testid="signed-in-email">{session.user.email}</span> (
+                    {session.user.name})
+                  </span>
+                </p>
+                <LogoutButton />
+              </div>
+            </header>
+            <main id="main" className="app-content" tabIndex={-1}>
+              <TrackerStatus inPage />
+              <DiaryNotice />
+              {children}
+            </main>
+          </div>
+          <BottomNav />
         </div>
-        <BottomNav />
-      </div>
-      <EntrySheet />
-    </DiaryProvider>
+        <EntrySheet />
+      </DiaryProvider>
+    </DisplayProvider>
   );
 }

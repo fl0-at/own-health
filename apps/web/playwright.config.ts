@@ -2,17 +2,22 @@ import path from 'node:path';
 
 import { defineConfig } from '@playwright/test';
 
+// scripts/run-integration.mjs is the entry point: it provides the database, the
+// production build and a TLS forwarder from OWNHEALTH_ORIGIN (https://localhost:…)
+// to the application port, like the reverse proxy in the deployment.
 const port = Number(process.env['OWNHEALTH_BROWSER_PORT'] ?? 3100);
-const baseURL = `http://127.0.0.1:${port}`;
+const upstream = `http://127.0.0.1:${port}`;
+const baseURL = process.env['OWNHEALTH_ORIGIN'];
+if (!baseURL?.startsWith('https://')) {
+  throw new Error('Run the browser tests through `pnpm test:integration` (needs an https origin).');
+}
 const nextBin = path.join(process.cwd(), 'node_modules', 'next', 'dist', 'bin', 'next');
 
-process.env['OWNHEALTH_ORIGIN'] = baseURL;
-process.env['NODE_OPTIONS'] = [
-  ...new Set([
-    ...(process.env['NODE_OPTIONS']?.split(' ').filter(Boolean) ?? []),
-    '--conditions=react-server',
-  ]),
-].join(' ');
+// The test process imports server modules (`server-only`) to create accounts.
+const serverNodeOptions = (process.env['NODE_OPTIONS'] ?? '')
+  .split(' ')
+  .filter((option) => option && option !== '--conditions=react-server');
+process.env['NODE_OPTIONS'] = [...serverNodeOptions, '--conditions=react-server'].join(' ');
 
 export default defineConfig({
   testDir: './test/browser',
@@ -23,15 +28,20 @@ export default defineConfig({
     baseURL,
     browserName: 'chromium',
     headless: true,
+    // The forwarder presents a throwaway self-signed certificate minted for this run.
+    ignoreHTTPSErrors: true,
     trace: 'retain-on-failure',
   },
   webServer: {
-    command: `"${process.execPath}" "${nextBin}" dev --hostname 127.0.0.1 --port ${port}`,
-    url: `${baseURL}/api/v1/health/ready`,
+    command: `"${process.execPath}" "${nextBin}" start --hostname 127.0.0.1 --port ${port}`,
+    url: `${upstream}/api/v1/health/ready`,
     cwd: process.cwd(),
     env: {
       ...process.env,
-      NODE_ENV: 'development',
+      // The production server runs without the react-server condition, like the HTTP
+      // integration suite and the container image.
+      NODE_OPTIONS: serverNodeOptions.join(' '),
+      NODE_ENV: 'production',
       NEXT_TELEMETRY_DISABLED: '1',
       OWNHEALTH_ORIGIN: baseURL,
     },

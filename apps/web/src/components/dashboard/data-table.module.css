@@ -1,0 +1,19 @@
+.details {
+  min-width: 0;
+  padding: var(--space-2) var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  font-variant-numeric: var(--font-numeric);
+}
+
+.summary {
+  min-height: var(--min-target);
+  padding-block: var(--space-2);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.details[open] {
+  padding-bottom: var(--space-4);
+}

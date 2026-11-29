@@ -33,16 +33,22 @@ the web diary does not work offline.
 
 ## Dashboard and charts
 
-The dashboard uses inclusive local calendar dates in the browser's time zone. Choose a
-start and end date or use the 7-, 30-, 90- or 365-day presets. A custom range can span at
-most 365 days. The selected range and time zone are shown with the results.
+The dashboard uses inclusive local calendar dates in the browser's time zone. Open the date
+range control in the top bar to choose a start and end date or one of the 7-, 30-, 90- or
+365-day presets. A custom range can span at most 365 days. The dashboard, its charts and the
+History page share the same range and time zone, which are shown under each page title. The
+range resets to the last 30 days when the page is reloaded.
 
-The summary reports reading count, days with readings, exact systolic/diastolic/pulse means
-and the latest reading in range. Missing readings are not treated as zero. Chart points are
-not connected or interpolated. Systolic and diastolic pressure share an mmHg chart; pulse,
-when present, is charted separately in bpm. Both horizontal axes cover the entire selected
-local-date range, including dates without readings, using the same daylight-saving-aware
-boundaries as the filter.
+The summary cards report the latest reading in range (with pulse and time), exact
+systolic/diastolic/pulse means with their sample counts, the reading count and the days
+with readings out of the days in the range. Small trend graphics in the cards are
+decorative; each has a text equivalent. Missing readings are not treated as zero. Chart
+points are not connected or interpolated. Systolic and diastolic pressure share an mmHg
+chart; pulse is charted separately in bpm. Series differ by marker shape (filled triangles,
+hollow circles, filled diamonds) and the period means by line pattern, as described in each
+chart's legend, so colour is never needed to tell them apart. Both horizontal axes cover the
+entire selected local-date range, including dates without readings, using the same
+daylight-saving-aware boundaries as the filter.
 
 For ranges with up to 1,000 readings, charts show individual readings. Larger ranges switch
 to local-day, measurement-weighted means to keep the response bounded. Individual points

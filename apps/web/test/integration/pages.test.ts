@@ -55,7 +55,12 @@ describe('unauthenticated access to pages', () => {
 
   it.each([
     ['a forged cookie', () => `${SESSION_COOKIE_NAME}=forged.value`],
-    ['a syntactically valid but unknown token', (cookie: string) => cookie.replace(/=./, '=x')],
+    [
+      'a syntactically valid but unknown token',
+      // Always a different first character, so the token never equals the real one.
+      (cookie: string) =>
+        cookie.replace(/=(.)/, (_match, first: string) => `=${first === 'x' ? 'y' : 'x'}`),
+    ],
   ])(
     'renders nothing protected for %s and sends the client to the login page',
     async (_label, forge) => {

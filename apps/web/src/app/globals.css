@@ -465,13 +465,18 @@ p.callout-success {
   top: 0;
   z-index: 10;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-2) var(--space-3);
   min-height: var(--top-bar-height);
   padding: var(--space-2) var(--space-4);
   border-bottom: 1px solid var(--color-border);
   background: var(--color-bg);
+}
+
+.top-bar-brand {
+  order: 1;
 }
 
 .top-bar-actions {
@@ -479,6 +484,18 @@ p.callout-success {
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
+  order: 2;
+  gap: var(--space-2);
+  min-width: 0;
+  margin-inline-start: auto;
+}
+
+/* Phone: the date range and the display time zone take a second row of the bar. */
+.top-bar-context {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  order: 3;
   gap: var(--space-2);
   min-width: 0;
 }
@@ -512,7 +529,7 @@ p.callout-success {
 }
 
 .time-zone-chip {
-  max-width: 7rem;
+  min-width: 0;
 }
 
 .logout-button {
@@ -724,10 +741,18 @@ p.callout-success {
   }
 
   .top-bar {
+    flex-wrap: nowrap;
     padding-inline: var(--space-6);
   }
 
+  .top-bar-context {
+    flex: 0 1 auto;
+    order: 0;
+  }
+
   .top-bar-actions {
+    flex: 0 1 auto;
+    order: 0;
     column-gap: var(--space-3);
   }
 
@@ -741,20 +766,7 @@ p.callout-success {
   }
 
   .time-zone-chip {
-    max-width: none;
-  }
-
-  .logout-button {
-    width: auto;
-    padding-inline: var(--space-4);
-  }
-
-  .logout-label {
-    position: static;
-    width: auto;
-    height: auto;
-    overflow: visible;
-    clip-path: none;
+    max-width: 12rem;
   }
 
   .app-content {
@@ -799,6 +811,41 @@ p.callout-success {
 
   .account {
     display: block;
+    /* The only part of the bar that gives way: the range, zone and actions never shrink. */
+    flex: 0 1 auto;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .top-bar-context {
+    flex-shrink: 0;
+  }
+
+  .top-bar-actions {
+    flex: 0 1 auto;
+    flex-wrap: nowrap;
+  }
+
+  .top-bar-actions > :not(.account) {
+    flex-shrink: 0;
+  }
+
+  .logout-button {
+    width: auto;
+    padding-inline: var(--space-4);
+  }
+
+  .logout-label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .time-zone-chip {
+    max-width: 16rem;
   }
 
   .account-identity {
@@ -941,77 +988,7 @@ p.callout-success {
   gap: var(--space-2);
 }
 
-/* ---------- Dashboard ---------- */
-
-.dashboard-controls {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  align-items: end;
-  gap: var(--space-3);
-}
-
-.dashboard-controls .field {
-  margin-bottom: 0;
-}
-
-.dashboard-presets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  grid-column: 1 / -1;
-}
-
-.dashboard-summary {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  gap: var(--space-3);
-  margin: var(--space-6) 0;
-}
-
-.dashboard-summary > div {
-  min-width: 0;
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-sunken);
-}
-
-.dashboard-summary dt {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-body-sm);
-}
-
-.dashboard-summary dd {
-  margin: var(--space-1) 0 0;
-  overflow-wrap: anywhere;
-  font-weight: 600;
-}
-
-.chart-section {
-  margin-top: var(--space-6);
-}
-
-.chart-section h3 {
-  margin-bottom: var(--space-1);
-  font-size: var(--font-size-body);
-}
-
-.chart-container {
-  width: 100%;
-  min-width: 0;
-  min-height: 16rem;
-}
-
-.dashboard-data {
-  margin-top: var(--space-4);
-}
-
-.dashboard-data summary {
-  min-height: var(--min-target);
-  padding-block: var(--space-2);
-  font-weight: 600;
-  cursor: pointer;
-}
+/* ---------- Tables ---------- */
 
 .table-scroll {
   max-width: 100%;

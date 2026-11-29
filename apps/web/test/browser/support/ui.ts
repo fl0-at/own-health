@@ -27,8 +27,32 @@ export async function signIn(page: Page, account: BrowserAccount): Promise<void>
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByTestId('signed-in-email')).toHaveText(account.email);
   await expect(page.getByRole('button', { name: 'Add reading' })).toBeVisible();
-  // The tracker is provisioned after sign-in; the range controls unlock once it is ready.
-  await expect(page.getByRole('button', { name: 'Apply range' })).toBeEnabled();
+  // The tracker is provisioned after sign-in; the dashboard figures appear once it is ready
+  // and the first range has loaded.
+  await expect(page.getByTestId('dashboard-reading-count')).toBeVisible();
+}
+
+function rangeTrigger(page: Page) {
+  return page.getByRole('button', { name: /^Date range:/ });
+}
+
+/** Applies a custom inclusive range through the top-bar date-range selector. */
+export async function setRange(page: Page, fromDate: string, throughDate: string): Promise<void> {
+  await rangeTrigger(page).click();
+  await page.getByLabel('From', { exact: true }).fill(fromDate);
+  await page.getByLabel('Through', { exact: true }).fill(throughDate);
+  await page.getByRole('button', { name: 'Apply range' }).click();
+  await expect(page.getByRole('button', { name: 'Apply range' })).toBeHidden();
+}
+
+/** Chooses a quick range ("Last N days") through the top-bar date-range selector. */
+export async function choosePreset(page: Page, days: 7 | 30 | 90 | 365): Promise<void> {
+  await rangeTrigger(page).click();
+  await page
+    .getByRole('group', { name: 'Quick date ranges' })
+    .getByRole('button', { name: `Last ${String(days)} days` })
+    .click();
+  await expect(page.getByRole('group', { name: 'Quick date ranges' })).toBeHidden();
 }
 
 export async function hasHorizontalOverflow(page: Page): Promise<boolean> {
