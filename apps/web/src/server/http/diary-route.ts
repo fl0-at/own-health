@@ -1,6 +1,8 @@
 import 'server-only';
 
 import { DiaryServiceError } from '../diary/errors';
+import { EntryVersionConflict } from '../diary/entries';
+import { TrackerVersionConflict } from '../diary/trackers';
 import { apiRoute } from './api-route';
 import { jsonResponse, problemResponse } from './responses';
 
@@ -12,20 +14,32 @@ export function diaryApiRoute(
     try {
       return await handler(request);
     } catch (error) {
+      if (error instanceof TrackerVersionConflict) {
+        return jsonResponse(
+          {
+            code: 'version_conflict',
+            message: 'This tracker changed in another session. Review the current version.',
+            current: error.current,
+          },
+          409,
+        );
+      }
+      if (error instanceof EntryVersionConflict) {
+        return jsonResponse(
+          {
+            code: 'version_conflict',
+            message: 'This reading changed in another session. Review the current version.',
+            current: error.current,
+            deleted: error.current === null,
+            currentVersion: error.currentVersion,
+          },
+          409,
+        );
+      }
       if (!(error instanceof DiaryServiceError)) {
         throw error;
       }
 
-      if (error.code === 'version_conflict' && error.current) {
-        return jsonResponse(
-          {
-            code: error.code,
-            message: 'This reading changed in another session. Review the current version.',
-            current: error.current,
-          },
-          error.status,
-        );
-      }
       return problemResponse(error.code, error.status);
     }
   });

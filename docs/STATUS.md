@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-11-29, after applying Amendment A to the planned roadmap.
+Last updated: 2026-11-29, after milestone 2a verification.
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
@@ -18,14 +18,15 @@ specification do not imply that a feature exists.
 
 ### Database
 
-- Prisma 7 schema and one migration (`20261124170000_init`): authentication tables
+- Prisma 7 schema and committed migrations: authentication tables
   (`users`, `auth_accounts`, `browser_sessions`, `auth_verifications`) and the diary tables
   `trackers` and `entries` with typed value columns, ownership foreign keys and CHECK
   constraints.
 - Four database roles: superuser, migration role, least-privilege runtime role and read-only
   backup role. Existing volumes have a repeatable, transactional superuser SQL upgrade
   for the backup role, existing-object grants and migration-role default privileges.
-- BP tracker and entry services use the existing typed diary tables; no migration was needed.
+- Milestone 2a extends the typed diary tables with scrubbed tombstones and minimal mutation
+  receipts. The seeded upgrade and encrypted restore drill are verified below.
 
 ### Application
 
@@ -34,8 +35,8 @@ specification do not imply that a feature exists.
   password also revokes all browser sessions.
 - `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/session`.
 - `GET /api/v1/health/live`, `GET /api/v1/health/ready`.
-- Login page and authenticated blood-pressure entry/history UI with explicit tracker
-  initialization, edit/delete, validation and retry handling. The dashboard provides
+- Login page and authenticated blood-pressure entry/history UI with server-side tracker
+  provisioning, edit/delete, validation and retry handling. The dashboard provides
   timezone-aware date filters, exact summaries, charts and an accessible data table.
 - BP value-only edits preserve the stored instant and original timezone/offset; an explicit
   measurement-time correction resolves the entered time in the identified browser timezone.
@@ -43,8 +44,8 @@ specification do not imply that a feature exists.
   another reading. BP and pulse chart axes span the full selected local-date range.
 - Opaque server-side sessions, Argon2id passwords, Origin checks, sign-in rate limiting,
   nonce-based Content Security Policy, security headers, allow-listed logging.
-- OpenAPI 3.1 document generated from the contracts for implemented auth, health and BP
-  tracker, entry and dashboard endpoints.
+- OpenAPI 3.1 document generated from the contracts for implemented auth, health, generic
+  tracker and entry, and BP dashboard endpoints.
 - Playwright browser-test foundation for login/logout, expired and revoked sessions,
   protected-route access, post-logout browser history and isolation between contexts.
 - Narrow-screen layout, keyboard focus visibility, semantic quick-range controls and the
@@ -313,14 +314,14 @@ New coverage and results:
 ## Planned
 
 The order follows SPEC §17.1 and `docs/implementation-plan.md`. The UI redesign review
-fixes are implemented and verified above; the remaining work is not implemented.
+fixes and milestone 2a are implemented and verified; the remaining work is not implemented.
 
 1. **Review fixes:** close any remaining findings; observe a real CI run, add the update
    and rollback guide (SPEC §12), and add `jsx-a11y` linting when compatible with the
    pinned ESLint version.
-2. **Multi-tracker preparation:** add the generic typed/versioned entry model and shared
-   mutation core; generalise the UI; add settings and optional profile; establish German
-   localisation.
+2. **Multi-tracker preparation:** generalise the UI; add settings and optional profile;
+   establish German localisation. The generic typed/versioned entry model and shared
+   mutation core are implemented in milestone 2a.
 3. **Trackers:** implement cigarettes, weight, mood, coffee and custom trackers, including
    tracker management and shared aggregation.
 4. **Android, synchronisation, reports/exports, hardening and release:** deliver the
@@ -330,6 +331,25 @@ fixes are implemented and verified above; the remaining work is not implemented.
 5. **Lab reports (post-v1):** local isolated OCR and confirmed lab-report storage.
 6. **Built-in sleep and Health Connect import (post-v1, Android):** until this step,
    sleep is available as a custom duration tracker.
+
+### Milestone 2a (2026-11-29, same host)
+
+The generic entry model and shared mutation core are implemented. The old BP entry and
+tracker-initialization routes have been removed; the read-only BP dashboard remains.
+Period-count and rating representations remain deferred to their tracker ADRs.
+
+`pnpm verify` passed: 265 unit tests, seeded old-schema upgrade, 18 bootstrap tests,
+61 database tests, 95 HTTP tests and 56 browser tests; two opt-in screenshot tests were
+skipped. Generation, lint, formatting, types, boundaries, build, bundle and schema-drift
+checks passed. An earlier run exposed an outdated list-response assertion, which was
+corrected before this pass.
+
+`pnpm test:compose`: 48 of 48 checks passed. `pnpm test:restore`: the encrypted restore
+drill passed, including a pre-migration backup, upgrade, second backup and restore, tracker
+reprovisioning and role-privilege checks. Expected rejection cases print errors during the
+drill. The seeded upgrade verifies multiple owners, nulls, versions, session identifiers,
+exact timestamps and both occurrences of a repeated DST hour; existing tombstones are
+scrubbed.
 
 ### Open decisions (SPEC §17.7)
 
@@ -351,7 +371,7 @@ fixes are implemented and verified above; the remaining work is not implemented.
 - The deployment is reachable only from the machine it runs on (ADR 0006).
 - Prisma 7 prints an unsupported-version warning on Node 26; the target runtime is Node 24
   (ADR 0001).
-- The BP update contract accepts an optional nested `measurementTime` correction; old
-  top-level update time fields are rejected. The create/retry contract is unchanged.
+- The generic BP update envelope accepts an optional nested `measurementTime` correction;
+  omitting it preserves the original instant and timezone.
 - Pending browser form state is in memory only. Reloading or closing the page loses it; there
-  is no offline outbox or durable mutation receipt.
+  is no offline outbox, although the server stores minimal mutation receipts.

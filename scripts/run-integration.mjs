@@ -3,8 +3,8 @@
 //
 //   1. starts a throwaway PostgreSQL container (infra/compose.dev.yaml) with
 //      random per-run passwords; nothing is written to disk,
-//   2. applies the committed migrations with the migration role, twice
-//      (the second run must be a no-op),
+//   2. seeds the original schema, verifies the upgrade, and reruns migration
+//      deployment as a no-op with the migration role,
 //   3. runs the bootstrap tests on the still-empty database (no default
 //      account, administrative CLI),
 //   4. runs the database tests and the HTTP tests against the production
@@ -357,13 +357,16 @@ async function main() {
       throw new Error('PostgreSQL did not start');
     }
 
-    step('prisma migrate deploy on the empty database (migration role)');
-    const first = await run(process.execPath, [prisma, 'migrate', 'deploy'], {
-      cwd: databaseDir,
-      env: testEnv,
-    });
+    step('Seeded old-schema upgrade (migration role)');
+    const first = await run(
+      process.execPath,
+      [path.join(databaseDir, 'test', 'seeded-upgrade.mjs')],
+      {
+        env: testEnv,
+      },
+    );
     if (first.code !== 0) {
-      throw new Error('prisma migrate deploy failed');
+      throw new Error('seeded upgrade failed');
     }
 
     step('prisma migrate deploy again (must be a no-op)');

@@ -121,7 +121,21 @@ psql --no-psqlrc --set ON_ERROR_STOP=1 \
   --dbname=ownhealth \
   --command='REVOKE ALL ON TABLE "_prisma_migrations" FROM ownhealth_app' \
   --command='GRANT SELECT ON ALL TABLES IN SCHEMA public TO ownhealth_backup' \
-  --command='GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO ownhealth_backup'
+  --command='GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO ownhealth_backup' \
+  --command="DO \$\$ BEGIN
+    IF to_regclass('public.mutation_identities') IS NOT NULL THEN
+      REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLE public.mutation_identities FROM ownhealth_app;
+    END IF;
+    IF to_regclass('public.mutation_receipts') IS NOT NULL THEN
+      REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLE public.mutation_receipts FROM ownhealth_app;
+    END IF;
+    IF to_regclass('public.tracker_mutation_receipts') IS NOT NULL THEN
+      REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLE public.tracker_mutation_receipts FROM ownhealth_app;
+    END IF;
+    IF to_regprocedure('public.ownhealth_ensure_blood_pressure_tracker(uuid)') IS NOT NULL THEN
+      PERFORM public.ownhealth_ensure_blood_pressure_tracker(id) FROM public.users;
+    END IF;
+  END \$\$"
 
 remaining_sessions=$(
   psql --no-psqlrc --set ON_ERROR_STOP=1 --tuples-only --no-align \

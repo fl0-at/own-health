@@ -53,6 +53,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+  await testDb().tracker.deleteMany();
   await testDb().user.deleteMany();
 });
 
@@ -154,6 +155,11 @@ describe('administrative CLI', () => {
     expect(account?.password).not.toContain(password);
     // Creating an account does not sign anyone in.
     expect(await testDb().session.count()).toBe(0);
+    expect(
+      await testDb().tracker.count({
+        where: { ownerId: user.id, kind: 'blood_pressure', builtinKey: 'blood_pressure' },
+      }),
+    ).toBe(1);
   });
 
   describe('with an independently created account', () => {

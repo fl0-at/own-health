@@ -104,6 +104,15 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await migrator.query('DELETE FROM tracker_mutation_receipts WHERE owner_id = ANY($1::uuid[])', [
+    createdUserIds,
+  ]);
+  await migrator.query('DELETE FROM mutation_receipts WHERE owner_id = ANY($1::uuid[])', [
+    createdUserIds,
+  ]);
+  await migrator.query('DELETE FROM mutation_identities WHERE owner_id = ANY($1::uuid[])', [
+    createdUserIds,
+  ]);
   await db.entry.deleteMany({ where: { ownerId: { in: createdUserIds } } });
   await db.tracker.deleteMany({ where: { ownerId: { in: createdUserIds } } });
   await db.user.deleteMany({ where: { id: { in: createdUserIds } } });
@@ -114,6 +123,50 @@ afterAll(async () => {
 });
 
 describe('migrations', () => {
+  it('stores no payload columns in either receipt table', async () => {
+    const { rows } = await app.query<{ table_name: string; column_name: string }>(
+      `SELECT table_name, column_name FROM information_schema.columns
+       WHERE table_schema = 'public'
+         AND table_name IN ('mutation_receipts', 'tracker_mutation_receipts')
+       ORDER BY table_name, ordinal_position`,
+    );
+    for (const [table, entity] of [
+      ['mutation_receipts', 'entry_id'],
+      ['tracker_mutation_receipts', 'tracker_id'],
+    ] as const) {
+      expect(rows.filter((row) => row.table_name === table).map((row) => row.column_name)).toEqual([
+        'owner_id',
+        'mutation_id',
+        entity,
+        'resulting_version',
+        'outcome',
+        'request_digest',
+      ]);
+    }
+  });
+
+  it('provisions an existing owner without changing or duplicating a restored tracker', async () => {
+    const owner = await createOwner('provision-existing');
+    await db.tracker.deleteMany({ where: { ownerId: owner, builtinKey: 'blood_pressure' } });
+    await app.query('SELECT ownhealth_ensure_blood_pressure_tracker($1::uuid)', [owner]);
+    const existing = await db.tracker.findUniqueOrThrow({
+      where: { ownerId_builtinKey: { ownerId: owner, builtinKey: 'blood_pressure' } },
+    });
+    await db.tracker.update({
+      where: { id: existing.id },
+      data: { name: 'Restored name', version: 3 },
+    });
+    await Promise.all([
+      app.query('SELECT ownhealth_ensure_blood_pressure_tracker($1::uuid)', [owner]),
+      migrator.query('SELECT ownhealth_ensure_blood_pressure_tracker($1::uuid)', [owner]),
+    ]);
+    const trackers = await db.tracker.findMany({
+      where: { ownerId: owner, builtinKey: 'blood_pressure' },
+    });
+    expect(trackers).toHaveLength(1);
+    expect(trackers[0]).toMatchObject({ id: existing.id, name: 'Restored name', version: 3 });
+  });
+
   it('are recorded as applied exactly once, with nothing failed or rolled back', async () => {
     const { rows } = await migrator.query<{
       migration_name: string;
@@ -125,6 +178,7 @@ describe('migrations', () => {
     );
     expect(rows).toEqual([
       { migration_name: '20261124170000_init', finished: true, rolled_back: false },
+      { migration_name: '20261129150000_mutation_receipts', finished: true, rolled_back: false },
     ]);
   });
 
@@ -138,6 +192,9 @@ describe('migrations', () => {
       'auth_verifications',
       'browser_sessions',
       'entries',
+      'mutation_identities',
+      'mutation_receipts',
+      'tracker_mutation_receipts',
       'trackers',
       'users',
     ]);
@@ -208,6 +265,80 @@ describe('backup role privileges', () => {
     );
     expect(rows.map((row) => row.migration_name)).toContain('20261124170000_init');
     await expect(backup.query('SELECT id FROM users')).resolves.toBeDefined();
+    await expect(backup.query('SELECT mutation_id FROM mutation_receipts')).resolves.toBeDefined();
+    await expect(
+      backup.query('SELECT mutation_id FROM tracker_mutation_receipts'),
+    ).resolves.toBeDefined();
+    await expect(
+      backup.query('SELECT mutation_id FROM mutation_identities'),
+    ).resolves.toBeDefined();
+  });
+
+  describe('mutation receipt privileges', () => {
+    it('lets the app insert and read receipts but not modify or delete them', async () => {
+      const owner = await createOwner('receipt');
+      const tracker = await db.tracker.create({ data: trackerData(owner) });
+      const entry = await db.entry.create({ data: entryData(tracker, { numericValue: '1' }) });
+      const mutationId = randomUUID();
+      const values = [owner, mutationId, entry.id, 'a'.repeat(64)];
+      await app.query(
+        "INSERT INTO mutation_identities (owner_id, mutation_id, entity_kind) VALUES ($1, $2, 'entry')",
+        [owner, mutationId],
+      );
+      await app.query(
+        `INSERT INTO mutation_receipts
+          (owner_id, mutation_id, entry_id, resulting_version, outcome, request_digest)
+         VALUES ($1, $2, $3, 1, 'created', $4)`,
+        values,
+      );
+      const result = await app.query(
+        'SELECT mutation_id FROM mutation_receipts WHERE owner_id = $1',
+        [owner],
+      );
+      expect(result.rows).toHaveLength(1);
+      await expectRejected(
+        app.query('UPDATE mutation_receipts SET outcome = outcome'),
+        INSUFFICIENT_PRIVILEGE,
+      );
+      await expectRejected(app.query('DELETE FROM mutation_receipts'), INSUFFICIENT_PRIVILEGE);
+      await expectRejected(backup.query('DELETE FROM mutation_receipts'), INSUFFICIENT_PRIVILEGE);
+      await expectRejected(
+        app.query(
+          `INSERT INTO tracker_mutation_receipts
+            (owner_id, mutation_id, tracker_id, resulting_version, outcome, request_digest)
+           VALUES ($1, $2, $3, 1, 'created', $4)`,
+          [owner, mutationId, tracker.id, 'a'.repeat(64)],
+        ),
+        CHECK_VIOLATION,
+      );
+      const trackerMutationId = randomUUID();
+      await app.query(
+        "INSERT INTO mutation_identities (owner_id, mutation_id, entity_kind) VALUES ($1, $2, 'tracker')",
+        [owner, trackerMutationId],
+      );
+      await app.query(
+        `INSERT INTO tracker_mutation_receipts
+          (owner_id, mutation_id, tracker_id, resulting_version, outcome, request_digest)
+         VALUES ($1, $2, $3, 1, 'created', $4)`,
+        [owner, trackerMutationId, tracker.id, 'b'.repeat(64)],
+      );
+      expect(
+        (
+          await backup.query(
+            'SELECT mutation_id FROM tracker_mutation_receipts WHERE owner_id = $1',
+            [owner],
+          )
+        ).rows,
+      ).toHaveLength(1);
+      for (const table of ['mutation_identities', 'tracker_mutation_receipts']) {
+        await expectRejected(app.query(`DELETE FROM ${table}`), INSUFFICIENT_PRIVILEGE);
+        await expectRejected(
+          app.query(`UPDATE ${table} SET mutation_id = mutation_id`),
+          INSUFFICIENT_PRIVILEGE,
+        );
+        await expectRejected(backup.query(`DELETE FROM ${table}`), INSUFFICIENT_PRIVILEGE);
+      }
+    });
   });
 
   it.each([
@@ -261,6 +392,7 @@ describe('ownership enforced by the database', () => {
     await db.account.create({
       data: { userId: owner, providerId: 'credential', accountId: owner },
     });
+    await db.tracker.deleteMany({ where: { ownerId: owner } });
     await db.user.delete({ where: { id: owner } });
     expect(await db.session.count({ where: { userId: owner } })).toBe(0);
     expect(await db.account.count({ where: { userId: owner } })).toBe(0);
@@ -307,7 +439,16 @@ describe('tracker constraints', () => {
 
     await expectRejected(
       db.tracker.update({ where: { id: tracker.id }, data: { kind: 'count' } }),
-      FOREIGN_KEY_VIOLATION,
+      CHECK_VIOLATION,
+    );
+  });
+
+  it('does not let a tracker change its kind before it has entries', async () => {
+    const owner = await createOwner('empty-kind');
+    const tracker = await db.tracker.create({ data: trackerData(owner) });
+    await expectRejected(
+      db.tracker.update({ where: { id: tracker.id }, data: { kind: 'count' } }),
+      CHECK_VIOLATION,
     );
   });
 });
@@ -329,7 +470,10 @@ describe('entry constraints', () => {
       return { id: tracker.id, ownerId: owner, kind };
     };
     numeric = await create('numeric');
-    bloodPressure = await create('blood_pressure', { builtinKey: 'blood_pressure' });
+    const builtIn = await db.tracker.findUniqueOrThrow({
+      where: { ownerId_builtinKey: { ownerId: owner, builtinKey: 'blood_pressure' } },
+    });
+    bloodPressure = { id: builtIn.id, ownerId: owner, kind: 'blood_pressure' };
     count = await create('count');
     duration = await create('duration');
   });
@@ -412,6 +556,95 @@ describe('entry constraints', () => {
       ['22003', 'P2020', 'P2033', 'numeric field overflow'],
     );
   });
+
+  it('requires tombstones to contain no measurement data', async () => {
+    const entry = await db.entry.create({ data: entryData(numeric, { numericValue: '1' }) });
+    await expectRejected(
+      db.entry.update({ where: { id: entry.id }, data: { deletedAt: new Date() } }),
+      CHECK_VIOLATION,
+    );
+    const tombstone = await db.entry.update({
+      where: { id: entry.id },
+      data: {
+        deletedAt: new Date(),
+        occurredAt: null,
+        originalTimezone: null,
+        originalUtcOffsetMinutes: null,
+        numericValue: null,
+      },
+    });
+    expect(tombstone.deletedAt).not.toBeNull();
+    expect(tombstone.numericValue).toBeNull();
+    await expectRejected(
+      db.entry.update({ where: { id: entry.id }, data: { note: 'must not survive' } }),
+      CHECK_VIOLATION,
+    );
+  });
+
+  it('rejects every sensitive column on a SQL tombstone and retains identity metadata', async () => {
+    const entryId = randomUUID();
+    const sessionId = randomUUID();
+    const before = await app.query(
+      `INSERT INTO entries
+         (id, owner_id, tracker_id, kind, occurred_at, original_timezone,
+          original_utc_offset_minutes, numeric_value, note, measurement_session_id)
+         VALUES ($1, $2, $3, 'numeric', '2026-10-25T01:30:00.123Z',
+           'Europe/Vienna', 60, '1.234567', 'Synthetic private note', $4)
+         RETURNING id, owner_id, tracker_id, kind, value_schema_version, created_at`,
+      [entryId, numeric.ownerId, numeric.id, sessionId],
+    );
+    await app.query(
+      `UPDATE entries SET deleted_at = now(), version = version + 1,
+         occurred_at = NULL, original_timezone = NULL, original_utc_offset_minutes = NULL,
+         numeric_value = NULL, note = NULL, measurement_session_id = NULL WHERE id = $1`,
+      [entryId],
+    );
+    const after = await app.query(
+      `SELECT id, owner_id, tracker_id, kind, value_schema_version, created_at, version,
+         deleted_at, occurred_at, original_timezone, original_utc_offset_minutes,
+         systolic_mmhg, diastolic_mmhg, pulse_bpm, arm, posture, numeric_value,
+         count_value, duration_seconds, note, measurement_session_id FROM entries WHERE id = $1`,
+      [entryId],
+    );
+    expect(after.rows[0]).toMatchObject({
+      ...before.rows[0],
+      version: 2,
+      deleted_at: expect.any(Date),
+      occurred_at: null,
+      original_timezone: null,
+      original_utc_offset_minutes: null,
+      systolic_mmhg: null,
+      diastolic_mmhg: null,
+      pulse_bpm: null,
+      arm: null,
+      posture: null,
+      numeric_value: null,
+      count_value: null,
+      duration_seconds: null,
+      note: null,
+      measurement_session_id: null,
+    });
+    for (const assignment of [
+      'occurred_at = now()',
+      "original_timezone = 'UTC'",
+      'original_utc_offset_minutes = 0',
+      'systolic_mmhg = 120',
+      'diastolic_mmhg = 80',
+      'pulse_bpm = 60',
+      "arm = 'left'",
+      "posture = 'sitting'",
+      'numeric_value = 1',
+      'count_value = 1',
+      'duration_seconds = 1',
+      "note = 'Synthetic note'",
+      `measurement_session_id = '${sessionId}'::uuid`,
+    ]) {
+      await expectRejected(
+        app.query(`UPDATE entries SET ${assignment} WHERE id = $1`, [entryId]),
+        CHECK_VIOLATION,
+      );
+    }
+  });
 });
 
 describe('fidelity', () => {
@@ -467,10 +700,10 @@ describe('fidelity', () => {
     });
 
     const read = (id: string) => db.entry.findUniqueOrThrow({ where: { id } });
-    expect((await read(beforeDst.id)).occurredAt.toISOString()).toBe('2026-03-29T00:59:59.999Z');
-    expect((await read(afterDst.id)).occurredAt.toISOString()).toBe('2026-03-29T01:00:00.000Z');
+    expect((await read(beforeDst.id)).occurredAt?.toISOString()).toBe('2026-03-29T00:59:59.999Z');
+    expect((await read(afterDst.id)).occurredAt?.toISOString()).toBe('2026-03-29T01:00:00.000Z');
     const kathmandu = await read(elsewhere.id);
-    expect(kathmandu.occurredAt.toISOString()).toBe('2026-03-29T01:00:00.001Z');
+    expect(kathmandu.occurredAt?.toISOString()).toBe('2026-03-29T01:00:00.001Z');
     expect(kathmandu.originalTimezone).toBe('Asia/Kathmandu');
     expect(kathmandu.originalUtcOffsetMinutes).toBe(345);
 

@@ -326,20 +326,41 @@ async function drillDatabase(project, envFile, overrideFile, operation, ownerId,
   return result.stdout.trim();
 }
 
-async function apiCreateEntry(port, ca, origin, cookie, fields) {
-  const response = await request(port, ca, 'POST', '/api/v1/entries', {
+async function apiCreateEntry(port, ca, origin, cookie, trackerId, fields) {
+  const entryId = randomUUID();
+  const path = `/api/v1/trackers/${trackerId}/entries`;
+  const response = await request(port, ca, 'POST', path, {
     cookie,
     origin,
     json: {
-      id: randomUUID(),
-      timeZone: 'Europe/Vienna',
-      ...fields,
+      mutationId: randomUUID(),
+      entityId: entryId,
+      operation: 'create',
+      baseVersion: null,
+      payload: {
+        data: {
+          kind: 'blood_pressure',
+          schemaVersion: 1,
+          values: {
+            systolicMmhg: fields.systolicMmhg,
+            diastolicMmhg: fields.diastolicMmhg,
+            pulseBpm: fields.pulseBpm ?? null,
+            arm: fields.arm ?? null,
+            posture: fields.posture ?? null,
+          },
+        },
+        measurementTime: { measuredAtLocal: fields.measuredAtLocal, timeZone: 'Europe/Vienna' },
+        note: fields.note ?? null,
+        measurementSessionId: null,
+      },
     },
   });
-  if (![200, 201].includes(response.status)) {
+  if (response.status !== 201 || response.value.entryId !== entryId) {
     throw new Error('Could not create a synthetic blood-pressure entry.');
   }
-  return response.value;
+  const read = await request(port, ca, 'GET', `${path}/${entryId}`, { cookie });
+  if (read.status !== 200) throw new Error('Could not read the synthetic blood-pressure entry.');
+  return read.value;
 }
 
 async function readDashboard(port, ca, cookie) {
@@ -443,6 +464,19 @@ async function main() {
   cpSync(path.join(root, 'packages', 'database', 'prisma', 'migrations'), migrationsDir, {
     recursive: true,
   });
+  const legacyMigrationsDir = path.join(rootDir, 'legacy-migrations');
+  mkdirSync(legacyMigrationsDir);
+  cpSync(
+    path.join(root, 'packages', 'database', 'prisma', 'migrations', '20261124170000_init'),
+    path.join(legacyMigrationsDir, '20261124170000_init'),
+    { recursive: true },
+  );
+  copyFileSync(
+    path.join(root, 'packages', 'database', 'prisma', 'migrations', 'migration_lock.toml'),
+    path.join(legacyMigrationsDir, 'migration_lock.toml'),
+  );
+  const legacyMigrationOverride = path.join(rootDir, 'legacy-migration.yaml');
+  migrationOverride(legacyMigrationOverride, legacyMigrationsDir);
   const laterMigration = '20261126000000_backup_upgrade_probe';
   mkdirSync(path.join(migrationsDir, laterMigration));
   writeFileSync(
@@ -591,7 +625,7 @@ async function main() {
       sourceProject,
       sourceEnvFile,
       overrideFile,
-      [],
+      [legacyMigrationOverride],
       ['run', '--build', '--rm', 'migrate'],
     );
     const backupRoleCount = async () =>
@@ -672,6 +706,236 @@ async function main() {
       }
     }
 
+    step('Back up seeded legacy entries and restore them before upgrading');
+    const legacyOwners = [randomUUID(), randomUUID()];
+    const legacyTracker = randomUUID();
+    const legacyIds = [randomUUID(), randomUUID(), randomUUID()];
+    const legacySession = randomUUID();
+    const legacySql = `
+      INSERT INTO users (id, name, email) VALUES
+        ('${legacyOwners[0]}', 'Synthetic legacy owner', 'legacy-${suffix}@example.test'),
+        ('${legacyOwners[1]}', 'Synthetic owner without tracker', 'legacy-empty-${suffix}@example.test');
+      INSERT INTO trackers (id, owner_id, kind, builtin_key, name, unit, version)
+      VALUES ('${legacyTracker}', '${legacyOwners[0]}', 'blood_pressure', 'blood_pressure', 'Legacy BP', 'mmHg', 4);
+      INSERT INTO entries (id, owner_id, tracker_id, kind, occurred_at, original_timezone,
+        original_utc_offset_minutes, systolic_mmhg, diastolic_mmhg, pulse_bpm, note,
+        measurement_session_id, version, created_at, updated_at, deleted_at) VALUES
+        ('${legacyIds[0]}', '${legacyOwners[0]}', '${legacyTracker}', 'blood_pressure',
+         '2026-10-25T00:30:00.123Z', 'Europe/Vienna', 120, 128, 82, 64, 'Synthetic active',
+         '${randomUUID()}', 3, '2026-01-01T00:00:00.123Z', '2026-11-01T00:00:00.456Z', NULL),
+        ('${legacyIds[1]}', '${legacyOwners[0]}', '${legacyTracker}', 'blood_pressure',
+         '2026-10-25T01:30:00.987Z', 'Europe/Vienna', 60, 130, 84, NULL, NULL,
+         NULL, 7, '2026-01-01T00:00:00.123Z', '2026-11-01T00:00:00.456Z', NULL),
+        ('${legacyIds[2]}', '${legacyOwners[0]}', '${legacyTracker}', 'blood_pressure',
+         '2026-10-25T02:30:00.789Z', 'Europe/Vienna', 60, 140, 90, 70, 'Synthetic deleted',
+         '${randomUUID()}', 5, '2026-01-01T00:00:00.123Z', '2026-11-01T00:00:00.456Z',
+         '2026-11-02T00:00:00.789Z');
+      INSERT INTO browser_sessions (id, token, user_id, expires_at)
+      VALUES ('${legacySession}', 'synthetic-${suffix}', '${legacyOwners[0]}', '2099-01-01T00:00:00Z');
+    `;
+    assertCommand(
+      await psql(sourceProject, sourceEnvFile, overrideFile, [], legacySql),
+      'Could not seed the historical database.',
+    );
+    async function legacyEntries(project, envFile, override) {
+      const result = await psql(project, envFile, override, [
+        '--command',
+        `SELECT COALESCE(jsonb_agg(to_jsonb(e) ORDER BY id), '[]'::jsonb)::text FROM entries e WHERE owner_id = '${legacyOwners[0]}'`,
+      ]);
+      assertCommand(result, 'Could not inspect synthetic legacy entries.');
+      return JSON.parse(result.stdout.trim());
+    }
+    async function encryptedBackup(project, envFile) {
+      const result = await runProject(
+        project,
+        envFile,
+        backupNameOverride,
+        [backupComposeFile],
+        ['run', '--rm', 'backup'],
+        { profiles: ['backup'] },
+      );
+      const name = `${result.stdout}\n${result.stderr}`.match(
+        /Encrypted backup created: (ownhealth-[\wTZ.-]+\.dump\.age)/,
+      )?.[1];
+      if (
+        !name ||
+        !readFileSync(path.join(backupDir, name))
+          .subarray(0, 20)
+          .toString('utf8')
+          .startsWith('age-encryption.org/')
+      ) {
+        throw new Error('Pre-upgrade backup was not encrypted.');
+      }
+      return name;
+    }
+    const legacyBefore = await legacyEntries(sourceProject, sourceEnvFile, overrideFile);
+    if (legacyBefore.length !== 3) throw new Error('Legacy fixture is incomplete.');
+    const legacyArchive = await encryptedBackup(sourceProject, sourceEnvFile);
+    await runProject(
+      targetProject,
+      targetEnvFile,
+      targetOverrideFile,
+      [],
+      ['up', '-d', '--wait', 'db'],
+    );
+    assertCommand(
+      await restoreAttempt(
+        { ...process.env, OWNHEALTH_AGE_IDENTITY_FILE: backupIdentityFile },
+        legacyArchive,
+      ),
+      'Encrypted pre-migration archive could not be restored.',
+    );
+    if (
+      JSON.stringify(await legacyEntries(targetProject, targetEnvFile, targetOverrideFile)) !==
+      JSON.stringify(legacyBefore)
+    ) {
+      throw new Error('The pre-migration restore changed legacy entries.');
+    }
+    const oldSessions = await psql(targetProject, targetEnvFile, targetOverrideFile, [
+      '--command',
+      'SELECT count(*) FROM browser_sessions',
+    ]);
+    assertCommand(oldSessions, 'Could not verify old sessions.');
+    if (oldSessions.stdout.trim() !== '0') throw new Error('Legacy sessions survived restore.');
+    await runProject(
+      targetProject,
+      targetEnvFile,
+      targetOverrideFile,
+      [],
+      ['run', '--build', '--rm', 'migrate'],
+    );
+    const expectedLegacy = legacyBefore.map((entry) =>
+      entry.deleted_at === null
+        ? entry
+        : {
+            ...entry,
+            occurred_at: null,
+            original_timezone: null,
+            original_utc_offset_minutes: null,
+            systolic_mmhg: null,
+            diastolic_mmhg: null,
+            pulse_bpm: null,
+            arm: null,
+            posture: null,
+            numeric_value: null,
+            count_value: null,
+            duration_seconds: null,
+            note: null,
+            measurement_session_id: null,
+          },
+    );
+    const upgradedLegacy = await legacyEntries(targetProject, targetEnvFile, targetOverrideFile);
+    if (JSON.stringify(upgradedLegacy) !== JSON.stringify(expectedLegacy)) {
+      throw new Error('Upgraded active entries changed or legacy tombstones were not scrubbed.');
+    }
+    const legacyTrackers = await psql(targetProject, targetEnvFile, targetOverrideFile, [
+      '--command',
+      `SELECT count(*) FROM trackers WHERE (owner_id = '${legacyOwners[0]}' AND id = '${legacyTracker}' AND name = 'Legacy BP' AND version = 4) OR (owner_id = '${legacyOwners[1]}' AND builtin_key = 'blood_pressure')`,
+    ]);
+    assertCommand(legacyTrackers, 'Could not inspect upgraded tracker provisioning.');
+    if (legacyTrackers.stdout.trim() !== '2')
+      throw new Error('Legacy tracker provisioning changed existing data or missed an owner.');
+    const restoredOwner = randomUUID();
+    assertCommand(
+      await psql(
+        targetProject,
+        targetEnvFile,
+        targetOverrideFile,
+        [],
+        `
+      INSERT INTO users (id, name, email)
+      VALUES ('${restoredOwner}', 'Synthetic restored owner', 'restored-${suffix}@example.test');
+      DELETE FROM trackers WHERE owner_id = '${restoredOwner}' AND builtin_key = 'blood_pressure';
+    `,
+      ),
+      'Could not seed the restored-owner provisioning case.',
+    );
+    const upgradedArchive = await encryptedBackup(targetProject, targetEnvFile);
+    await runProject(
+      targetProject,
+      targetEnvFile,
+      targetOverrideFile,
+      [],
+      ['down', '--volumes', '--remove-orphans'],
+    );
+    await runProject(
+      targetProject,
+      targetEnvFile,
+      targetOverrideFile,
+      [],
+      ['up', '-d', '--wait', 'db'],
+    );
+    assertCommand(
+      await restoreAttempt(
+        { ...process.env, OWNHEALTH_AGE_IDENTITY_FILE: backupIdentityFile },
+        upgradedArchive,
+      ),
+      'Encrypted upgraded archive could not be restored.',
+    );
+    if (
+      JSON.stringify(await legacyEntries(targetProject, targetEnvFile, targetOverrideFile)) !==
+      JSON.stringify(expectedLegacy)
+    ) {
+      throw new Error('Second restore changed upgraded legacy entries.');
+    }
+    const restoredTrackers = await psql(targetProject, targetEnvFile, targetOverrideFile, [
+      '--command',
+      `SELECT count(*) FROM trackers WHERE
+        (owner_id = '${restoredOwner}' AND builtin_key = 'blood_pressure') OR
+        (owner_id = '${legacyOwners[0]}' AND id = '${legacyTracker}' AND name = 'Legacy BP' AND version = 4) OR
+        (owner_id = '${legacyOwners[1]}' AND builtin_key = 'blood_pressure')`,
+    ]);
+    assertCommand(restoredTrackers, 'Could not inspect restored-owner provisioning.');
+    if (restoredTrackers.stdout.trim() !== '3')
+      throw new Error(
+        'Restore changed an existing BP tracker or failed to provision a missing one.',
+      );
+    const receiptRead = await backupPsql(
+      targetProject,
+      targetEnvFile,
+      targetOverrideFile,
+      'SELECT count(*) FROM mutation_identities; SELECT count(*) FROM mutation_receipts; SELECT count(*) FROM tracker_mutation_receipts;',
+    );
+    assertCommand(receiptRead, 'Backup role cannot read restored mutation tables.');
+    const restoredReceiptPrivileges = await psql(targetProject, targetEnvFile, targetOverrideFile, [
+      '--command',
+      `
+      SELECT bool_and(has_table_privilege('ownhealth_app', name, 'SELECT')
+        AND has_table_privilege('ownhealth_app', name, 'INSERT')
+        AND NOT has_table_privilege('ownhealth_app', name, 'UPDATE')
+        AND NOT has_table_privilege('ownhealth_app', name, 'DELETE')
+        AND NOT has_table_privilege('ownhealth_app', name, 'TRUNCATE')
+        AND NOT has_table_privilege('ownhealth_app', name, 'REFERENCES')
+        AND NOT has_table_privilege('ownhealth_app', name, 'TRIGGER'))
+      FROM unnest(ARRAY['mutation_identities', 'mutation_receipts', 'tracker_mutation_receipts']) AS name`,
+    ]);
+    assertCommand(restoredReceiptPrivileges, 'Could not check restored receipt privileges.');
+    if (restoredReceiptPrivileges.stdout.trim() !== 't')
+      throw new Error('Restored app role receipt privileges are too broad.');
+    await runProject(
+      targetProject,
+      targetEnvFile,
+      targetOverrideFile,
+      [],
+      ['down', '--volumes', '--remove-orphans'],
+    );
+    await runProject(sourceProject, sourceEnvFile, overrideFile, [], ['run', '--rm', 'migrate']);
+    assertCommand(
+      await psql(
+        sourceProject,
+        sourceEnvFile,
+        overrideFile,
+        [],
+        `
+      DELETE FROM browser_sessions WHERE user_id = '${legacyOwners[0]}';
+      DELETE FROM entries WHERE owner_id = '${legacyOwners[0]}';
+      DELETE FROM trackers WHERE owner_id IN ('${legacyOwners[0]}', '${legacyOwners[1]}');
+      DELETE FROM users WHERE id IN ('${legacyOwners[0]}', '${legacyOwners[1]}');
+    `,
+      ),
+      'Could not remove synthetic upgrade fixtures.',
+    );
+
     step('Start source deployment with only its randomized project resources');
     await runProject(
       sourceProject,
@@ -742,64 +1006,117 @@ async function main() {
     if (session.status !== 200) throw new Error('Source browser session was not valid.');
     const ownerId = session.value.user.id;
 
-    const trackerResponse = await request(
+    const trackerResponse = await request(sourcePort, sourceCa, 'GET', '/api/v1/trackers', {
+      cookie: oldCookie,
+    });
+    if (trackerResponse.status !== 200) throw new Error('Could not read the BP tracker.');
+    const trackerId = trackerResponse.value.trackers.find(
+      (tracker) => tracker.builtinKey === 'blood_pressure',
+    )?.id;
+    if (!trackerId) throw new Error('The BP tracker was not provisioned.');
+
+    const trackerMutation = await request(sourcePort, sourceCa, 'POST', '/api/v1/trackers', {
+      cookie: oldCookie,
+      origin: sourceOrigin,
+      json: {
+        mutationId: randomUUID(),
+        entityId: randomUUID(),
+        operation: 'create',
+        baseVersion: null,
+        payload: { kind: 'count', configSchemaVersion: 1, name: 'Synthetic receipt tracker' },
+      },
+    });
+    if (trackerMutation.status !== 201)
+      throw new Error('Could not create synthetic tracker receipt.');
+
+    const noteEntry = await apiCreateEntry(
       sourcePort,
       sourceCa,
-      'PUT',
-      '/api/v1/trackers/blood-pressure',
-      { cookie: oldCookie, origin: sourceOrigin },
+      sourceOrigin,
+      oldCookie,
+      trackerId,
+      {
+        measuredAtLocal: '2026-10-25T04:15:00',
+        systolicMmhg: 131,
+        diastolicMmhg: 79,
+        pulseBpm: 67,
+        note: 'Synthetic note for restore drill',
+        arm: 'left',
+        posture: 'sitting',
+      },
     );
-    if (trackerResponse.status !== 200) throw new Error('Could not initialize the BP tracker.');
-    const trackerId = trackerResponse.value.tracker.id;
-
-    const noteEntry = await apiCreateEntry(sourcePort, sourceCa, sourceOrigin, oldCookie, {
-      measuredAtLocal: '2026-10-25T04:15:00',
-      systolicMmhg: 131,
-      diastolicMmhg: 79,
-      pulseBpm: 67,
-      note: 'Synthetic note for restore drill',
-      arm: 'left',
-      posture: 'sitting',
-    });
-    const editedEntry = await apiCreateEntry(sourcePort, sourceCa, sourceOrigin, oldCookie, {
-      measuredAtLocal: '2026-10-25T05:30:00',
-      systolicMmhg: 120,
-      diastolicMmhg: 80,
-      pulseBpm: null,
-    });
-    const deletedEntry = await apiCreateEntry(sourcePort, sourceCa, sourceOrigin, oldCookie, {
-      measuredAtLocal: '2026-10-25T06:45:00',
-      systolicMmhg: 140,
-      diastolicMmhg: 90,
-      pulseBpm: 70,
-    });
-    const extraEntry = await apiCreateEntry(sourcePort, sourceCa, sourceOrigin, oldCookie, {
-      measuredAtLocal: '2026-10-25T07:15:00',
-      systolicMmhg: 124,
-      diastolicMmhg: 78,
-      pulseBpm: null,
-    });
+    const editedEntry = await apiCreateEntry(
+      sourcePort,
+      sourceCa,
+      sourceOrigin,
+      oldCookie,
+      trackerId,
+      {
+        measuredAtLocal: '2026-10-25T05:30:00',
+        systolicMmhg: 120,
+        diastolicMmhg: 80,
+        pulseBpm: null,
+      },
+    );
+    const deletedEntry = await apiCreateEntry(
+      sourcePort,
+      sourceCa,
+      sourceOrigin,
+      oldCookie,
+      trackerId,
+      {
+        measuredAtLocal: '2026-10-25T06:45:00',
+        systolicMmhg: 140,
+        diastolicMmhg: 90,
+        pulseBpm: 70,
+      },
+    );
+    const extraEntry = await apiCreateEntry(
+      sourcePort,
+      sourceCa,
+      sourceOrigin,
+      oldCookie,
+      trackerId,
+      {
+        measuredAtLocal: '2026-10-25T07:15:00',
+        systolicMmhg: 124,
+        diastolicMmhg: 78,
+        pulseBpm: null,
+      },
+    );
 
     const updated = await request(
       sourcePort,
       sourceCa,
       'PUT',
-      `/api/v1/entries/${editedEntry.id}`,
+      `/api/v1/trackers/${trackerId}/entries/${editedEntry.id}`,
       {
         cookie: oldCookie,
         origin: sourceOrigin,
         json: {
-          version: editedEntry.version,
-          systolicMmhg: 122,
-          diastolicMmhg: 81,
-          pulseBpm: 65,
-          note: 'Synthetic edited entry',
-          arm: 'right',
-          posture: 'standing',
+          mutationId: randomUUID(),
+          entityId: editedEntry.id,
+          operation: 'update',
+          baseVersion: editedEntry.version,
+          payload: {
+            data: {
+              kind: 'blood_pressure',
+              schemaVersion: 1,
+              values: {
+                systolicMmhg: 122,
+                diastolicMmhg: 81,
+                pulseBpm: 65,
+                arm: 'right',
+                posture: 'standing',
+              },
+            },
+            note: 'Synthetic edited entry',
+            measurementSessionId: null,
+          },
         },
       },
     );
-    if (updated.status !== 200 || updated.value.version <= 1) {
+    if (updated.status !== 200 || updated.value.resultingVersion <= 1) {
       throw new Error('Synthetic entry edit did not increment its version.');
     }
 
@@ -807,10 +1124,20 @@ async function main() {
       sourcePort,
       sourceCa,
       'DELETE',
-      `/api/v1/entries/${deletedEntry.id}`,
-      { cookie: oldCookie, origin: sourceOrigin, json: { version: deletedEntry.version } },
+      `/api/v1/trackers/${trackerId}/entries/${deletedEntry.id}`,
+      {
+        cookie: oldCookie,
+        origin: sourceOrigin,
+        json: {
+          mutationId: randomUUID(),
+          entityId: deletedEntry.id,
+          operation: 'delete',
+          baseVersion: deletedEntry.version,
+          payload: null,
+        },
+      },
     );
-    if (deleted.status !== 204) throw new Error('Synthetic soft delete failed.');
+    if (deleted.status !== 200) throw new Error('Synthetic soft delete failed.');
 
     const fixture = await drillDatabase(
       sourceProject,
@@ -832,7 +1159,9 @@ async function main() {
       sourceDatabase.sessionCount !== 1 ||
       !sourceDatabase.entries.some((entry) => entry.id === deletedEntry.id && entry.deleted_at) ||
       !sourceDatabase.entries.some((entry) => entry.id === editedEntry.id && entry.version > 1) ||
-      !sourceDatabase.entries.some((entry) => entry.numeric_value === '123456789012.340006')
+      !sourceDatabase.entries.some((entry) => entry.numeric_value === '123456789012.340006') ||
+      sourceDatabase.entryReceipts.length !== 6 ||
+      sourceDatabase.trackerReceipts.length !== 1
     ) {
       throw new Error('Synthetic source database did not contain all restore fixtures.');
     }
@@ -1097,6 +1426,11 @@ async function main() {
       JSON.stringify(targetDashboard) !== JSON.stringify(sourceDashboard) ||
       JSON.stringify(targetDatabase.trackers) !== JSON.stringify(sourceDatabase.trackers) ||
       JSON.stringify(targetDatabase.entries) !== JSON.stringify(sourceDatabase.entries) ||
+      JSON.stringify(targetDatabase.identities) !== JSON.stringify(sourceDatabase.identities) ||
+      JSON.stringify(targetDatabase.entryReceipts) !==
+        JSON.stringify(sourceDatabase.entryReceipts) ||
+      JSON.stringify(targetDatabase.trackerReceipts) !==
+        JSON.stringify(sourceDatabase.trackerReceipts) ||
       targetDatabase.sessionCount !== 1
     ) {
       throw new Error(

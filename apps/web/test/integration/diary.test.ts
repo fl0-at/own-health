@@ -3,11 +3,13 @@ import { randomUUID } from 'node:crypto';
 import {
   API_V1_PATHS,
   BloodPressureEntrySchema,
-  BloodPressureTrackerResponseSchema,
   DashboardResponseSchema,
-  EntryListResponseSchema,
+  GenericEntrySchema,
+  GenericEntryListResponseSchema,
+  GenericVersionConflictSchema,
+  MutationResultSchema,
   ProblemSchema,
-  VersionConflictResponseSchema,
+  TrackerListResponseSchema,
 } from '@ownhealth/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -26,12 +28,14 @@ let owner: TestAccount;
 let ownerSession: SignedIn;
 let otherOwner: TestAccount;
 let otherSession: SignedIn;
+let trackerId: string;
 
 beforeAll(async () => {
   owner = await createTestAccount('diary-owner');
   ownerSession = await signInAs(owner);
   otherOwner = await createTestAccount('diary-other');
   otherSession = await signInAs(otherOwner);
+  trackerId = await initializeTracker(ownerSession);
 });
 
 afterAll(async () => {
@@ -39,13 +43,13 @@ afterAll(async () => {
 });
 
 async function initializeTracker(session = ownerSession): Promise<string> {
-  const response = await request(API_V1_PATHS.bloodPressureTracker, {
-    method: 'PUT',
-    cookie: session.cookie,
-    origin: origin(),
-  });
+  const response = await request(API_V1_PATHS.trackers, { cookie: session.cookie });
   expect(response.status).toBe(200);
-  return BloodPressureTrackerResponseSchema.parse(await response.json()).tracker.id;
+  const tracker = TrackerListResponseSchema.parse(await response.json()).trackers.find(
+    (item) => item.builtinKey === 'blood_pressure',
+  );
+  if (!tracker) throw new Error('BP tracker was not provisioned.');
+  return tracker.id;
 }
 
 function entryInput(
@@ -63,6 +67,7 @@ function entryInput(
 ) {
   return {
     id: randomUUID(),
+    mutationId: randomUUID(),
     measuredAtLocal: '2026-04-15T12:34:56',
     timeZone: 'Europe/Vienna',
     systolicMmhg: 128,
@@ -71,18 +76,141 @@ function entryInput(
   };
 }
 
+type Input = ReturnType<typeof entryInput>;
+
+function createEnvelope(input: Input) {
+  return {
+    mutationId: input.mutationId,
+    entityId: input.id,
+    operation: 'create',
+    baseVersion: null,
+    payload: {
+      data: {
+        kind: 'blood_pressure',
+        schemaVersion: 1,
+        values: {
+          systolicMmhg: input.systolicMmhg,
+          diastolicMmhg: input.diastolicMmhg,
+          pulseBpm: input.pulseBpm ?? null,
+          arm: input.arm ?? null,
+          posture: input.posture ?? null,
+        },
+      },
+      measurementTime: { measuredAtLocal: input.measuredAtLocal, timeZone: input.timeZone },
+      note: input.note ?? null,
+      measurementSessionId: null,
+    },
+  };
+}
+
+function entryUrl(id?: string): string {
+  const root = `/api/v1/trackers/${trackerId}/entries`;
+  return id ? `${root}/${id}` : root;
+}
+
+async function createRequest(input: Input, session = ownerSession): Promise<Response> {
+  const tracker = session === ownerSession ? trackerId : await initializeTracker(session);
+  return request(`/api/v1/trackers/${tracker}/entries`, {
+    method: 'POST',
+    cookie: session.cookie,
+    origin: origin(),
+    json: createEnvelope(input),
+  });
+}
+
+function toBloodPressure(value: unknown) {
+  const entry = GenericEntrySchema.parse(value);
+  if (entry.data.kind !== 'blood_pressure') throw new Error('Expected BP entry.');
+  return BloodPressureEntrySchema.parse({
+    id: entry.id,
+    trackerId: entry.trackerId,
+    kind: entry.data.kind,
+    occurredAt: entry.occurredAt,
+    originalTimezone: entry.originalTimezone,
+    originalUtcOffsetMinutes: entry.originalUtcOffsetMinutes,
+    note: entry.note,
+    version: entry.version,
+    createdAt: entry.createdAt,
+    updatedAt: entry.updatedAt,
+    ...entry.data.values,
+  });
+}
+
+async function readEntry(id: string, session = ownerSession) {
+  const tracker = session === ownerSession ? trackerId : await initializeTracker(session);
+  const response = await request(`/api/v1/trackers/${tracker}/entries/${id}`, {
+    cookie: session.cookie,
+  });
+  expect(response.status).toBe(200);
+  return toBloodPressure(await response.json());
+}
+
+type Values = Pick<
+  Input,
+  'systolicMmhg' | 'diastolicMmhg' | 'pulseBpm' | 'arm' | 'posture' | 'note'
+>;
+
+function updateRequest(
+  id: string,
+  version: number,
+  values: Values,
+  options: {
+    session?: SignedIn;
+    origin?: string;
+    measurementTime?: { measuredAtLocal: string; timeZone: string };
+  } = {},
+) {
+  return request(entryUrl(id), {
+    method: 'PUT',
+    cookie: (options.session ?? ownerSession).cookie,
+    origin: options.origin ?? origin(),
+    json: {
+      mutationId: randomUUID(),
+      entityId: id,
+      operation: 'update',
+      baseVersion: version,
+      payload: {
+        data: {
+          kind: 'blood_pressure',
+          schemaVersion: 1,
+          values: {
+            systolicMmhg: values.systolicMmhg,
+            diastolicMmhg: values.diastolicMmhg,
+            pulseBpm: values.pulseBpm ?? null,
+            arm: values.arm ?? null,
+            posture: values.posture ?? null,
+          },
+        },
+        note: values.note ?? null,
+        measurementSessionId: null,
+        ...(options.measurementTime ? { measurementTime: options.measurementTime } : {}),
+      },
+    },
+  });
+}
+
+function deleteRequest(
+  id: string,
+  version: number,
+  mutationId = randomUUID(),
+  session = ownerSession,
+) {
+  return request(entryUrl(id), {
+    method: 'DELETE',
+    cookie: session.cookie,
+    origin: origin(),
+    json: { mutationId, entityId: id, operation: 'delete', baseVersion: version, payload: null },
+  });
+}
+
 async function createEntry(
   input = entryInput(),
   session = ownerSession,
 ): Promise<ReturnType<typeof BloodPressureEntrySchema.parse>> {
-  const response = await request(API_V1_PATHS.entries, {
-    method: 'POST',
-    cookie: session.cookie,
-    origin: origin(),
-    json: input,
-  });
+  const response = await createRequest(input, session);
   expect(response.status).toBe(201);
-  return BloodPressureEntrySchema.parse(await response.json());
+  expect(MutationResultSchema.parse(await response.json()).entryId).toBe(input.id);
+  return readEntry(input.id, session);
 }
 
 function queryString(params: Record<string, string>): string {
@@ -90,23 +218,20 @@ function queryString(params: Record<string, string>): string {
 }
 
 describe('blood-pressure tracker initialization', () => {
-  it('is an explicit idempotent write and safely handles concurrent requests', async () => {
-    const responses = await Promise.all(
-      Array.from({ length: 6 }, () =>
-        request(API_V1_PATHS.bloodPressureTracker, {
-          method: 'PUT',
-          cookie: ownerSession.cookie,
-          origin: origin(),
-        }),
-      ),
-    );
-    const trackers = await Promise.all(
-      responses.map(async (response) => {
-        expect(response.status).toBe(200);
-        return BloodPressureTrackerResponseSchema.parse(await response.json()).tracker;
-      }),
-    );
-    expect(new Set(trackers.map((tracker) => tracker.id)).size).toBe(1);
+  it('does not expose the legacy BP entry and tracker write routes', async () => {
+    const options = { cookie: ownerSession.cookie, origin: origin() };
+    expect(
+      (await request('/api/v1/entries', { ...options, method: 'POST', json: {} })).status,
+    ).toBe(405);
+    expect((await request(`/api/v1/entries/${randomUUID()}`, options)).status).toBe(404);
+    expect(
+      (await request('/api/v1/trackers/blood-pressure', { ...options, method: 'PUT' })).status,
+    ).toBe(405);
+  });
+
+  it('provisions a single tracker server-side before concurrent reads', async () => {
+    const trackers = await Promise.all(Array.from({ length: 6 }, () => initializeTracker()));
+    expect(new Set(trackers).size).toBe(1);
     expect(
       await testDb().tracker.count({
         where: { ownerId: owner.id, builtinKey: 'blood_pressure' },
@@ -131,14 +256,10 @@ describe('blood-pressure entries', () => {
       arm: 'left',
       posture: 'sitting',
     });
-    const first = await request(API_V1_PATHS.entries, {
-      method: 'POST',
-      cookie: ownerSession.cookie,
-      origin: origin(),
-      json: input,
-    });
+    const first = await createRequest(input);
     expect(first.status).toBe(201);
-    const entry = BloodPressureEntrySchema.parse(await first.json());
+    const firstResult = MutationResultSchema.parse(await first.json());
+    const entry = await readEntry(input.id);
     expect(entry).toMatchObject({
       id: input.id,
       occurredAt: '2026-04-15T10:34:56.123Z',
@@ -153,23 +274,14 @@ describe('blood-pressure entries', () => {
       version: 1,
     });
 
-    const replay = await request(API_V1_PATHS.entries, {
-      method: 'POST',
-      cookie: ownerSession.cookie,
-      origin: origin(),
-      json: input,
-    });
-    expect(replay.status).toBe(200);
-    expect(BloodPressureEntrySchema.parse(await replay.json())).toEqual(entry);
+    const replay = await createRequest(input);
+    expect(replay.status).toBe(201);
+    expect(replay.headers.get('idempotent-replayed')).toBe('true');
+    expect(MutationResultSchema.parse(await replay.json())).toEqual(firstResult);
 
-    const changed = await request(API_V1_PATHS.entries, {
-      method: 'POST',
-      cookie: ownerSession.cookie,
-      origin: origin(),
-      json: { ...input, systolicMmhg: 130 },
-    });
+    const changed = await createRequest({ ...input, systolicMmhg: 130 });
     expect(changed.status).toBe(409);
-    expect(ProblemSchema.parse(await changed.json()).code).toBe('entry_id_conflict');
+    expect(ProblemSchema.parse(await changed.json()).code).toBe('mutation_id_conflict');
   });
 
   it('uses the inclusive browser-local range and returns exact measurement-weighted means', async () => {
@@ -304,12 +416,7 @@ describe('blood-pressure entries', () => {
     });
 
     for (const invalid of [0, 1000, 1.5, Number.NaN]) {
-      const response = await request(API_V1_PATHS.entries, {
-        method: 'POST',
-        cookie: ownerSession.cookie,
-        origin: origin(),
-        json: entryInput({ systolicMmhg: invalid }),
-      });
+      const response = await createRequest(entryInput({ systolicMmhg: invalid }));
       expect(response.status).toBe(400);
       expect(ProblemSchema.parse(await response.json()).code).toBe('invalid_request');
     }
@@ -320,12 +427,7 @@ describe('blood-pressure entries', () => {
       ['2026-10-25T02:30:00', 'ambiguous_local_time'],
       ['2026-03-29T02:30:00', 'nonexistent_local_time'],
     ] as const) {
-      const response = await request(API_V1_PATHS.entries, {
-        method: 'POST',
-        cookie: ownerSession.cookie,
-        origin: origin(),
-        json: entryInput({ measuredAtLocal }),
-      });
+      const response = await createRequest(entryInput({ measuredAtLocal }));
       expect(response.status).toBe(400);
       expect(ProblemSchema.parse(await response.json()).code).toBe(code);
     }
@@ -333,37 +435,28 @@ describe('blood-pressure entries', () => {
 
   it('enforces owner isolation for reads, updates, deletes and history', async () => {
     const entry = await createEntry();
-    const read = await request(`${API_V1_PATHS.entries}/${entry.id}`, {
+    const read = await request(entryUrl(entry.id), {
       cookie: otherSession.cookie,
     });
     expect(read.status).toBe(404);
     expect(ProblemSchema.parse(await read.json()).code).toBe('not_found');
 
-    const update = await request(`${API_V1_PATHS.entries}/${entry.id}`, {
-      method: 'PUT',
-      cookie: otherSession.cookie,
-      origin: origin(),
-      json: {
-        systolicMmhg: 130,
-        diastolicMmhg: 85,
-        version: 1,
-      },
-    });
+    const update = await updateRequest(
+      entry.id,
+      1,
+      { systolicMmhg: 130, diastolicMmhg: 85 },
+      { session: otherSession },
+    );
     expect(update.status).toBe(404);
 
-    const deletion = await request(`${API_V1_PATHS.entries}/${entry.id}`, {
-      method: 'DELETE',
-      cookie: otherSession.cookie,
-      origin: origin(),
-      json: { version: 1 },
-    });
+    const deletion = await deleteRequest(entry.id, 1, randomUUID(), otherSession);
     expect(deletion.status).toBe(404);
 
     const history = await request(
       `${API_V1_PATHS.entries}?${queryString({ timeZone: 'UTC', limit: '50' })}`,
       { cookie: otherSession.cookie },
     );
-    expect(EntryListResponseSchema.parse(await history.json()).entries).toEqual([]);
+    expect(GenericEntryListResponseSchema.parse(await history.json()).entries).toEqual([]);
 
     const dashboard = await request(
       `${API_V1_PATHS.bloodPressureDashboard}?${queryString({
@@ -391,28 +484,18 @@ describe('blood-pressure entries', () => {
       note: 'Updated',
       arm: 'right',
       posture: 'standing',
-    };
-    const untrusted = await request(`${API_V1_PATHS.entries}/${entry.id}`, {
-      method: 'PUT',
-      cookie: ownerSession.cookie,
+    } as const;
+    const untrusted = await updateRequest(entry.id, entry.version, values, {
       origin: 'https://evil.example',
-      json: {
-        ...values,
-        version: entry.version,
-        measurementTime: { measuredAtLocal: '2026-04-15T11:00:00', timeZone: 'UTC' },
-      },
+      measurementTime: { measuredAtLocal: '2026-04-15T11:00:00', timeZone: 'UTC' },
     });
     expect(untrusted.status).toBe(403);
     expect(ProblemSchema.parse(await untrusted.json()).code).toBe('forbidden_origin');
 
-    const update = await request(`${API_V1_PATHS.entries}/${entry.id}`, {
-      method: 'PUT',
-      cookie: ownerSession.cookie,
-      origin: origin(),
-      json: { ...values, version: entry.version },
-    });
+    const update = await updateRequest(entry.id, entry.version, values);
     expect(update.status).toBe(200);
-    const updated = BloodPressureEntrySchema.parse(await update.json());
+    expect(MutationResultSchema.parse(await update.json()).resultingVersion).toBe(2);
+    const updated = await readEntry(entry.id);
     expect(updated).toMatchObject({
       ...values,
       occurredAt: '2026-04-15T10:34:56.123Z',
@@ -421,27 +504,17 @@ describe('blood-pressure entries', () => {
       version: 2,
     });
 
-    const stale = await request(`${API_V1_PATHS.entries}/${entry.id}`, {
-      method: 'PUT',
-      cookie: ownerSession.cookie,
-      origin: origin(),
-      json: { ...values, systolicMmhg: 110, version: entry.version },
-    });
+    const stale = await updateRequest(entry.id, entry.version, { ...values, systolicMmhg: 110 });
     expect(stale.status).toBe(409);
-    expect(VersionConflictResponseSchema.parse(await stale.json()).current).toEqual(updated);
+    const conflict = GenericVersionConflictSchema.parse(await stale.json());
+    expect(toBloodPressure(conflict.current)).toEqual(updated);
 
-    const corrected = await request(`${API_V1_PATHS.entries}/${entry.id}`, {
-      method: 'PUT',
-      cookie: ownerSession.cookie,
-      origin: origin(),
-      json: {
-        ...values,
-        version: updated.version,
-        measurementTime: { measuredAtLocal: '2026-04-15T10:35:12.345', timeZone: 'UTC' },
-      },
+    const corrected = await updateRequest(entry.id, updated.version, values, {
+      measurementTime: { measuredAtLocal: '2026-04-15T10:35:12.345', timeZone: 'UTC' },
     });
     expect(corrected.status).toBe(200);
-    const correctedEntry = BloodPressureEntrySchema.parse(await corrected.json());
+    expect(MutationResultSchema.parse(await corrected.json()).resultingVersion).toBe(3);
+    const correctedEntry = await readEntry(entry.id);
     expect(correctedEntry).toMatchObject({
       occurredAt: '2026-04-15T10:35:12.345Z',
       originalTimezone: 'UTC',
@@ -453,24 +526,14 @@ describe('blood-pressure entries', () => {
       ['2026-10-25T02:30:00', 'ambiguous_local_time'],
       ['2026-03-29T02:30:00', 'nonexistent_local_time'],
     ] as const) {
-      const invalid = await request(`${API_V1_PATHS.entries}/${entry.id}`, {
-        method: 'PUT',
-        cookie: ownerSession.cookie,
-        origin: origin(),
-        json: {
-          ...values,
-          version: correctedEntry.version,
-          measurementTime: { measuredAtLocal, timeZone: 'Europe/Vienna' },
-        },
+      const invalid = await updateRequest(entry.id, correctedEntry.version, values, {
+        measurementTime: { measuredAtLocal, timeZone: 'Europe/Vienna' },
       });
       expect(invalid.status).toBe(400);
       expect(ProblemSchema.parse(await invalid.json()).code).toBe(code);
     }
 
-    const read = await request(`${API_V1_PATHS.entries}/${entry.id}`, {
-      cookie: ownerSession.cookie,
-    });
-    expect(BloodPressureEntrySchema.parse(await read.json())).toEqual(correctedEntry);
+    expect(await readEntry(entry.id)).toEqual(correctedEntry);
   });
 
   it('updates both occurrences of a repeated local hour without resolving them again', async () => {
@@ -493,14 +556,9 @@ describe('blood-pressure entries', () => {
           diastolicMmhg: 80,
         },
       });
-      const response = await request(`${API_V1_PATHS.entries}/${id}`, {
-        method: 'PUT',
-        cookie: ownerSession.cookie,
-        origin: origin(),
-        json: { systolicMmhg: 125, diastolicMmhg: 82, version: 1 },
-      });
+      const response = await updateRequest(id, 1, { systolicMmhg: 125, diastolicMmhg: 82 });
       expect(response.status).toBe(200);
-      expect(BloodPressureEntrySchema.parse(await response.json())).toMatchObject({
+      expect(await readEntry(id)).toMatchObject({
         occurredAt,
         originalTimezone: 'Europe/Vienna',
         originalUtcOffsetMinutes,
@@ -513,95 +571,65 @@ describe('blood-pressure entries', () => {
   it('does not recreate a retried entry after it was edited or deleted', async () => {
     const input = entryInput();
     const entry = await createEntry(input);
-    const update = await request(`${API_V1_PATHS.entries}/${entry.id}`, {
-      method: 'PUT',
-      cookie: ownerSession.cookie,
-      origin: origin(),
-      json: { systolicMmhg: 140, diastolicMmhg: 90, version: entry.version },
+    const update = await updateRequest(entry.id, entry.version, {
+      systolicMmhg: 140,
+      diastolicMmhg: 90,
     });
     expect(update.status).toBe(200);
-    const updated = BloodPressureEntrySchema.parse(await update.json());
+    const updated = await readEntry(entry.id);
 
-    const retry = async () =>
-      request(API_V1_PATHS.entries, {
-        method: 'POST',
-        cookie: ownerSession.cookie,
-        origin: origin(),
-        json: input,
-      });
-    const afterEdit = await retry();
-    expect(afterEdit.status).toBe(409);
-    expect(ProblemSchema.parse(await afterEdit.json()).code).toBe('entry_id_conflict');
+    const afterEdit = await createRequest(input);
+    expect(afterEdit.status).toBe(201);
+    expect(afterEdit.headers.get('idempotent-replayed')).toBe('true');
+    expect((await readEntry(entry.id)).systolicMmhg).toBe(140);
 
-    const deletion = await request(`${API_V1_PATHS.entries}/${entry.id}`, {
-      method: 'DELETE',
-      cookie: ownerSession.cookie,
-      origin: origin(),
-      json: { version: updated.version },
-    });
-    expect(deletion.status).toBe(204);
-    const afterDelete = await retry();
-    expect(afterDelete.status).toBe(409);
-    expect(ProblemSchema.parse(await afterDelete.json()).code).toBe('entry_id_conflict');
+    const deletion = await deleteRequest(entry.id, updated.version);
+    expect(deletion.status).toBe(200);
+    const afterDelete = await createRequest(input);
+    expect(afterDelete.status).toBe(201);
+    expect(afterDelete.headers.get('idempotent-replayed')).toBe('true');
+    expect((await request(entryUrl(entry.id), { cookie: ownerSession.cookie })).status).toBe(404);
+    const differentMutation = await createRequest({ ...input, mutationId: randomUUID() });
+    expect(differentMutation.status).toBe(409);
+    expect(ProblemSchema.parse(await differentMutation.json()).code).toBe('entry_id_conflict');
     expect(await testDb().entry.count({ where: { id: entry.id } })).toBe(1);
   });
 
   it('uses the submitted version in update/delete predicates and excludes deleted entries', async () => {
     const entry = await createEntry();
-    const update = await request(`${API_V1_PATHS.entries}/${entry.id}`, {
-      method: 'PUT',
-      cookie: ownerSession.cookie,
-      origin: origin(),
-      json: {
-        systolicMmhg: 135,
-        diastolicMmhg: 88,
-        version: entry.version,
-      },
+    const update = await updateRequest(entry.id, entry.version, {
+      systolicMmhg: 135,
+      diastolicMmhg: 88,
     });
     expect(update.status).toBe(200);
-    const updated = BloodPressureEntrySchema.parse(await update.json());
+    const updated = await readEntry(entry.id);
     expect(updated.version).toBe(2);
     expect(updated.systolicMmhg).toBe(135);
 
-    const staleUpdate = await request(`${API_V1_PATHS.entries}/${entry.id}`, {
-      method: 'PUT',
-      cookie: ownerSession.cookie,
-      origin: origin(),
-      json: {
-        systolicMmhg: 110,
-        diastolicMmhg: 70,
-        version: entry.version,
-      },
+    const staleUpdate = await updateRequest(entry.id, entry.version, {
+      systolicMmhg: 110,
+      diastolicMmhg: 70,
     });
     expect(staleUpdate.status).toBe(409);
-    const conflict = VersionConflictResponseSchema.parse(await staleUpdate.json());
-    expect(conflict.current.systolicMmhg).toBe(135);
-
-    const staleDelete = await request(`${API_V1_PATHS.entries}/${entry.id}`, {
-      method: 'DELETE',
-      cookie: ownerSession.cookie,
-      origin: origin(),
-      json: { version: entry.version },
+    const conflict = GenericVersionConflictSchema.parse(await staleUpdate.json());
+    expect(conflict.current?.data).toMatchObject({
+      kind: 'blood_pressure',
+      values: { systolicMmhg: 135 },
     });
+
+    const staleDelete = await deleteRequest(entry.id, entry.version);
     expect(staleDelete.status).toBe(409);
 
-    const deletion = await request(`${API_V1_PATHS.entries}/${entry.id}`, {
-      method: 'DELETE',
-      cookie: ownerSession.cookie,
-      origin: origin(),
-      json: { version: updated.version },
-    });
-    expect(deletion.status).toBe(204);
+    const mutationId = randomUUID();
+    const deletion = await deleteRequest(entry.id, updated.version, mutationId);
+    expect(deletion.status).toBe(200);
+    const deleteResult = MutationResultSchema.parse(await deletion.json());
+    const retry = await deleteRequest(entry.id, updated.version, mutationId);
+    expect(retry.status).toBe(200);
+    expect(MutationResultSchema.parse(await retry.json())).toEqual(deleteResult);
+    expect(retry.headers.get('idempotent-replayed')).toBe('true');
 
-    const retry = await request(`${API_V1_PATHS.entries}/${entry.id}`, {
-      method: 'DELETE',
-      cookie: ownerSession.cookie,
-      origin: origin(),
-      json: { version: updated.version },
-    });
-    expect(retry.status).toBe(204);
-
-    const read = await request(`${API_V1_PATHS.entries}/${entry.id}`, {
+    const read = await request(entryUrl(entry.id), {
       cookie: ownerSession.cookie,
     });
     expect(read.status).toBe(404);
@@ -632,7 +660,7 @@ describe('blood-pressure entries', () => {
       const response = await request(`${API_V1_PATHS.entries}?${queryString(query)}`, {
         cookie: ownerSession.cookie,
       });
-      const page = EntryListResponseSchema.parse(await response.json());
+      const page = GenericEntryListResponseSchema.parse(await response.json());
       collected.push(...page.entries.map((entry) => entry.id));
       cursor = page.nextCursor;
     } while (cursor);

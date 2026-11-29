@@ -288,7 +288,7 @@ export function EntryForm() {
           <button
             className="button button-secondary"
             type="button"
-            disabled={saving}
+            disabled={formLocked}
             onClick={() => {
               void cancelEdit().then((left) => {
                 if (left) {

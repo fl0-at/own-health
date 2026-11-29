@@ -67,8 +67,8 @@ async function walkEveryState(
   await visit('sign in failed');
 
   // Tracker setup fails until it is retried.
-  await page.route('**/api/v1/trackers/blood-pressure', (route) =>
-    route.request().method() === 'PUT'
+  await page.route('**/api/v1/trackers', (route) =>
+    route.request().method() === 'GET'
       ? route.fulfill({ status: 503, contentType: 'application/json', body: '{}' })
       : route.continue(),
   );
@@ -84,7 +84,7 @@ async function walkEveryState(
   await visit('entry sheet during setup failure');
   await page.keyboard.press('Escape');
   await expect(entrySheet(page)).toBeHidden();
-  await page.unroute('**/api/v1/trackers/blood-pressure');
+  await page.unroute('**/api/v1/trackers');
   await setupFailure.getByRole('button', { name: 'Retry setup' }).click();
   await expect(page.getByTestId('dashboard-reading-count')).toHaveText('0');
   await visit('empty dashboard');
@@ -173,13 +173,13 @@ async function walkEveryState(
   await page.getByRole('button', { name: 'Add reading' }).click();
   await sheet.getByLabel('Systolic (mmHg)').fill('130');
   await sheet.getByLabel('Diastolic (mmHg)').fill('85');
-  await page.route('**/api/v1/entries', (route) =>
+  await page.route('**/api/v1/trackers/*/entries', (route) =>
     route.request().method() === 'POST' ? route.abort() : route.continue(),
   );
   await sheet.getByRole('button', { name: 'Save reading' }).click();
   await expect(sheet.getByRole('alert')).toBeVisible();
   await visit('entry sheet after an uncertain save');
-  await page.unroute('**/api/v1/entries');
+  await page.unroute('**/api/v1/trackers/*/entries');
   await sheet.getByRole('button', { name: 'Close' }).click();
   await expect(sheet).toBeHidden();
 

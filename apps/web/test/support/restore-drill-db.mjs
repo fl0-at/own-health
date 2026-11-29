@@ -76,30 +76,46 @@ async function seed(owner, tracker) {
 }
 
 async function snapshot(owner) {
-  const [trackers, entries, sessions] = await Promise.all([
-    client.query(
-      `SELECT id, owner_id, kind, builtin_key, name, unit, display_precision,
+  const [trackers, entries, sessions, identities, entryReceipts, trackerReceipts] =
+    await Promise.all([
+      client.query(
+        `SELECT id, owner_id, kind, builtin_key, name, unit, display_precision,
               input_min::text, input_max::text, config_schema_version, archived_at,
               version, created_at, updated_at
          FROM trackers WHERE owner_id = $1::uuid ORDER BY id`,
-      [owner],
-    ),
-    client.query(
-      `SELECT id, owner_id, tracker_id, kind, occurred_at, original_timezone,
+        [owner],
+      ),
+      client.query(
+        `SELECT id, owner_id, tracker_id, kind, occurred_at, original_timezone,
               original_utc_offset_minutes, value_schema_version, systolic_mmhg,
               diastolic_mmhg, pulse_bpm, arm, posture, numeric_value::text,
               count_value, duration_seconds, note, measurement_session_id,
               version, created_at, updated_at, deleted_at
          FROM entries WHERE owner_id = $1::uuid ORDER BY id`,
-      [owner],
-    ),
-    client.query('SELECT count(*)::int AS count FROM browser_sessions WHERE user_id = $1::uuid', [
-      owner,
-    ]),
-  ]);
+        [owner],
+      ),
+      client.query('SELECT count(*)::int AS count FROM browser_sessions WHERE user_id = $1::uuid', [
+        owner,
+      ]),
+      client.query(
+        'SELECT * FROM mutation_identities WHERE owner_id = $1::uuid ORDER BY mutation_id',
+        [owner],
+      ),
+      client.query(
+        'SELECT * FROM mutation_receipts WHERE owner_id = $1::uuid ORDER BY mutation_id',
+        [owner],
+      ),
+      client.query(
+        'SELECT * FROM tracker_mutation_receipts WHERE owner_id = $1::uuid ORDER BY mutation_id',
+        [owner],
+      ),
+    ]);
   return {
     trackers: trackers.rows,
     entries: entries.rows,
+    identities: identities.rows,
+    entryReceipts: entryReceipts.rows,
+    trackerReceipts: trackerReceipts.rows,
     sessionCount: sessions.rows[0].count,
   };
 }
@@ -118,6 +134,24 @@ async function assertRuntimeBoundaries() {
     }
     if (!error || error.code !== '42501') {
       throw new Error('Runtime role database boundary check failed.');
+    }
+    for (const table of ['mutation_identities', 'mutation_receipts', 'tracker_mutation_receipts']) {
+      for (const [privilege, expected] of [
+        ['SELECT', true],
+        ['INSERT', true],
+        ['UPDATE', false],
+        ['DELETE', false],
+        ['TRUNCATE', false],
+        ['REFERENCES', false],
+        ['TRIGGER', false],
+      ]) {
+        const { rows } = await client.query(
+          'SELECT has_table_privilege(current_user, $1, $2) AS allowed',
+          [table, privilege],
+        );
+        if (rows[0].allowed !== expected)
+          throw new Error('Runtime receipt privilege boundary check failed.');
+      }
     }
   }
 }

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { BloodPressureEntrySchema } from '@ownhealth/contracts';
+import { GenericEntrySchema, MutationResultSchema } from '@ownhealth/contracts';
 import {
   expect,
   test,
@@ -145,10 +145,15 @@ test('preserves original time across browser zones and requires explicit correct
   await vienna.getByLabel('Measurement date and time', { exact: true }).fill('2026-04-15T12:34:56');
   const createResponse = vienna.waitForResponse(
     (response) =>
-      response.request().method() === 'POST' && response.url().endsWith('/api/v1/entries'),
+      response.request().method() === 'POST' &&
+      /\/api\/v1\/trackers\/[^/]+\/entries$/.test(response.url()),
   );
   await vienna.getByRole('button', { name: 'Save reading' }).click();
-  const created = BloodPressureEntrySchema.parse(await (await createResponse).json());
+  const createResult = await createResponse;
+  const createdId = MutationResultSchema.parse(await createResult.json()).entryId;
+  const created = GenericEntrySchema.parse(
+    await (await vienna.request.get(`${createResult.url()}/${createdId}`)).json(),
+  );
   expect(created).toMatchObject({
     occurredAt: '2026-04-15T10:34:56.000Z',
     originalTimezone: 'Europe/Vienna',
@@ -173,22 +178,22 @@ test('preserves original time across browser zones and requires explicit correct
   await utc.getByLabel('Posture (optional)').selectOption('sitting');
   const updateResponse = utc.waitForResponse(
     (response) =>
-      response.request().method() === 'PUT' &&
-      response.url().endsWith(`/api/v1/entries/${created.id}`),
+      response.request().method() === 'PUT' && response.url().endsWith(`/entries/${created.id}`),
   );
   await utc.getByRole('button', { name: 'Save changes' }).click();
   const update = await updateResponse;
-  expect(update.request().postDataJSON()).not.toHaveProperty('measurementTime');
-  const updated = BloodPressureEntrySchema.parse(await update.json());
+  expect(update.request().postDataJSON().payload).not.toHaveProperty('measurementTime');
+  const updated = GenericEntrySchema.parse(await (await utc.request.get(update.url())).json());
   expect(updated).toMatchObject({
     occurredAt: created.occurredAt,
     originalTimezone: created.originalTimezone,
     originalUtcOffsetMinutes: created.originalUtcOffsetMinutes,
-    systolicMmhg: 130,
-    pulseBpm: 70,
+    data: {
+      kind: 'blood_pressure',
+      schemaVersion: 1,
+      values: { systolicMmhg: 130, pulseBpm: 70, arm: 'left', posture: 'sitting' },
+    },
     note: 'Edited in UTC',
-    arm: 'left',
-    posture: 'sitting',
   });
 
   const updatedReading = utc.getByRole('listitem').filter({ hasText: '130/82 mmHg' });
@@ -198,15 +203,16 @@ test('preserves original time across browser zones and requires explicit correct
   await utc.getByLabel('Measurement date and time', { exact: true }).fill('2026-04-15T11:00:00');
   const correctionResponse = utc.waitForResponse(
     (response) =>
-      response.request().method() === 'PUT' &&
-      response.url().endsWith(`/api/v1/entries/${created.id}`),
+      response.request().method() === 'PUT' && response.url().endsWith(`/entries/${created.id}`),
   );
   await utc.getByRole('button', { name: 'Save changes' }).click();
   const correction = await correctionResponse;
   expect(correction.request().postDataJSON()).toMatchObject({
-    measurementTime: { measuredAtLocal: '2026-04-15T11:00', timeZone: 'UTC' },
+    payload: { measurementTime: { measuredAtLocal: '2026-04-15T11:00', timeZone: 'UTC' } },
   });
-  expect(BloodPressureEntrySchema.parse(await correction.json())).toMatchObject({
+  expect(
+    GenericEntrySchema.parse(await (await utc.request.get(correction.url())).json()),
+  ).toMatchObject({
     occurredAt: '2026-04-15T11:00:00.000Z',
     originalTimezone: 'UTC',
     originalUtcOffsetMinutes: 0,
@@ -241,17 +247,18 @@ test('preserves original time across browser zones and requires explicit correct
   await vienna.getByLabel('Systolic (mmHg)').fill('146');
   const repeatedResponse = vienna.waitForResponse(
     (response) =>
-      response.request().method() === 'PUT' &&
-      response.url().endsWith(`/api/v1/entries/${repeatedId}`),
+      response.request().method() === 'PUT' && response.url().endsWith(`/entries/${repeatedId}`),
   );
   await vienna.getByRole('button', { name: 'Save changes' }).click();
   const repeatedUpdate = await repeatedResponse;
   expect(repeatedUpdate.status()).toBe(200);
-  expect(BloodPressureEntrySchema.parse(await repeatedUpdate.json())).toMatchObject({
+  expect(
+    GenericEntrySchema.parse(await (await vienna.request.get(repeatedUpdate.url())).json()),
+  ).toMatchObject({
     occurredAt: '2026-10-25T00:30:00.000Z',
     originalTimezone: 'Europe/Vienna',
     originalUtcOffsetMinutes: 120,
-    systolicMmhg: 146,
+    data: { kind: 'blood_pressure', values: { systolicMmhg: 146 } },
   });
 
   await viennaContext.close();
@@ -284,7 +291,7 @@ test('retries a lost create response with the same identifier and payload', asyn
   await signIn(page, account);
 
   const requests: unknown[] = [];
-  await page.route('**/api/v1/entries', async (route) => {
+  await page.route('**/api/v1/trackers/*/entries', async (route) => {
     if (route.request().method() === 'POST') {
       requests.push(route.request().postDataJSON() as unknown);
       if (requests.length === 1) {
@@ -316,10 +323,11 @@ test('retries a lost create response with the same identifier and payload', asyn
 
   const retryResponse = page.waitForResponse(
     (response) =>
-      response.request().method() === 'POST' && response.url().endsWith('/api/v1/entries'),
+      response.request().method() === 'POST' &&
+      /\/api\/v1\/trackers\/[^/]+\/entries$/.test(response.url()),
   );
   await page.getByRole('button', { name: 'Retry save' }).click();
-  expect((await retryResponse).status()).toBe(200);
+  expect((await retryResponse).status()).toBe(201);
   await expect(page.getByText('Reading saved.', { exact: true })).toBeVisible();
   expect(requests).toHaveLength(3);
   expect(requests[1]).toEqual(requests[0]);
@@ -341,7 +349,7 @@ test('reconciles an uncertain create after the saved reading changes elsewhere',
   await signIn(otherPage, account);
 
   let lostResponse = false;
-  await page.route('**/api/v1/entries', async (route) => {
+  await page.route('**/api/v1/trackers/*/entries', async (route) => {
     if (route.request().method() === 'POST' && !lostResponse) {
       const response = await route.fetch();
       expect(response.status()).toBe(201);
@@ -408,13 +416,13 @@ test('requires reconciliation and explicit action before starting another readin
   await signIn(otherPage, account);
 
   const postedIds: string[] = [];
-  await page.route('**/api/v1/entries', async (route) => {
+  await page.route('**/api/v1/trackers/*/entries', async (route) => {
     if (route.request().method() === 'POST') {
       const body: unknown = route.request().postDataJSON();
-      if (typeof body !== 'object' || body === null || !('id' in body)) {
+      if (typeof body !== 'object' || body === null || !('entityId' in body)) {
         throw new Error('The create request did not contain an identifier.');
       }
-      postedIds.push(String(body.id));
+      postedIds.push(String(body.entityId));
       if (postedIds.length === 1) {
         const response = await route.fetch();
         expect(response.status()).toBe(201);
@@ -505,7 +513,9 @@ test('charts span the selected 30 local days for single and boundary readings', 
     await page.getByLabel('Pulse (bpm, optional)').fill('60');
     await page.getByLabel('Measurement date and time', { exact: true }).fill(measuredAtLocal);
     const response = page.waitForResponse(
-      (result) => result.request().method() === 'POST' && result.url().endsWith('/api/v1/entries'),
+      (result) =>
+        result.request().method() === 'POST' &&
+        /\/api\/v1\/trackers\/[^/]+\/entries$/.test(result.url()),
     );
     await page.getByRole('button', { name: 'Save reading' }).click();
     expect((await response).status()).toBe(201);

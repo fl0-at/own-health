@@ -55,6 +55,10 @@ const PROBLEM_MESSAGES: Readonly<Record<ProblemCode, string>> = {
   tracker_not_initialized: 'The blood-pressure tracker is not initialized.',
   version_conflict: 'This reading changed in another session. Review the current version.',
   entry_id_conflict: 'This entry identifier was already used for different data.',
+  mutation_id_conflict: 'This mutation identifier was already used for different data.',
+  tracker_id_conflict: 'This tracker identifier or built-in tracker was already used.',
+  unusual_value_confirmation_required:
+    'This value is outside the configured bounds. Confirm it to save unchanged.',
   ambiguous_local_time: 'This local time occurs twice. Choose an unambiguous time.',
   nonexistent_local_time: 'This local time does not exist because of a clock change.',
   invalid_time_zone: 'The time zone is invalid or unsupported.',

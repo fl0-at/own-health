@@ -63,9 +63,9 @@ stores. That is inherent in server-side diary and dashboard queries (SPEC §11.1
   The encrypted archive contains session rows; the restore process deliberately omits them.
 - **Health-data access:** PostgreSQL data is not application-level encrypted. Anyone with
   access to the server or an unprotected database backup can read the diary.
-- **Uncertain browser saves:** retry uses the same identifier and unchanged values, but there
-  is no durable mutation receipt or offline outbox. Reconcile a conflict before intentionally
-  starting a new reading; closing or reloading the page loses unsaved form state.
+- **Uncertain browser saves:** the server stores minimal mutation receipts, but the browser
+  has no durable outbox. Reconcile a conflict before intentionally starting a new reading;
+  closing or reloading the page loses unsaved form state and retry identifiers.
 - **Unlocked or compromised browser device:** an attacker using the owner's browser has the
   session for up to seven days.
 - **Password-only authentication:** acceptable on loopback or a trusted LAN. MFA or passkeys

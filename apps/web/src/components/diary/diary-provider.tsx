@@ -2,14 +2,19 @@
 
 import {
   API_V1_PATHS,
-  BloodPressureEntrySchema,
   CreateBloodPressureEntryRequestSchema,
   DeleteBloodPressureEntryRequestSchema,
-  EntryListResponseSchema,
+  EntryMutationSchema,
+  GenericEntryListResponseSchema,
+  GenericEntrySchema,
+  GenericVersionConflictSchema,
+  MutationResultSchema,
   ProblemSchema,
+  TrackerListResponseSchema,
   UpdateBloodPressureEntryRequestSchema,
-  VersionConflictResponseSchema,
   type BloodPressureEntry,
+  type EntryMutation,
+  type GenericEntry,
 } from '@ownhealth/contracts';
 import { formatLocalDateTime } from '@ownhealth/domain';
 import {
@@ -75,6 +80,25 @@ function formForEntry(entry: BloodPressureEntry, timeZone: string): EntryFormVal
     note: entry.note ?? '',
     arm: entry.arm ?? '',
     posture: entry.posture ?? '',
+  };
+}
+
+function bloodPressureEntry(entry: GenericEntry): BloodPressureEntry {
+  if (entry.data.kind !== 'blood_pressure') {
+    throw new Error('Expected a blood-pressure entry.');
+  }
+  return {
+    id: entry.id,
+    trackerId: entry.trackerId,
+    kind: entry.data.kind,
+    occurredAt: entry.occurredAt,
+    originalTimezone: entry.originalTimezone,
+    originalUtcOffsetMinutes: entry.originalUtcOffsetMinutes,
+    ...entry.data.values,
+    note: entry.note,
+    version: entry.version,
+    createdAt: entry.createdAt,
+    updatedAt: entry.updatedAt,
   };
 }
 
@@ -230,6 +254,12 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
   });
   const [form, setForm] = useState<EntryFormValues>(EMPTY_FORM);
   const [trackerReady, setTrackerReady] = useState(false);
+  const [trackerId, setTrackerId] = useState<string | null>(null);
+  const sessionIds = useRef(new Map<string, string | null>());
+  const pendingCreate = useRef<EntryMutation | null>(null);
+  const pendingUpdate = useRef<EntryMutation | null>(null);
+  const pendingDeletes = useRef(new Map<string, EntryMutation>());
+  const [updatePending, setUpdatePending] = useState(false);
   const [dashboardRefreshVersion, setDashboardRefreshVersion] = useState(0);
   const [initializing, setInitializing] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -252,7 +282,7 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
 
   const loadEntries = useCallback(
     async (cursor: string | null = null, replace = true): Promise<void> => {
-      if (!timeZone || !range) {
+      if (!timeZone || !range || !trackerId) {
         return;
       }
       // Only the newest request may change the list (the range can change mid-flight).
@@ -275,6 +305,7 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
         fromDate: range.fromDate,
         throughDate: range.throughDate,
         limit: '20',
+        trackerId,
       });
       if (cursor) {
         query.set('cursor', cursor);
@@ -306,7 +337,7 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
           });
           return;
         }
-        const result = EntryListResponseSchema.safeParse(await response.json());
+        const result = GenericEntryListResponseSchema.safeParse(await response.json());
         if (!isCurrent()) {
           return;
         }
@@ -317,9 +348,11 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
           });
           return;
         }
-        setEntries((current) =>
-          replace ? result.data.entries : [...current, ...result.data.entries],
-        );
+        const readings = result.data.entries.map((entry) => {
+          sessionIds.current.set(entry.id, entry.measurementSessionId);
+          return bloodPressureEntry(entry);
+        });
+        setEntries((current) => (replace ? readings : [...current, ...readings]));
         setNextCursor(result.data.nextCursor);
       } catch {
         if (isCurrent()) {
@@ -334,15 +367,14 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
         }
       }
     },
-    [range, timeZone],
+    [range, timeZone, trackerId],
   );
 
   const initializeTracker = useCallback(async (): Promise<void> => {
     setInitializing(true);
     setError(null);
     try {
-      const response = await fetch(API_V1_PATHS.bloodPressureTracker, {
-        method: 'PUT',
+      const response = await fetch(API_V1_PATHS.trackers, {
         credentials: 'same-origin',
         cache: 'no-store',
       });
@@ -351,6 +383,17 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
         setError(problemMessage(body) ?? 'Blood-pressure setup failed. Retry.');
         return;
       }
+      const result = TrackerListResponseSchema.safeParse(await response.json());
+      const tracker = result.success
+        ? result.data.trackers.find(
+            (item) => item.builtinKey === 'blood_pressure' && item.archivedAt === null,
+          )
+        : undefined;
+      if (!tracker) {
+        setError('Blood-pressure setup failed. Retry.');
+        return;
+      }
+      setTrackerId(tracker.id);
       setTrackerReady(true);
     } catch {
       setError('The server could not be reached. Retry blood-pressure setup.');
@@ -418,7 +461,7 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
     event.preventDefault();
     setError(null);
     setSuccess(null);
-    if (!trackerReady || !timeZone) {
+    if (!trackerReady || !timeZone || !trackerId) {
       setError('Blood-pressure setup is still in progress.');
       return;
     }
@@ -472,24 +515,53 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
         setError('Enter whole-number blood-pressure values within the storage limits.');
         return;
       }
+      const proposed = EntryMutationSchema.parse({
+        mutationId: globalThis.crypto.randomUUID(),
+        entityId: editing.id,
+        operation: 'update',
+        baseVersion: input.data.version,
+        payload: {
+          data: {
+            kind: 'blood_pressure',
+            schemaVersion: 1,
+            values: {
+              systolicMmhg: input.data.systolicMmhg,
+              diastolicMmhg: input.data.diastolicMmhg,
+              pulseBpm: input.data.pulseBpm ?? null,
+              arm: input.data.arm ?? null,
+              posture: input.data.posture ?? null,
+            },
+          },
+          ...(input.data.measurementTime ? { measurementTime: input.data.measurementTime } : {}),
+          note: input.data.note ?? null,
+          measurementSessionId: sessionIds.current.get(editing.id) ?? null,
+        },
+      });
+      const mutation = pendingUpdate.current ?? proposed;
       setSaving(true);
       try {
-        const response = await fetch(`${API_V1_PATHS.entries}/${editing.id}`, {
+        const response = await fetch(`/api/v1/trackers/${trackerId}/entries/${editing.id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'same-origin',
           cache: 'no-store',
-          body: JSON.stringify(input.data),
+          body: JSON.stringify(mutation),
         });
         const body: unknown = await response.json().catch(() => null);
         if (response.status === 409) {
-          const conflict = VersionConflictResponseSchema.safeParse(body);
-          if (conflict.success) {
-            setConflictCurrent(conflict.data.current);
+          const conflict = GenericVersionConflictSchema.safeParse(body);
+          if (conflict.success && conflict.data.current) {
+            sessionIds.current.set(
+              conflict.data.current.id,
+              conflict.data.current.measurementSessionId,
+            );
+            setConflictCurrent(bloodPressureEntry(conflict.data.current));
             setError('This reading changed in another session. Your proposed edit is preserved.');
           } else {
             setError('This reading changed in another session. Your proposed edit is preserved.');
           }
+          pendingUpdate.current = null;
+          setUpdatePending(false);
           return;
         }
         if (!response.ok) {
@@ -499,13 +571,25 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
                 ? 'Your session expired. The proposed edit is still here.'
                 : 'The reading was not updated. Your proposed edit is still here.'),
           );
+          if (response.status >= 500) {
+            pendingUpdate.current = mutation;
+            setUpdatePending(true);
+          }
           return;
         }
-        const updated = BloodPressureEntrySchema.safeParse(body);
-        if (!updated.success) {
+        const updated = MutationResultSchema.safeParse(body);
+        if (
+          !updated.success ||
+          updated.data.entryId !== editing.id ||
+          updated.data.outcome !== 'updated'
+        ) {
+          pendingUpdate.current = mutation;
+          setUpdatePending(true);
           setError('The server response could not be verified. Reload history before continuing.');
           return;
         }
+        pendingUpdate.current = null;
+        setUpdatePending(false);
         completeSave('Reading updated.');
         setDashboardRefreshVersion((current) => current + 1);
         setEditing(null);
@@ -517,6 +601,8 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
         });
         await loadEntries();
       } catch {
+        pendingUpdate.current = mutation;
+        setUpdatePending(true);
         setError('The update outcome is uncertain. Your proposed edit is preserved; retry safely.');
       } finally {
         setSaving(false);
@@ -535,14 +621,40 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
       setError('Enter whole-number blood-pressure values within the storage limits.');
       return;
     }
+    const proposed = EntryMutationSchema.parse({
+      mutationId: globalThis.crypto.randomUUID(),
+      entityId: id,
+      operation: 'create',
+      baseVersion: null,
+      payload: {
+        data: {
+          kind: 'blood_pressure',
+          schemaVersion: 1,
+          values: {
+            systolicMmhg: input.data.systolicMmhg,
+            diastolicMmhg: input.data.diastolicMmhg,
+            pulseBpm: input.data.pulseBpm ?? null,
+            arm: input.data.arm ?? null,
+            posture: input.data.posture ?? null,
+          },
+        },
+        measurementTime: {
+          measuredAtLocal: input.data.measuredAtLocal,
+          timeZone: input.data.timeZone,
+        },
+        note: input.data.note ?? null,
+        measurementSessionId: null,
+      },
+    });
+    const mutation = pendingCreate.current ?? proposed;
     setSaving(true);
     try {
-      const response = await fetch(API_V1_PATHS.entries, {
+      const response = await fetch(`/api/v1/trackers/${trackerId}/entries`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
         cache: 'no-store',
-        body: JSON.stringify(input.data),
+        body: JSON.stringify(mutation),
       });
       const body: unknown = await response.json().catch(() => null);
       if (!response.ok) {
@@ -550,8 +662,10 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
         const idConflict = parsedProblem.success && parsedProblem.data.code === 'entry_id_conflict';
         if (operationId !== null || response.status >= 500 || idConflict) {
           setOperationId(id);
+          pendingCreate.current = mutation;
         } else {
           setOperationId(null);
+          pendingCreate.current = null;
         }
         if (idConflict) {
           setCreateConflict(true);
@@ -565,13 +679,42 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
         );
         return;
       }
-      const created = BloodPressureEntrySchema.safeParse(body);
-      if (!created.success) {
+      const created = MutationResultSchema.safeParse(body);
+      if (!created.success || created.data.entryId !== id || created.data.outcome !== 'created') {
         setOperationId(id);
+        pendingCreate.current = mutation;
         setError('The save outcome is uncertain. Retry with the unchanged values.');
         return;
       }
+      if (response.headers.get('idempotent-replayed') === 'true') {
+        const currentResponse = await fetch(`/api/v1/trackers/${trackerId}/entries/${id}`, {
+          credentials: 'same-origin',
+          cache: 'no-store',
+        });
+        if (currentResponse.status === 404) {
+          setOperationId(id);
+          pendingCreate.current = mutation;
+          setCreateConflict(true);
+          setError('The save outcome needs review. Check the saved reading before continuing.');
+          return;
+        }
+        if (!currentResponse.ok) {
+          setOperationId(id);
+          pendingCreate.current = mutation;
+          setError('The save outcome is uncertain. Retry with the unchanged values.');
+          return;
+        }
+        const current = GenericEntrySchema.safeParse(await currentResponse.json());
+        if (!current.success || current.data.version !== created.data.resultingVersion) {
+          setOperationId(id);
+          pendingCreate.current = mutation;
+          setCreateConflict(true);
+          setError('The save outcome needs review. Check the saved reading before continuing.');
+          return;
+        }
+      }
       setOperationId(null);
+      pendingCreate.current = null;
       setCreateConflict(false);
       setReconciliation(null);
       setForm({
@@ -583,6 +726,7 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
       await loadEntries();
     } catch {
       setOperationId(id);
+      pendingCreate.current = mutation;
       setError(
         'The save outcome is uncertain. Retry with the unchanged values to avoid duplicates.',
       );
@@ -592,7 +736,7 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
   }
 
   async function checkSavedReading(): Promise<void> {
-    if (!operationId) {
+    if (!operationId || !trackerId) {
       setError('There is no pending save to reconcile.');
       return;
     }
@@ -600,7 +744,7 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
     setReconciling(true);
     setReconciliation(null);
     try {
-      const response = await fetch(`${API_V1_PATHS.entries}/${operationId}`, {
+      const response = await fetch(`/api/v1/trackers/${trackerId}/entries/${operationId}`, {
         credentials: 'same-origin',
         cache: 'no-store',
       });
@@ -614,12 +758,13 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
         setError(problemMessage(body) ?? 'The saved reading could not be checked. Retry.');
         return;
       }
-      const saved = BloodPressureEntrySchema.safeParse(body);
+      const saved = GenericEntrySchema.safeParse(body);
       if (!saved.success || saved.data.id !== operationId) {
         setError('The saved reading could not be verified. Retry.');
         return;
       }
-      setReconciliation({ kind: 'saved', entry: saved.data });
+      sessionIds.current.set(saved.data.id, saved.data.measurementSessionId);
+      setReconciliation({ kind: 'saved', entry: bloodPressureEntry(saved.data) });
       setError(null);
     } catch {
       setError('The server could not be reached. The pending save is still locked.');
@@ -635,6 +780,7 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
     setEditing(reconciliation.entry);
     setEditingTime(false);
     setOperationId(null);
+    pendingCreate.current = null;
     setCreateConflict(false);
     setReconciliation(null);
     setError(null);
@@ -648,6 +794,7 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
       return;
     }
     setOperationId(null);
+    pendingCreate.current = null;
     setCreateConflict(false);
     setReconciliation(null);
     setError(null);
@@ -693,6 +840,7 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
   }
 
   async function cancelEdit(): Promise<boolean> {
+    if (updatePending) return false;
     if (!(await confirmDiscard('Cancelling the edit discards them.'))) {
       return false;
     }
@@ -708,6 +856,10 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
   }
 
   async function deleteEntry(entry: BloodPressureEntry): Promise<boolean> {
+    if (!trackerId) {
+      setNotice({ tone: 'error', message: 'Blood-pressure setup is still in progress.' });
+      return false;
+    }
     const confirmed = await confirm({
       title: 'Delete this reading?',
       body: (
@@ -729,21 +881,35 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
     setNotice(null);
     setSaving(true);
     try {
-      const response = await fetch(`${API_V1_PATHS.entries}/${entry.id}`, {
+      const deleteKey = `${entry.id}:${String(entry.version)}`;
+      const mutation =
+        pendingDeletes.current.get(deleteKey) ??
+        EntryMutationSchema.parse({
+          mutationId: globalThis.crypto.randomUUID(),
+          entityId: entry.id,
+          operation: 'delete',
+          baseVersion: DeleteBloodPressureEntryRequestSchema.parse({ version: entry.version })
+            .version,
+          payload: null,
+        });
+      pendingDeletes.current.set(deleteKey, mutation);
+      const response = await fetch(`/api/v1/trackers/${trackerId}/entries/${entry.id}`, {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
         cache: 'no-store',
-        body: JSON.stringify(
-          DeleteBloodPressureEntryRequestSchema.parse({ version: entry.version }),
-        ),
+        body: JSON.stringify(mutation),
       });
-      const body: unknown =
-        response.status === 204 ? null : await response.json().catch(() => null);
+      const body: unknown = await response.json().catch(() => null);
       if (response.status === 409) {
-        const conflict = VersionConflictResponseSchema.safeParse(body);
-        if (conflict.success) {
-          setConflictCurrent(conflict.data.current);
+        pendingDeletes.current.delete(deleteKey);
+        const conflict = GenericVersionConflictSchema.safeParse(body);
+        if (conflict.success && conflict.data.current) {
+          sessionIds.current.set(
+            conflict.data.current.id,
+            conflict.data.current.measurementSessionId,
+          );
+          setConflictCurrent(bloodPressureEntry(conflict.data.current));
           setNotice({
             tone: 'error',
             message:
@@ -754,12 +920,27 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
         }
       }
       if (!response.ok) {
+        if (response.status < 500) pendingDeletes.current.delete(deleteKey);
         setNotice({
           tone: 'error',
           message: problemMessage(body) ?? 'The reading was not deleted. Retry.',
         });
         return false;
       }
+      const result = MutationResultSchema.safeParse(body);
+      if (
+        !result.success ||
+        result.data.entryId !== entry.id ||
+        result.data.outcome !== 'deleted'
+      ) {
+        setNotice({
+          tone: 'error',
+          message:
+            'The delete outcome is uncertain. Retry the same version; deletion is safe to repeat.',
+        });
+        return false;
+      }
+      pendingDeletes.current.delete(deleteKey);
       if (editing?.id === entry.id) {
         setEditing(null);
         setEditingTime(false);
@@ -805,7 +986,7 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
     setSheetOpen(true);
   }
 
-  const formLocked = saving || reconciling || operationId !== null;
+  const formLocked = saving || reconciling || operationId !== null || updatePending;
 
   const value: DiaryContextValue = {
     timeZone,

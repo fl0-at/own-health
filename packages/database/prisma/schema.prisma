@@ -37,10 +37,13 @@ model User {
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  sessions Session[]
-  accounts Account[]
-  trackers Tracker[]
-  entries  Entry[]
+  sessions                Session[]
+  accounts                Account[]
+  trackers                Tracker[]
+  entries                 Entry[]
+  mutationReceipts        MutationReceipt[]
+  mutationIds             MutationIdentity[]
+  trackerMutationReceipts TrackerMutationReceipt[]
 
   @@map("users")
 }
@@ -165,12 +168,14 @@ model Tracker {
   createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  owner   User    @relation(fields: [ownerId], references: [id], onDelete: Restrict)
-  entries Entry[]
+  owner    User                     @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  entries  Entry[]
+  receipts TrackerMutationReceipt[]
 
   /// Target of the entries foreign key: an entry can only reference a tracker
   /// of the same owner and the same kind.
   @@unique([id, ownerId, kind])
+  @@unique([id, ownerId])
   /// At most one tracker per built-in key and owner (NULL keys are distinct).
   @@unique([ownerId, builtinKey])
   @@index([ownerId, archivedAt])
@@ -185,10 +190,10 @@ model Entry {
   /// Copy of the tracker kind; lets a CHECK constraint validate the value columns.
   kind                     TrackerKind
   /// Measurement instant (UTC). Independent of created_at / updated_at.
-  occurredAt               DateTime    @map("occurred_at") @db.Timestamptz(3)
+  occurredAt               DateTime?   @map("occurred_at") @db.Timestamptz(3)
   /// IANA time zone in effect where the measurement was taken.
-  originalTimezone         String      @map("original_timezone")
-  originalUtcOffsetMinutes Int         @map("original_utc_offset_minutes") @db.SmallInt
+  originalTimezone         String?     @map("original_timezone")
+  originalUtcOffsetMinutes Int?        @map("original_utc_offset_minutes") @db.SmallInt
   valueSchemaVersion       Int         @default(1) @map("value_schema_version") @db.SmallInt
 
   // kind = blood_pressure
@@ -214,11 +219,61 @@ model Entry {
   /// Deletion marker. Rows are kept so that deletions can be replicated later.
   deletedAt            DateTime? @map("deleted_at") @db.Timestamptz(3)
 
-  owner   User    @relation(fields: [ownerId], references: [id], onDelete: Restrict)
-  tracker Tracker @relation(fields: [trackerId, ownerId, kind], references: [id, ownerId, kind], onDelete: Restrict, onUpdate: Restrict)
+  owner    User              @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  tracker  Tracker           @relation(fields: [trackerId, ownerId, kind], references: [id, ownerId, kind], onDelete: Restrict, onUpdate: Restrict)
+  receipts MutationReceipt[]
 
+  @@unique([id, ownerId])
   @@index([ownerId, trackerId, occurredAt(sort: Desc), id])
   @@index([ownerId, occurredAt(sort: Desc), id])
   @@index([ownerId, measurementSessionId])
   @@map("entries")
+}
+
+/// The immutable result of a committed mutation, without health payloads.
+model MutationReceipt {
+  ownerId          String @map("owner_id") @db.Uuid
+  mutationId       String @map("mutation_id") @db.Uuid
+  entryId          String @map("entry_id") @db.Uuid
+  resultingVersion Int    @map("resulting_version")
+  outcome          String
+  requestDigest    String @map("request_digest") @db.Char(64)
+
+  owner    User             @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  entry    Entry            @relation(fields: [entryId, ownerId], references: [id, ownerId], onDelete: Restrict, onUpdate: Restrict)
+  identity MutationIdentity @relation(fields: [ownerId, mutationId], references: [ownerId, mutationId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([ownerId, mutationId])
+  @@map("mutation_receipts")
+}
+
+/// Reserves a mutation UUID across all entity types for one owner.
+model MutationIdentity {
+  ownerId    String @map("owner_id") @db.Uuid
+  mutationId String @map("mutation_id") @db.Uuid
+  entityKind String @map("entity_kind")
+
+  owner          User                    @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  entryReceipt   MutationReceipt?
+  trackerReceipt TrackerMutationReceipt?
+
+  @@id([ownerId, mutationId])
+  @@map("mutation_identities")
+}
+
+/// Tracker receipts contain only the committed result metadata.
+model TrackerMutationReceipt {
+  ownerId          String @map("owner_id") @db.Uuid
+  mutationId       String @map("mutation_id") @db.Uuid
+  trackerId        String @map("tracker_id") @db.Uuid
+  resultingVersion Int    @map("resulting_version")
+  outcome          String
+  requestDigest    String @map("request_digest") @db.Char(64)
+
+  owner    User             @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  tracker  Tracker          @relation(fields: [trackerId, ownerId], references: [id, ownerId], onDelete: Restrict, onUpdate: Restrict)
+  identity MutationIdentity @relation(fields: [ownerId, mutationId], references: [ownerId, mutationId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([ownerId, mutationId])
+  @@map("tracker_mutation_receipts")
 }

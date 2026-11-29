@@ -1,38 +1,16 @@
 import 'server-only';
 
-import { randomUUID } from 'node:crypto';
-
-import type {
-  BloodPressureEntry,
-  BloodPressureTracker,
-  CreateBloodPressureEntryRequest,
-  DashboardQuery,
-  DashboardResponse,
-  DeleteBloodPressureEntryRequest,
-  EntryListQuery,
-  UpdateBloodPressureEntryRequest,
-} from '@ownhealth/contracts';
+import type { BloodPressureEntry, DashboardQuery, DashboardResponse } from '@ownhealth/contracts';
 import {
   getLocalDateRange,
   getPresetDateRange,
   LocalTimeError,
   isSupportedTimeZone,
-  resolveLocalDateTime,
 } from '@ownhealth/domain';
 import { Prisma, type PrismaClient } from '@ownhealth/database';
-import * as z from 'zod';
 
 import { DiaryServiceError } from './errors';
 
-const EntryCursorSchema = z.strictObject({
-  occurredAt: z.iso.datetime(),
-  id: z.uuid(),
-  fromDate: z.iso.date().nullable(),
-  throughDate: z.iso.date().nullable(),
-  timeZone: z.string().min(1).max(64),
-});
-
-type EntryCursor = z.infer<typeof EntryCursorSchema>;
 type EntryRow = Prisma.EntryGetPayload<Record<string, never>>;
 type TrackerRow = Prisma.TrackerGetPayload<Record<string, never>>;
 
@@ -54,23 +32,6 @@ interface DailyAggregateRow {
   readonly pulseCount: string;
 }
 
-interface NormalizedMeasurementTime {
-  readonly occurredAt: Date;
-  readonly originalTimezone: string;
-  readonly originalUtcOffsetMinutes: number;
-}
-
-interface NormalizedEntryValues {
-  readonly systolicMmhg: number;
-  readonly diastolicMmhg: number;
-  readonly pulseBpm: number | null;
-  readonly note: string | null;
-  readonly arm: 'left' | 'right' | null;
-  readonly posture: 'sitting' | 'standing' | 'lying' | null;
-}
-
-interface NormalizedEntryInput extends NormalizedMeasurementTime, NormalizedEntryValues {}
-
 function mapLocalTimeError(error: LocalTimeError): DiaryServiceError {
   if (
     error.code === 'ambiguous_local_time' ||
@@ -82,41 +43,15 @@ function mapLocalTimeError(error: LocalTimeError): DiaryServiceError {
   return new DiaryServiceError('invalid_request', 400);
 }
 
-function normalizeMeasurementTime(
-  input: Pick<CreateBloodPressureEntryRequest, 'measuredAtLocal' | 'timeZone'>,
-): NormalizedMeasurementTime {
-  let resolved;
-  try {
-    resolved = resolveLocalDateTime(input.measuredAtLocal, input.timeZone);
-  } catch (error) {
-    if (error instanceof LocalTimeError) {
-      throw mapLocalTimeError(error);
-    }
-    throw error;
-  }
-
-  return {
-    occurredAt: new Date(resolved.instant),
-    originalTimezone: resolved.timeZone,
-    originalUtcOffsetMinutes: resolved.utcOffsetMinutes,
-  };
-}
-
-function normalizeValues(
-  input: CreateBloodPressureEntryRequest | UpdateBloodPressureEntryRequest,
-): NormalizedEntryValues {
-  return {
-    systolicMmhg: input.systolicMmhg,
-    diastolicMmhg: input.diastolicMmhg,
-    pulseBpm: input.pulseBpm ?? null,
-    note: input.note ?? null,
-    arm: input.arm ?? null,
-    posture: input.posture ?? null,
-  };
-}
-
 function entryDto(row: EntryRow): BloodPressureEntry {
-  if (row.kind !== 'blood_pressure' || row.systolicMmhg === null || row.diastolicMmhg === null) {
+  if (
+    row.kind !== 'blood_pressure' ||
+    row.occurredAt === null ||
+    row.originalTimezone === null ||
+    row.originalUtcOffsetMinutes === null ||
+    row.systolicMmhg === null ||
+    row.diastolicMmhg === null
+  ) {
     throw new Error('Stored blood-pressure entry violates its value shape.');
   }
 
@@ -139,46 +74,6 @@ function entryDto(row: EntryRow): BloodPressureEntry {
   };
 }
 
-function trackerDto(row: TrackerRow): BloodPressureTracker {
-  if (row.kind !== 'blood_pressure' || row.builtinKey !== 'blood_pressure' || row.unit !== 'mmHg') {
-    throw new Error('Stored built-in blood-pressure tracker violates its invariant.');
-  }
-  return {
-    id: row.id,
-    kind: 'blood_pressure',
-    builtinKey: 'blood_pressure',
-    name: row.name,
-    unit: 'mmHg',
-    version: row.version,
-  };
-}
-
-export async function initializeBloodPressureTracker(
-  db: PrismaClient,
-  ownerId: string,
-): Promise<BloodPressureTracker> {
-  const key = { ownerId, builtinKey: 'blood_pressure' as const };
-  await db.tracker.createMany({
-    data: [
-      {
-        id: randomUUID(),
-        ownerId,
-        kind: 'blood_pressure',
-        builtinKey: 'blood_pressure',
-        name: 'Blood pressure',
-        unit: 'mmHg',
-      },
-    ],
-    skipDuplicates: true,
-  });
-
-  const tracker = await db.tracker.findUnique({ where: { ownerId_builtinKey: key } });
-  if (!tracker) {
-    throw new Error('Blood-pressure tracker initialization did not persist a tracker.');
-  }
-  return trackerDto(tracker);
-}
-
 async function findActiveBloodPressureTracker(
   db: Prisma.TransactionClient,
   ownerId: string,
@@ -195,159 +90,6 @@ async function findActiveBloodPressureTracker(
     throw new DiaryServiceError('tracker_not_initialized', 409);
   }
   return tracker;
-}
-
-function sameCreatePayload(row: EntryRow, trackerId: string, input: NormalizedEntryInput): boolean {
-  return (
-    row.deletedAt === null &&
-    row.trackerId === trackerId &&
-    row.kind === 'blood_pressure' &&
-    row.occurredAt.getTime() === input.occurredAt.getTime() &&
-    row.originalTimezone === input.originalTimezone &&
-    row.originalUtcOffsetMinutes === input.originalUtcOffsetMinutes &&
-    row.systolicMmhg === input.systolicMmhg &&
-    row.diastolicMmhg === input.diastolicMmhg &&
-    row.pulseBpm === input.pulseBpm &&
-    row.note === input.note &&
-    row.arm === input.arm &&
-    row.posture === input.posture
-  );
-}
-
-function isUniqueConstraintError(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002';
-}
-
-export async function createBloodPressureEntry(
-  db: PrismaClient,
-  ownerId: string,
-  input: CreateBloodPressureEntryRequest,
-): Promise<{ entry: BloodPressureEntry; replayed: boolean }> {
-  const tracker = await findActiveBloodPressureTracker(db, ownerId);
-  const normalized = { ...normalizeValues(input), ...normalizeMeasurementTime(input) };
-  try {
-    const row = await db.entry.create({
-      data: {
-        id: input.id,
-        ownerId,
-        trackerId: tracker.id,
-        kind: 'blood_pressure',
-        occurredAt: normalized.occurredAt,
-        originalTimezone: normalized.originalTimezone,
-        originalUtcOffsetMinutes: normalized.originalUtcOffsetMinutes,
-        systolicMmhg: normalized.systolicMmhg,
-        diastolicMmhg: normalized.diastolicMmhg,
-        pulseBpm: normalized.pulseBpm,
-        note: normalized.note,
-        arm: normalized.arm,
-        posture: normalized.posture,
-      },
-    });
-    return { entry: entryDto(row), replayed: false };
-  } catch (error) {
-    if (!isUniqueConstraintError(error)) {
-      throw error;
-    }
-    const existing = await db.entry.findFirst({ where: { id: input.id, ownerId } });
-    if (!existing) {
-      throw new DiaryServiceError('entry_id_conflict', 409);
-    }
-    if (sameCreatePayload(existing, tracker.id, normalized)) {
-      return { entry: entryDto(existing), replayed: true };
-    }
-    throw new DiaryServiceError('entry_id_conflict', 409);
-  }
-}
-
-function decodeCursor(cursor: string, query: EntryListQuery): EntryCursor {
-  let value: unknown;
-  try {
-    value = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as unknown;
-  } catch {
-    throw new DiaryServiceError('invalid_request', 400);
-  }
-  const parsed = EntryCursorSchema.safeParse(value);
-  if (
-    !parsed.success ||
-    parsed.data.timeZone !== query.timeZone ||
-    parsed.data.fromDate !== (query.fromDate ?? null) ||
-    parsed.data.throughDate !== (query.throughDate ?? null)
-  ) {
-    throw new DiaryServiceError('invalid_request', 400);
-  }
-  return parsed.data;
-}
-
-function encodeCursor(row: EntryRow, query: EntryListQuery): string {
-  const cursor: EntryCursor = {
-    occurredAt: row.occurredAt.toISOString(),
-    id: row.id,
-    fromDate: query.fromDate ?? null,
-    throughDate: query.throughDate ?? null,
-    timeZone: query.timeZone,
-  };
-  return Buffer.from(JSON.stringify(cursor)).toString('base64url');
-}
-
-export async function listBloodPressureEntries(
-  db: PrismaClient,
-  ownerId: string,
-  query: EntryListQuery,
-): Promise<{ entries: BloodPressureEntry[]; nextCursor: string | null }> {
-  if (!isSupportedTimeZone(query.timeZone)) {
-    throw new DiaryServiceError('invalid_time_zone', 400);
-  }
-  const tracker = await findActiveBloodPressureTracker(db, ownerId);
-  let range: ReturnType<typeof getLocalDateRange> | undefined;
-  if (query.fromDate && query.throughDate) {
-    try {
-      range = getLocalDateRange(query.fromDate, query.throughDate, query.timeZone);
-    } catch (error) {
-      if (error instanceof LocalTimeError) {
-        throw mapLocalTimeError(error);
-      }
-      if (error instanceof RangeError && error.message === 'date_range_too_large') {
-        throw new DiaryServiceError('date_range_too_large', 400);
-      }
-      throw error;
-    }
-  }
-  const cursor = query.cursor ? decodeCursor(query.cursor, query) : undefined;
-  const rows = await db.entry.findMany({
-    where: {
-      ownerId,
-      trackerId: tracker.id,
-      kind: 'blood_pressure',
-      deletedAt: null,
-      ...(range
-        ? {
-            occurredAt: {
-              gte: new Date(range.startInclusive),
-              lt: new Date(range.endExclusive),
-            },
-          }
-        : {}),
-      ...(cursor
-        ? {
-            OR: [
-              { occurredAt: { lt: new Date(cursor.occurredAt) } },
-              {
-                occurredAt: new Date(cursor.occurredAt),
-                id: { lt: cursor.id },
-              },
-            ],
-          }
-        : {}),
-    },
-    orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
-    take: query.limit + 1,
-  });
-  const hasMore = rows.length > query.limit;
-  const visibleRows = hasMore ? rows.slice(0, query.limit) : rows;
-  return {
-    entries: visibleRows.map(entryDto),
-    nextCursor: hasMore ? encodeCursor(visibleRows[visibleRows.length - 1]!, query) : null,
-  };
 }
 
 function safeCount(value: string): number {
@@ -503,98 +245,4 @@ export async function getBloodPressureDashboard(
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
   );
-}
-
-export async function getBloodPressureEntry(
-  db: PrismaClient,
-  ownerId: string,
-  id: string,
-): Promise<BloodPressureEntry> {
-  const row = await db.entry.findFirst({
-    where: { id, ownerId, kind: 'blood_pressure', deletedAt: null },
-  });
-  if (!row) {
-    throw new DiaryServiceError('not_found', 404);
-  }
-  return entryDto(row);
-}
-
-async function findOwnedEntry(
-  db: PrismaClient,
-  ownerId: string,
-  id: string,
-): Promise<EntryRow | null> {
-  return db.entry.findFirst({ where: { id, ownerId, kind: 'blood_pressure' } });
-}
-
-export async function updateBloodPressureEntry(
-  db: PrismaClient,
-  ownerId: string,
-  id: string,
-  input: UpdateBloodPressureEntryRequest,
-): Promise<BloodPressureEntry> {
-  const values = normalizeValues(input);
-  const measurementTime = input.measurementTime
-    ? normalizeMeasurementTime(input.measurementTime)
-    : undefined;
-  const rows = await db.entry.updateManyAndReturn({
-    where: {
-      id,
-      ownerId,
-      kind: 'blood_pressure',
-      version: input.version,
-      deletedAt: null,
-    },
-    data: {
-      ...values,
-      ...measurementTime,
-      version: { increment: 1 },
-    },
-  });
-  const updated = rows[0];
-  if (updated) {
-    return entryDto(updated);
-  }
-
-  const current = await findOwnedEntry(db, ownerId, id);
-  if (!current || current.deletedAt !== null) {
-    throw new DiaryServiceError('not_found', 404);
-  }
-  throw new DiaryServiceError('version_conflict', 409, entryDto(current));
-}
-
-export async function deleteBloodPressureEntry(
-  db: PrismaClient,
-  ownerId: string,
-  id: string,
-  input: DeleteBloodPressureEntryRequest,
-): Promise<void> {
-  const rows = await db.entry.updateManyAndReturn({
-    where: {
-      id,
-      ownerId,
-      kind: 'blood_pressure',
-      version: input.version,
-      deletedAt: null,
-    },
-    data: {
-      deletedAt: new Date(),
-      version: { increment: 1 },
-    },
-  });
-  if (rows.length === 1) {
-    return;
-  }
-
-  const current = await findOwnedEntry(db, ownerId, id);
-  if (!current) {
-    throw new DiaryServiceError('not_found', 404);
-  }
-  if (current.deletedAt !== null && current.version === input.version + 1) {
-    return;
-  }
-  if (current.deletedAt !== null) {
-    throw new DiaryServiceError('not_found', 404);
-  }
-  throw new DiaryServiceError('version_conflict', 409, entryDto(current));
 }

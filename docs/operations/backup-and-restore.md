@@ -9,6 +9,14 @@ The restore command verifies the checksum and decrypts before writing, refuses a
 with existing public objects, and restores in one transaction. It also excludes
 `browser_sessions`, so no browser session survives a restore. Restore only into a new,
 isolated Compose project; never point the procedure at the live deployment.
+Restore reapplies the app role's insert/select-only restrictions to mutation receipt
+tables, since archives omit database grants.
+For databases with the generic-entry migration, restore also provisions a missing
+built-in blood-pressure tracker for each owner without changing existing trackers.
+
+Before upgrading an older database to the generic-entry migration, verify an encrypted
+backup. That migration clears measurement values, timestamps and notes from existing
+deleted entries; the pre-upgrade backup is the recovery source for that discarded data.
 
 ## Prepare keys and storage
 

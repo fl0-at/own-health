@@ -63,6 +63,7 @@ const env = {
   NEXT_TELEMETRY_DISABLED: '1',
   DATABASE_URL: `postgresql://ownhealth_app:${passwords.app}@127.0.0.1:${port}/ownhealth`,
   MIGRATION_DATABASE_URL: `postgresql://ownhealth_migrator:${passwords.migrator}@127.0.0.1:${port}/ownhealth`,
+  BACKUP_DATABASE_URL: `postgresql://ownhealth_backup:${passwords.backup}@127.0.0.1:${port}/ownhealth`,
   OWNHEALTH_ORIGIN: process.env.OWNHEALTH_ORIGIN ?? 'http://localhost:3000',
   OWNHEALTH_AUTH_SECRET: process.env.OWNHEALTH_AUTH_SECRET ?? secret(),
 };
@@ -74,6 +75,7 @@ try {
   }
   const prisma = path.join(databaseDir, 'node_modules', 'prisma', 'build', 'index.js');
   if (
+    !process.argv.slice(2, separator).includes('--no-migrate') &&
     (await run(process.execPath, [prisma, 'migrate', 'deploy'], { cwd: databaseDir, env })) !== 0
   ) {
     throw new Error('prisma migrate deploy failed');

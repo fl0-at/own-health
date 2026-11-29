@@ -163,7 +163,10 @@ test('a value at the storage limit is confirmed in a dialog, not a browser promp
     await signIn(page, account);
     let posts = 0;
     page.on('request', (request) => {
-      if (request.method() === 'POST' && request.url().endsWith('/api/v1/entries')) {
+      if (
+        request.method() === 'POST' &&
+        /\/api\/v1\/trackers\/[^/]+\/entries$/.test(request.url())
+      ) {
         posts += 1;
       }
     });
@@ -312,8 +315,8 @@ test('a failed tracker setup is reported with Retry setup', async ({ browser }) 
   const context = await newIsolatedContext(browser, { viewport: PHONE, timeZone: 'UTC' });
   const page = await context.newPage();
   try {
-    await page.route('**/api/v1/trackers/blood-pressure', (route) =>
-      route.request().method() === 'PUT'
+    await page.route('**/api/v1/trackers', (route) =>
+      route.request().method() === 'GET'
         ? route.fulfill({ status: 503, contentType: 'application/json', body: '{}' })
         : route.continue(),
     );
@@ -331,7 +334,7 @@ test('a failed tracker setup is reported with Retry setup', async ({ browser }) 
     await expect(failure).toContainText('Blood-pressure setup failed. Retry.');
     await expect(page.getByTestId('dashboard-reading-count')).toHaveCount(0);
 
-    await page.unroute('**/api/v1/trackers/blood-pressure');
+    await page.unroute('**/api/v1/trackers');
     await failure.getByRole('button', { name: 'Retry setup' }).click();
     await expect(failure).toHaveCount(0);
     await expect(page.getByTestId('dashboard-reading-count')).toHaveText('0');

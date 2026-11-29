@@ -16,7 +16,7 @@
     },
     {
       "name": "diary",
-      "description": "Blood-pressure tracker and entries"
+      "description": "Trackers and typed entries"
     }
   ],
   "paths": {
@@ -259,13 +259,13 @@
         }
       }
     },
-    "/api/v1/trackers/blood-pressure": {
-      "put": {
+    "/api/v1/trackers": {
+      "get": {
         "tags": [
           "diary"
         ],
-        "operationId": "initializeBloodPressureTracker",
-        "summary": "Create or return the owner’s built-in blood-pressure tracker",
+        "operationId": "listTrackers",
+        "summary": "List the current owner’s trackers",
         "security": [
           {
             "sessionCookie": []
@@ -273,11 +273,191 @@
         ],
         "responses": {
           "200": {
-            "description": "The tracker exists after this operation; safe to repeat.",
+            "description": "Owner-scoped trackers.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BloodPressureTrackerResponse"
+                  "$ref": "#/components/schemas/TrackerListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid browser session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "diary"
+        ],
+        "operationId": "createTracker",
+        "summary": "Create a tracker with client-generated identifiers",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mutationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "entityId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "operation": {
+                    "type": "string",
+                    "const": "create"
+                  },
+                  "baseVersion": {
+                    "type": "null"
+                  },
+                  "payload": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "unit": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 32
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "displayPrecision": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 6
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "inputMin": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^(?!-0$)-?(?:0|[1-9]\\d{0,11})(?:\\.\\d{0,5}[1-9])?$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "inputMax": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^(?!-0$)-?(?:0|[1-9]\\d{0,11})(?:\\.\\d{0,5}[1-9])?$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "numeric",
+                          "count",
+                          "duration"
+                        ]
+                      },
+                      "builtinKey": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "cigarettes",
+                              "weight",
+                              "coffee"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "configSchemaVersion": {
+                        "type": "number",
+                        "const": 1
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "kind",
+                      "configSchemaVersion"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "mutationId",
+                  "entityId",
+                  "operation",
+                  "baseVersion",
+                  "payload"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Original mutation result, including on replay.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackerMutationResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or configuration.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -302,8 +482,312 @@
               }
             }
           },
-          "500": {
-            "description": "Unexpected server error.",
+          "409": {
+            "description": "Tracker or mutation identifier reused.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Content-Type is not application/json.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trackers/{trackerId}": {
+      "get": {
+        "tags": [
+          "diary"
+        ],
+        "operationId": "getTracker",
+        "summary": "Get an owner-scoped tracker",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trackerId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tracker configuration.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tracker"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid tracker identifier.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid browser session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tracker missing or not owned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "diary"
+        ],
+        "operationId": "updateTracker",
+        "summary": "Update or archive a tracker using optimistic concurrency",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trackerId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mutationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "entityId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "operation": {
+                    "type": "string",
+                    "const": "update"
+                  },
+                  "baseVersion": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483646
+                  },
+                  "payload": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "unit": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 32
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "displayPrecision": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 6
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "inputMin": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^(?!-0$)-?(?:0|[1-9]\\d{0,11})(?:\\.\\d{0,5}[1-9])?$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "inputMax": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^(?!-0$)-?(?:0|[1-9]\\d{0,11})(?:\\.\\d{0,5}[1-9])?$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "archived": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "archived"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "mutationId",
+                  "entityId",
+                  "operation",
+                  "baseVersion",
+                  "payload"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Original mutation result, including on replay.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackerMutationResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or configuration.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid browser session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing or untrusted Origin header.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tracker missing or not owned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Version conflict or reused mutation identifier.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TrackerVersionConflict"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Content-Type is not application/json.",
             "content": {
               "application/json": {
                 "schema": {
@@ -418,14 +902,23 @@
         "tags": [
           "diary"
         ],
-        "operationId": "listBloodPressureEntries",
-        "summary": "List the owner’s BP entries in stable newest-first pages",
+        "operationId": "listEntries",
+        "summary": "List the owner’s entries in stable newest-first pages",
         "security": [
           {
             "sessionCookie": []
           }
         ],
         "parameters": [
+          {
+            "in": "query",
+            "name": "trackerId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
           {
             "in": "query",
             "name": "fromDate",
@@ -479,7 +972,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EntryListResponse"
+                  "$ref": "#/components/schemas/GenericEntryListResponse"
                 }
               }
             }
@@ -503,28 +996,33 @@
                 }
               }
             }
-          },
-          "409": {
-            "description": "The built-in tracker has not been initialized.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
           }
         }
-      },
+      }
+    },
+    "/api/v1/trackers/{trackerId}/entries": {
       "post": {
         "tags": [
           "diary"
         ],
-        "operationId": "createBloodPressureEntry",
-        "summary": "Create a BP entry with a stable client-generated identifier",
+        "operationId": "createEntry",
+        "summary": "Create a typed entry with client-generated identifiers",
+        "description": "The operation must be create. Retry the identical envelope with the same mutation ID.",
         "security": [
           {
             "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trackerId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
           }
         ],
         "requestBody": {
@@ -532,28 +1030,286 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateBloodPressureEntryRequest"
+                "type": "object",
+                "properties": {
+                  "mutationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "entityId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "operation": {
+                    "type": "string",
+                    "const": "create"
+                  },
+                  "baseVersion": {
+                    "type": "null"
+                  },
+                  "payload": {
+                    "type": "object",
+                    "properties": {
+                      "data": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "blood_pressure"
+                              },
+                              "schemaVersion": {
+                                "type": "number",
+                                "const": 1
+                              },
+                              "values": {
+                                "type": "object",
+                                "properties": {
+                                  "systolicMmhg": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 999
+                                  },
+                                  "diastolicMmhg": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 999
+                                  },
+                                  "pulseBpm": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 999
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "arm": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "left",
+                                          "right"
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "posture": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "sitting",
+                                          "standing",
+                                          "lying"
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "systolicMmhg",
+                                  "diastolicMmhg"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "schemaVersion",
+                              "values"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "numeric"
+                              },
+                              "schemaVersion": {
+                                "type": "number",
+                                "const": 1
+                              },
+                              "values": {
+                                "type": "object",
+                                "properties": {
+                                  "value": {
+                                    "type": "string",
+                                    "pattern": "^(?!-0$)-?(?:0|[1-9]\\d{0,11})(?:\\.\\d{0,5}[1-9])?$"
+                                  }
+                                },
+                                "required": [
+                                  "value"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "schemaVersion",
+                              "values"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "count"
+                              },
+                              "schemaVersion": {
+                                "type": "number",
+                                "const": 1
+                              },
+                              "values": {
+                                "type": "object",
+                                "properties": {
+                                  "count": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 2147483647
+                                  }
+                                },
+                                "required": [
+                                  "count"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "schemaVersion",
+                              "values"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "duration"
+                              },
+                              "schemaVersion": {
+                                "type": "number",
+                                "const": 1
+                              },
+                              "values": {
+                                "type": "object",
+                                "properties": {
+                                  "seconds": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 2147483647
+                                  }
+                                },
+                                "required": [
+                                  "seconds"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "schemaVersion",
+                              "values"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ],
+                        "type": "object"
+                      },
+                      "measurementTime": {
+                        "type": "object",
+                        "properties": {
+                          "measuredAtLocal": {
+                            "type": "string",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d{1,3})?)?$"
+                          },
+                          "timeZone": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          }
+                        },
+                        "required": [
+                          "measuredAtLocal",
+                          "timeZone"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "confirmUnusualValue": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "note": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 4000
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "measurementSessionId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "data",
+                      "measurementTime"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "mutationId",
+                  "entityId",
+                  "operation",
+                  "baseVersion",
+                  "payload"
+                ],
+                "additionalProperties": false
               }
             }
           }
         },
         "responses": {
-          "200": {
-            "description": "Idempotent replay of the already persisted entry.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BloodPressureEntry"
-                }
-              }
-            }
-          },
           "201": {
-            "description": "Created. Reuse the same entry identifier and payload on retry.",
+            "description": "Original mutation result, including on replay. Idempotent-Replayed indicates a replay.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BloodPressureEntry"
+                  "$ref": "#/components/schemas/MutationResult"
                 }
               }
             }
@@ -588,8 +1344,18 @@
               }
             }
           },
+          "404": {
+            "description": "Tracker missing, archived or not owned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
-            "description": "Tracker missing or entry identifier reused with different data.",
+            "description": "Entry or mutation identifier reused.",
             "content": {
               "application/json": {
                 "schema": {
@@ -621,19 +1387,29 @@
         }
       }
     },
-    "/api/v1/entries/{id}": {
+    "/api/v1/trackers/{trackerId}/entries/{id}": {
       "get": {
         "tags": [
           "diary"
         ],
-        "operationId": "getBloodPressureEntry",
-        "summary": "Read one BP entry owned by the current user",
+        "operationId": "getEntry",
+        "summary": "Read one entry owned by the current user",
         "security": [
           {
             "sessionCookie": []
           }
         ],
         "parameters": [
+          {
+            "in": "path",
+            "name": "trackerId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          },
           {
             "in": "path",
             "name": "id",
@@ -651,7 +1427,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BloodPressureEntry"
+                  "$ref": "#/components/schemas/Entry"
                 }
               }
             }
@@ -692,7 +1468,7 @@
         "tags": [
           "diary"
         ],
-        "operationId": "updateBloodPressureEntry",
+        "operationId": "updateEntry",
         "summary": "Update an entry only if its version still matches",
         "description": "Omit measurementTime to preserve the stored instant and original timezone/offset. Supply measurementTime with both a local time and an IANA timezone to explicitly correct them; ambiguous or nonexistent local times are rejected.",
         "security": [
@@ -701,6 +1477,16 @@
           }
         ],
         "parameters": [
+          {
+            "in": "path",
+            "name": "trackerId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          },
           {
             "in": "path",
             "name": "id",
@@ -717,18 +1503,294 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateBloodPressureEntryRequest"
+                "type": "object",
+                "properties": {
+                  "mutationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "entityId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "operation": {
+                    "type": "string",
+                    "const": "update"
+                  },
+                  "baseVersion": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483646
+                  },
+                  "payload": {
+                    "type": "object",
+                    "properties": {
+                      "data": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "blood_pressure"
+                              },
+                              "schemaVersion": {
+                                "type": "number",
+                                "const": 1
+                              },
+                              "values": {
+                                "type": "object",
+                                "properties": {
+                                  "systolicMmhg": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 999
+                                  },
+                                  "diastolicMmhg": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 999
+                                  },
+                                  "pulseBpm": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 999
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "arm": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "left",
+                                          "right"
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "posture": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "sitting",
+                                          "standing",
+                                          "lying"
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "systolicMmhg",
+                                  "diastolicMmhg"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "schemaVersion",
+                              "values"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "numeric"
+                              },
+                              "schemaVersion": {
+                                "type": "number",
+                                "const": 1
+                              },
+                              "values": {
+                                "type": "object",
+                                "properties": {
+                                  "value": {
+                                    "type": "string",
+                                    "pattern": "^(?!-0$)-?(?:0|[1-9]\\d{0,11})(?:\\.\\d{0,5}[1-9])?$"
+                                  }
+                                },
+                                "required": [
+                                  "value"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "schemaVersion",
+                              "values"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "count"
+                              },
+                              "schemaVersion": {
+                                "type": "number",
+                                "const": 1
+                              },
+                              "values": {
+                                "type": "object",
+                                "properties": {
+                                  "count": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 2147483647
+                                  }
+                                },
+                                "required": [
+                                  "count"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "schemaVersion",
+                              "values"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "const": "duration"
+                              },
+                              "schemaVersion": {
+                                "type": "number",
+                                "const": 1
+                              },
+                              "values": {
+                                "type": "object",
+                                "properties": {
+                                  "seconds": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 2147483647
+                                  }
+                                },
+                                "required": [
+                                  "seconds"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "schemaVersion",
+                              "values"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ],
+                        "type": "object"
+                      },
+                      "measurementTime": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "measuredAtLocal": {
+                                "type": "string",
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d{1,3})?)?$"
+                              },
+                              "timeZone": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              }
+                            },
+                            "required": [
+                              "measuredAtLocal",
+                              "timeZone"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "confirmUnusualValue": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "note": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 4000
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "measurementSessionId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "data"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "mutationId",
+                  "entityId",
+                  "operation",
+                  "baseVersion",
+                  "payload"
+                ],
+                "additionalProperties": false
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Updated entry with its incremented version.",
+            "description": "Original mutation result, including on replay.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BloodPressureEntry"
+                  "$ref": "#/components/schemas/MutationResult"
                 }
               }
             }
@@ -778,7 +1840,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VersionConflictResponse"
+                  "$ref": "#/components/schemas/GenericVersionConflict"
                 }
               }
             }
@@ -809,7 +1871,7 @@
         "tags": [
           "diary"
         ],
-        "operationId": "deleteBloodPressureEntry",
+        "operationId": "deleteEntry",
         "summary": "Soft-delete an entry only if its version still matches",
         "security": [
           {
@@ -817,6 +1879,16 @@
           }
         ],
         "parameters": [
+          {
+            "in": "path",
+            "name": "trackerId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          },
           {
             "in": "path",
             "name": "id",
@@ -833,14 +1905,53 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DeleteBloodPressureEntryRequest"
+                "type": "object",
+                "properties": {
+                  "mutationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "entityId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "operation": {
+                    "type": "string",
+                    "const": "delete"
+                  },
+                  "baseVersion": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483646
+                  },
+                  "payload": {
+                    "type": "null"
+                  }
+                },
+                "required": [
+                  "mutationId",
+                  "entityId",
+                  "operation",
+                  "baseVersion",
+                  "payload"
+                ],
+                "additionalProperties": false
               }
             }
           }
         },
         "responses": {
-          "204": {
-            "description": "Deleted, or already deleted by the matching retry."
+          "200": {
+            "description": "Original deletion result, including on replay.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MutationResult"
+                }
+              }
+            }
           },
           "400": {
             "description": "Malformed request.",
@@ -887,7 +1998,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VersionConflictResponse"
+                  "$ref": "#/components/schemas/GenericVersionConflict"
                 }
               }
             }
@@ -936,210 +2047,6 @@
         "required": [
           "email",
           "password"
-        ],
-        "additionalProperties": false
-      },
-      "CreateBloodPressureEntryRequest": {
-        "type": "object",
-        "properties": {
-          "systolicMmhg": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 999
-          },
-          "diastolicMmhg": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 999
-          },
-          "pulseBpm": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 999
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 4000
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "arm": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "left",
-                  "right"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "posture": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "sitting",
-                  "standing",
-                  "lying"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "measuredAtLocal": {
-            "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d{1,3})?)?$"
-          },
-          "timeZone": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 64
-          }
-        },
-        "required": [
-          "systolicMmhg",
-          "diastolicMmhg",
-          "id",
-          "measuredAtLocal",
-          "timeZone"
-        ],
-        "additionalProperties": false
-      },
-      "UpdateBloodPressureEntryRequest": {
-        "type": "object",
-        "properties": {
-          "systolicMmhg": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 999
-          },
-          "diastolicMmhg": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 999
-          },
-          "pulseBpm": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 999
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 4000
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "arm": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "left",
-                  "right"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "posture": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "sitting",
-                  "standing",
-                  "lying"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "version": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 2147483646
-          },
-          "measurementTime": {
-            "$ref": "#/components/schemas/MeasurementTimeCorrection"
-          }
-        },
-        "required": [
-          "systolicMmhg",
-          "diastolicMmhg",
-          "version"
-        ],
-        "additionalProperties": false
-      },
-      "MeasurementTimeCorrection": {
-        "type": "object",
-        "properties": {
-          "measuredAtLocal": {
-            "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d{1,3})?)?$"
-          },
-          "timeZone": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 64
-          }
-        },
-        "required": [
-          "measuredAtLocal",
-          "timeZone"
-        ],
-        "additionalProperties": false,
-        "description": "An explicit correction resolved in the supplied IANA timezone; it replaces the stored instant, original timezone and offset."
-      },
-      "DeleteBloodPressureEntryRequest": {
-        "type": "object",
-        "properties": {
-          "version": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 2147483646
-          }
-        },
-        "required": [
-          "version"
         ],
         "additionalProperties": false
       },
@@ -1197,6 +2104,9 @@
               "tracker_not_initialized",
               "version_conflict",
               "entry_id_conflict",
+              "mutation_id_conflict",
+              "tracker_id_conflict",
+              "unusual_value_confirmation_required",
               "ambiguous_local_time",
               "nonexistent_local_time",
               "invalid_time_zone",
@@ -1260,19 +2170,22 @@
         "additionalProperties": false,
         "description": "Deliberately carries no version, dependency or error detail."
       },
-      "BloodPressureTrackerResponse": {
+      "TrackerListResponse": {
         "type": "object",
         "properties": {
-          "tracker": {
-            "$ref": "#/components/schemas/BloodPressureTracker"
+          "trackers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Tracker"
+            }
           }
         },
         "required": [
-          "tracker"
+          "trackers"
         ],
         "additionalProperties": false
       },
-      "BloodPressureTracker": {
+      "Tracker": {
         "type": "object",
         "properties": {
           "id": {
@@ -1282,11 +2195,29 @@
           },
           "kind": {
             "type": "string",
-            "const": "blood_pressure"
+            "enum": [
+              "blood_pressure",
+              "numeric",
+              "count",
+              "duration"
+            ]
           },
           "builtinKey": {
-            "type": "string",
-            "const": "blood_pressure"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "blood_pressure",
+                  "cigarettes",
+                  "weight",
+                  "sleep_duration",
+                  "coffee"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "name": {
             "type": "string",
@@ -1294,13 +2225,72 @@
             "maxLength": 100
           },
           "unit": {
-            "type": "string",
-            "const": "mmHg"
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "displayPrecision": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 6
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "inputMin": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!-0$)-?(?:0|[1-9]\\d{0,11})(?:\\.\\d{0,5}[1-9])?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "inputMax": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!-0$)-?(?:0|[1-9]\\d{0,11})(?:\\.\\d{0,5}[1-9])?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "configSchemaVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "archivedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "version": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 2147483646
+            "maximum": 2147483647
           }
         },
         "required": [
@@ -1309,7 +2299,61 @@
           "builtinKey",
           "name",
           "unit",
+          "displayPrecision",
+          "inputMin",
+          "inputMax",
+          "configSchemaVersion",
+          "archivedAt",
           "version"
+        ],
+        "additionalProperties": false
+      },
+      "TrackerMutationResult": {
+        "type": "object",
+        "properties": {
+          "trackerId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "resultingVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated"
+            ]
+          }
+        },
+        "required": [
+          "trackerId",
+          "resultingVersion",
+          "outcome"
+        ],
+        "additionalProperties": false
+      },
+      "TrackerVersionConflict": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "version_conflict"
+          },
+          "message": {
+            "type": "string"
+          },
+          "current": {
+            "$ref": "#/components/schemas/Tracker"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "current"
         ],
         "additionalProperties": false
       },
@@ -1685,14 +2729,14 @@
         ],
         "additionalProperties": false
       },
-      "EntryListResponse": {
+      "GenericEntryListResponse": {
         "type": "object",
         "properties": {
           "entries": {
             "maxItems": 50,
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/BloodPressureEntry"
+              "$ref": "#/components/schemas/Entry"
             }
           },
           "nextCursor": {
@@ -1714,7 +2758,307 @@
         ],
         "additionalProperties": false
       },
-      "VersionConflictResponse": {
+      "Entry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "trackerId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "data": {
+            "$ref": "#/components/schemas/EntryValues"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "originalTimezone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "originalUtcOffsetMinutes": {
+            "type": "integer",
+            "minimum": -720,
+            "maximum": 840
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "measurementSessionId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "trackerId",
+          "data",
+          "occurredAt",
+          "originalTimezone",
+          "originalUtcOffsetMinutes",
+          "note",
+          "measurementSessionId",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "EntryValues": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "blood_pressure"
+              },
+              "schemaVersion": {
+                "type": "number",
+                "const": 1
+              },
+              "values": {
+                "type": "object",
+                "properties": {
+                  "systolicMmhg": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 999
+                  },
+                  "diastolicMmhg": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 999
+                  },
+                  "pulseBpm": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 999
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "arm": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "left",
+                          "right"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "posture": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "sitting",
+                          "standing",
+                          "lying"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "systolicMmhg",
+                  "diastolicMmhg",
+                  "pulseBpm",
+                  "arm",
+                  "posture"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "kind",
+              "schemaVersion",
+              "values"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "numeric"
+              },
+              "schemaVersion": {
+                "type": "number",
+                "const": 1
+              },
+              "values": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "pattern": "^(?!-0$)-?(?:0|[1-9]\\d{0,11})(?:\\.\\d{0,5}[1-9])?$"
+                  }
+                },
+                "required": [
+                  "value"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "kind",
+              "schemaVersion",
+              "values"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "count"
+              },
+              "schemaVersion": {
+                "type": "number",
+                "const": 1
+              },
+              "values": {
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": [
+                  "count"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "kind",
+              "schemaVersion",
+              "values"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "duration"
+              },
+              "schemaVersion": {
+                "type": "number",
+                "const": 1
+              },
+              "values": {
+                "type": "object",
+                "properties": {
+                  "seconds": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": [
+                  "seconds"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "kind",
+              "schemaVersion",
+              "values"
+            ],
+            "additionalProperties": false
+          }
+        ],
+        "type": "object"
+      },
+      "MutationResult": {
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "resultingVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ]
+          }
+        },
+        "required": [
+          "entryId",
+          "resultingVersion",
+          "outcome"
+        ],
+        "additionalProperties": false
+      },
+      "GenericVersionConflict": {
         "type": "object",
         "properties": {
           "code": {
@@ -1725,13 +3069,30 @@
             "type": "string"
           },
           "current": {
-            "$ref": "#/components/schemas/BloodPressureEntry"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Entry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "currentVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
           }
         },
         "required": [
           "code",
           "message",
-          "current"
+          "current",
+          "deleted",
+          "currentVersion"
         ],
         "additionalProperties": false
       }
