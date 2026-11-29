@@ -60,3 +60,19 @@ export async function hasHorizontalOverflow(page: Page): Promise<boolean> {
     () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
   );
 }
+
+/**
+ * Waits for finite animations (sheet and dialog entrances) to end, so that checks such as
+ * colour contrast see final colours rather than a frame of a fade. Looping animations
+ * (loading placeholders) are ignored.
+ */
+export async function finiteAnimationsFinished(page: Page): Promise<void> {
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
+        .map((animation) => animation.finished.catch(() => undefined)),
+    ),
+  );
+}

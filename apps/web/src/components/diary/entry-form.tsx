@@ -192,7 +192,7 @@ export function EntryForm() {
               <button
                 className="button button-secondary"
                 type="button"
-                onClick={loadCurrentVersion}
+                onClick={() => void loadCurrentVersion()}
               >
                 Load saved version
               </button>
@@ -290,8 +290,11 @@ export function EntryForm() {
             type="button"
             disabled={saving}
             onClick={() => {
-              cancelEdit();
-              closeSheet();
+              void cancelEdit().then((left) => {
+                if (left) {
+                  closeSheet();
+                }
+              });
             }}
           >
             Cancel edit

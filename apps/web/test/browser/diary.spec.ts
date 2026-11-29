@@ -114,13 +114,18 @@ test('validates, creates, edits and deletes a blood-pressure reading', async ({ 
   const updatedReading = page.getByRole('listitem').filter({ hasText: '130/82 mmHg' });
   await expect(updatedReading).toContainText('After a walk');
 
-  page.once('dialog', (dialog) => dialog.accept());
   await updatedReading.getByRole('button', { name: 'Delete' }).click();
-  await expect(
-    page.getByText(
-      'No readings in this range. Choose a longer date range, or use Add reading to record one.',
-    ),
-  ).toBeVisible();
+  const confirmDelete = page.getByRole('alertdialog', { name: 'Delete this reading?' });
+  await expect(confirmDelete).toContainText('130/82 mmHg');
+  await expect(confirmDelete).toContainText('Deleting cannot be undone.');
+  await confirmDelete.getByRole('button', { name: 'Delete reading' }).click();
+  await expect(confirmDelete).toBeHidden();
+  await expect(page.getByText('Reading deleted.', { exact: true })).toBeVisible();
+  const empty = page.getByTestId('history-empty');
+  await expect(empty).toContainText('No readings in this range');
+  await expect(empty).toContainText(
+    'Choose a longer date range, or use Add reading to record one.',
+  );
   await context.close();
 });
 
@@ -430,8 +435,11 @@ test('requires reconciliation and explicit action before starting another readin
   await openHistory(otherPage);
   await otherPage.getByRole('button', { name: 'Refresh', exact: true }).click();
   const saved = otherPage.getByRole('listitem').filter({ hasText: '122/78 mmHg' });
-  otherPage.once('dialog', (dialog) => dialog.accept());
   await saved.getByRole('button', { name: 'Delete' }).click();
+  await otherPage
+    .getByRole('alertdialog', { name: 'Delete this reading?' })
+    .getByRole('button', { name: 'Delete reading' })
+    .click();
   await expect(otherPage.getByText('Reading deleted.', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Retry save' }).click();

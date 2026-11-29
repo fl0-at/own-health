@@ -147,6 +147,19 @@ a:hover {
   background: var(--color-surface-sunken);
 }
 
+/* A data-losing action. The label always names it ("Delete reading"); colour only reinforces. */
+.button-danger {
+  border-color: var(--color-danger);
+  background: var(--color-danger);
+  color: var(--color-text-on-accent);
+}
+
+.button-danger:hover:not(:disabled) {
+  border-color: var(--color-text);
+  background: var(--color-danger);
+  text-decoration: underline;
+}
+
 .button-small {
   min-height: 2.25rem;
   padding: var(--space-1) var(--space-3);
@@ -924,6 +937,18 @@ p.callout-success {
   overscroll-behavior: contain;
 }
 
+/* Save stays reachable when the visible height is short (for example with the
+   on-screen keyboard open): the fields scroll underneath the action bar. */
+.sheet-body .form-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-inline: calc(-1 * var(--space-6));
+  padding: var(--space-3) var(--space-6) calc(var(--space-3) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
 @media (min-width: 40rem) {
   .sheet {
     inset: 0 0 0 auto;
@@ -934,58 +959,6 @@ p.callout-success {
     border-left: 1px solid var(--color-border);
     border-radius: 0;
   }
-}
-
-/* ---------- History ---------- */
-
-.reading-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.reading-item {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-4) 0;
-  border-top: 1px solid var(--color-border);
-}
-
-.reading-main {
-  flex: 1 1 16rem;
-  min-width: 0;
-}
-
-.reading-main > * + * {
-  margin-top: var(--space-1);
-}
-
-.reading-values strong {
-  font-size: var(--font-size-title-sm);
-}
-
-.reading-item time {
-  display: block;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-body-sm);
-}
-
-.reading-meta {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-body-sm);
-}
-
-.reading-note {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.reading-actions {
-  display: flex;
-  gap: var(--space-2);
 }
 
 /* ---------- Tables ---------- */

@@ -35,7 +35,7 @@ export function DiaryNotice() {
                 <button
                   className="button button-secondary"
                   type="button"
-                  onClick={loadCurrentVersion}
+                  onClick={() => void loadCurrentVersion()}
                 >
                   Load saved version
                 </button>

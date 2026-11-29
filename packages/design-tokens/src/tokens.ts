@@ -234,6 +234,8 @@ export const CONTRAST_REQUIREMENTS: readonly ContrastRequirement[] = [
   ),
   ['textOnAccent', 'accent', CONTRAST.text],
   ['textOnAccent', 'accentHover', CONTRAST.text],
+  // Destructive confirmation buttons ("Delete reading").
+  ['textOnAccent', 'danger', CONTRAST.text],
   ['text', 'accentSubtle', CONTRAST.text],
   ['accent', 'accentSubtle', CONTRAST.text],
   ['danger', 'dangerSubtle', CONTRAST.text],

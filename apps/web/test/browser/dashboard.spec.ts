@@ -1,57 +1,16 @@
-import { randomUUID } from 'node:crypto';
-
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-import {
-  closeBrowserTestDb,
-  createBrowserAccount,
-  testDb,
-  type BrowserAccount,
-} from './support/accounts';
+import { closeBrowserTestDb, createBrowserAccount, type BrowserAccount } from './support/accounts';
+import { seed, utcDaysAgo, type SeedReading } from './support/seed';
 import { choosePreset, newIsolatedContext, signIn } from './support/ui';
 
 const DESKTOP = { width: 1440, height: 900 } as const;
 const PHONE = { width: 390, height: 844 } as const;
-const DAY = 86_400_000;
 
 test.afterAll(async () => {
   await closeBrowserTestDb();
 });
-
-/** UTC calendar date `daysAgo` days before today, at the given UTC hour. */
-function utcDaysAgo(daysAgo: number, hour: number): Date {
-  const today = new Date();
-  today.setUTCHours(0, 0, 0, 0);
-  return new Date(today.getTime() - daysAgo * DAY + hour * 3_600_000);
-}
-
-interface SeedReading {
-  readonly occurredAt: Date;
-  readonly systolic: number;
-  readonly diastolic: number;
-  readonly pulse: number | null;
-}
-
-async function seed(account: BrowserAccount, readings: readonly SeedReading[]): Promise<void> {
-  const tracker = await testDb().tracker.findUniqueOrThrow({
-    where: { ownerId_builtinKey: { ownerId: account.id, builtinKey: 'blood_pressure' } },
-  });
-  await testDb().entry.createMany({
-    data: readings.map((reading) => ({
-      id: randomUUID(),
-      ownerId: account.id,
-      trackerId: tracker.id,
-      kind: 'blood_pressure' as const,
-      occurredAt: reading.occurredAt,
-      originalTimezone: 'UTC',
-      originalUtcOffsetMinutes: 0,
-      systolicMmhg: reading.systolic,
-      diastolicMmhg: reading.diastolic,
-      pulseBpm: reading.pulse,
-    })),
-  });
-}
 
 /** Signs in, seeds readings once the tracker exists and reloads the dashboard. */
 async function signInWith(

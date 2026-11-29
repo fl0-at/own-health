@@ -31,6 +31,15 @@ deleted or be inaccessible; it does not prove that the earlier save failed. No n
 is submitted automatically. Unsaved form state is lost if the page is reloaded or closed;
 the web diary does not work offline.
 
+Closing the entry panel keeps entered values for later. Editing another reading or choosing
+**Cancel edit** while the form has unsaved values asks first; **Keep values** is the default
+choice. Deleting a reading asks for confirmation and cannot be undone. A value at the
+storage limit (1 or 999) is saved only after you confirm it; this is not a clinical warning.
+
+If history cannot be loaded, the page says so and offers **Retry history**; it never shows a
+failed load as an empty diary. If your session has expired, sign in again in a new tab and
+retry; values entered in the form remain.
+
 ## Dashboard and charts
 
 The dashboard uses inclusive local calendar dates in the browser's time zone. Open the date

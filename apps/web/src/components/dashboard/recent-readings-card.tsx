@@ -23,7 +23,7 @@ export function RecentReadingsCard({ className }: { readonly className?: string 
   if (historyError) {
     body = (
       <p className="callout callout-error" role="alert">
-        {historyError}
+        {historyError.message}
       </p>
     );
   } else if (!trackerReady || (loadingEntries && entries.length === 0)) {

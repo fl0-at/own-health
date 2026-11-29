@@ -128,6 +128,28 @@ for (const state of ['empty', 'data'] as const) {
           await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
           await shot('history');
 
+          if (state === 'data') {
+            await page
+              .getByRole('button', { name: /^Delete reading/ })
+              .first()
+              .click();
+            await expect(
+              page.getByRole('alertdialog', { name: 'Delete this reading?' }),
+            ).toBeVisible();
+            await shot('confirm-delete', false);
+            await page.keyboard.press('Escape');
+          }
+
+          await page.route('**/api/v1/entries?**', (route) =>
+            route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }),
+          );
+          await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+          await expect(page.getByTestId('history-error')).toBeVisible();
+          await shot('history-error');
+          await page.unroute('**/api/v1/entries?**');
+          await page.getByRole('button', { name: 'Retry history' }).click();
+          await expect(page.getByTestId('history-error')).toHaveCount(0);
+
           await page.getByRole('button', { name: 'Add reading' }).click();
           await expect(
             page.getByRole('dialog', { name: 'Add a blood-pressure reading' }),

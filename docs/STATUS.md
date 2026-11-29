@@ -77,9 +77,18 @@ are unchanged.
   single value and an explicit no-pulse state; the accessible data table; a read-only
   recent-readings card linking to `/history`. A failed load shows an error with Retry and
   never zero figures.
-- Not yet redesigned: the entry sheet, history row actions and the remaining designed
-  states (checkpoint 3), and responsive/accessibility polish and documentation
-  (checkpoint 4).
+- History and states: rows use `ReadingRow` with Edit and Delete actions of at least 44 px,
+  stacked under the reading on phones, whose accessible names include the values, date and
+  time. All confirmations use `ConfirmDialog` (`components/ui/confirm-dialog.tsx`), a native
+  modal `<dialog role="alertdialog">`: the safe choice has initial focus, Escape cancels,
+  focus returns to the opener, and the confirming button names the action. It replaces both
+  former `window.confirm` calls (delete, storage-boundary value) and adds a discard
+  confirmation before an Edit or Cancel edit would drop unsaved form values. `StatePanel`
+  (`components/ui/state-panel.tsx`) renders the history loading, empty-in-range, error with
+  Retry, expired-session and tracker-setup-failure states; error panels say that a failure
+  is not an empty diary. In the entry sheet the action bar stays visible while fields scroll,
+  so Save is reachable in a short viewport.
+- Not yet done: responsive/accessibility polish and documentation (checkpoint 4).
 
 ### Deployment
 
@@ -206,6 +215,21 @@ dashboard KPI definitions, chart marker shapes and dash patterns, single-reading
 no-pulse states, the shared range between dashboard and history, a failed load with retry,
 and `@axe-core/playwright` scans (desktop and phone, dark and light) with no violations.
 `pnpm test:compose` and `pnpm test:restore` were not re-run at this checkpoint.
+
+### UI redesign, checkpoint 3 (2026-11-29, same host)
+
+`pnpm test:compose` on the committed checkpoint-2 state: 48 of 48 checks passed. `pnpm verify`
+(with `OWNHEALTH_SCREENSHOTS=checkpoint-3`): lint, formatting, types, boundaries; unit tests
+242 passed (design tokens 107, domain 66, contracts 26, web 43); build and bundle check
+passed; bootstrap 18, database 55 and HTTP 88 passed. Browser: 47 of 47 passed against the
+production build, nothing skipped (without the screenshot variable the two capture tests
+are skipped: 45 passed). New coverage: history row action names with date and time and
+44 px targets on desktop and phone; keyboard operation of the delete confirmation (initial
+focus on the safe choice, Escape, focus return, focus after deletion); the storage-boundary
+and discard-draft dialogs; history error with Retry and expired session, never shown as
+empty; tracker setup failure with Retry setup; the entry sheet at 390×420; and axe scans of
+history, the open sheet, the three confirmation dialogs and the history error state
+(desktop and phone, dark and light) with no violations. `pnpm test:restore` was not re-run.
 
 ## Not verified
 

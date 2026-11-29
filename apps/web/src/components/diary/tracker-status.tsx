@@ -1,6 +1,8 @@
 'use client';
 
-import { useDiary } from './diary-provider';
+import { StatePanel } from '../ui/state-panel';
+import { AlertIcon, LockIcon } from '../ui/icons';
+import { isSessionExpiredMessage, useDiary } from './diary-provider';
 
 /**
  * Shows tracker setup progress or failure; renders nothing once ready. The
@@ -18,14 +20,28 @@ export function TrackerStatus({ inPage = false }: { readonly inPage?: boolean })
       </p>
     );
   }
+  const expired = error !== null && isSessionExpiredMessage(error);
   return (
-    <div className="callout callout-error">
-      <p className="callout-title" role="alert">
-        {error ?? 'Blood-pressure setup is not ready.'}
-      </p>
-      <button className="button" type="button" onClick={() => void initializeTracker()}>
-        Retry setup
-      </button>
-    </div>
+    <StatePanel
+      tone="error"
+      testId="tracker-setup-error"
+      icon={expired ? <LockIcon /> : <AlertIcon />}
+      title={expired ? 'Session expired' : 'Blood-pressure setup is not ready'}
+      actions={
+        <>
+          <button className="button" type="button" onClick={() => void initializeTracker()}>
+            Retry setup
+          </button>
+          {expired ? (
+            <a className="button button-secondary" href="/login" target="_blank" rel="noreferrer">
+              Open sign in in a new tab
+            </a>
+          ) : null}
+        </>
+      }
+    >
+      <p>{error ?? 'Blood-pressure setup is not ready.'}</p>
+      <p>Readings cannot be loaded or saved until setup succeeds.</p>
+    </StatePanel>
   );
 }

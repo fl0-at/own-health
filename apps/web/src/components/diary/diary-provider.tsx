@@ -24,6 +24,7 @@ import {
 } from 'react';
 
 import { useDisplay } from '../shell/display-provider';
+import { useConfirm } from '../ui/confirm-dialog';
 
 export interface EntryFormValues {
   readonly measuredAtLocal: string;
@@ -49,6 +50,12 @@ export interface DiaryNotice {
   readonly offerCurrentVersion?: boolean;
 }
 
+/** Why the reading list could not be loaded. Never shown as an empty list. */
+export interface HistoryError {
+  readonly message: string;
+  readonly sessionExpired: boolean;
+}
+
 const EMPTY_FORM: EntryFormValues = {
   measuredAtLocal: '',
   systolicMmhg: '',
@@ -69,6 +76,39 @@ function formForEntry(entry: BloodPressureEntry, timeZone: string): EntryFormVal
     arm: entry.arm ?? '',
     posture: entry.posture ?? '',
   };
+}
+
+function isFormDirty(
+  form: EntryFormValues,
+  editing: BloodPressureEntry | null,
+  editingTime: boolean,
+  timeZone: string | null,
+): boolean {
+  if (!editing) {
+    // A new reading starts at "now", so its time alone is not unsaved work.
+    return (
+      form.systolicMmhg !== '' ||
+      form.diastolicMmhg !== '' ||
+      form.pulseBpm !== '' ||
+      form.note !== '' ||
+      form.arm !== '' ||
+      form.posture !== ''
+    );
+  }
+  if (!timeZone) {
+    return true;
+  }
+  const saved = formForEntry(editing, timeZone);
+  return (Object.keys(saved) as (keyof EntryFormValues)[]).some(
+    (field) => (field !== 'measuredAtLocal' || editingTime) && form[field] !== saved[field],
+  );
+}
+
+/** "128/82 mmHg, pulse 70 bpm" — how a reading is named in confirmations. */
+export function readingValuesText(entry: BloodPressureEntry): string {
+  return `${String(entry.systolicMmhg)}/${String(entry.diastolicMmhg)} mmHg${
+    entry.pulseBpm === null ? '' : `, pulse ${String(entry.pulseBpm)} bpm`
+  }`;
 }
 
 export function entryDateTime(entry: BloodPressureEntry, timeZone: string): string {
@@ -136,23 +176,28 @@ interface DiaryContextValue {
   readonly entries: readonly BloodPressureEntry[];
   readonly nextCursor: string | null;
   readonly loadingEntries: boolean;
-  readonly historyError: string | null;
+  readonly historyError: HistoryError | null;
 
   readonly sheetOpen: boolean;
   readonly notice: DiaryNotice | null;
 
   readonly initializeTracker: () => Promise<void>;
   readonly loadEntries: (cursor?: string | null, replace?: boolean) => Promise<void>;
+  /** Repeats the last reading-list request that failed (first page or "Load more"). */
+  readonly retryHistory: () => Promise<void>;
   readonly updateForm: (field: keyof EntryFormValues, value: string) => void;
   readonly setEditingTime: (value: boolean) => void;
   readonly submit: (event: FormEvent<HTMLFormElement>) => Promise<void>;
   readonly checkSavedReading: () => Promise<void>;
   readonly editReconciledReading: () => void;
   readonly startNewReading: () => void;
-  readonly beginEdit: (entry: BloodPressureEntry) => void;
-  readonly cancelEdit: () => void;
-  readonly deleteEntry: (entry: BloodPressureEntry) => Promise<void>;
-  readonly loadCurrentVersion: () => void;
+  /** Opens the reading for editing; asks first if that would discard unsaved values. */
+  readonly beginEdit: (entry: BloodPressureEntry) => Promise<void>;
+  /** Leaves edit mode; asks first if the edit has unsaved changes. Resolves whether it left. */
+  readonly cancelEdit: () => Promise<boolean>;
+  /** Deletes after confirmation. Resolves whether the reading was deleted. */
+  readonly deleteEntry: (entry: BloodPressureEntry) => Promise<boolean>;
+  readonly loadCurrentVersion: () => Promise<void>;
   readonly openSheet: () => void;
   readonly closeSheet: () => void;
   readonly dismissNotice: () => void;
@@ -177,7 +222,12 @@ export function useDiary(): DiaryContextValue {
  */
 export function DiaryProvider({ children }: { readonly children: ReactNode }) {
   const { timeZone, range } = useDisplay();
+  const confirm = useConfirm();
   const entriesRequest = useRef(0);
+  const lastEntriesRequest = useRef<{ cursor: string | null; replace: boolean }>({
+    cursor: null,
+    replace: true,
+  });
   const [form, setForm] = useState<EntryFormValues>(EMPTY_FORM);
   const [trackerReady, setTrackerReady] = useState(false);
   const [dashboardRefreshVersion, setDashboardRefreshVersion] = useState(0);
@@ -195,7 +245,7 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
   const [reconciling, setReconciling] = useState(false);
   const [confirmedBoundary, setConfirmedBoundary] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [historyError, setHistoryError] = useState<HistoryError | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [notice, setNotice] = useState<DiaryNotice | null>(null);
@@ -208,8 +258,18 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
       // Only the newest request may change the list (the range can change mid-flight).
       const request = ++entriesRequest.current;
       const isCurrent = () => request === entriesRequest.current;
+      lastEntriesRequest.current = { cursor, replace };
       setLoadingEntries(true);
       setHistoryError(null);
+      // A failed first page must not leave rows of a previous range on screen; a failed
+      // "Load more" keeps the pages that did load.
+      const failHistory = (failure: HistoryError) => {
+        setHistoryError(failure);
+        if (replace) {
+          setEntries([]);
+          setNextCursor(null);
+        }
+      };
       const query = new URLSearchParams({
         timeZone,
         fromDate: range.fromDate,
@@ -229,12 +289,21 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
         }
         if (!response.ok) {
           const body: unknown = await response.json().catch(() => null);
-          setHistoryError(
-            problemMessage(body) ??
-              (response.status === 401
-                ? 'Your session expired. Sign in again to reload history.'
-                : 'History could not be loaded. Retry.'),
-          );
+          const problem = ProblemSchema.safeParse(body);
+          if (
+            response.status === 401 ||
+            (problem.success && problem.data.code === 'unauthenticated')
+          ) {
+            failHistory({
+              message: 'Your session expired. Sign in again in a new tab, then retry.',
+              sessionExpired: true,
+            });
+            return;
+          }
+          failHistory({
+            message: problemMessage(body) ?? 'History could not be loaded. Retry.',
+            sessionExpired: false,
+          });
           return;
         }
         const result = EntryListResponseSchema.safeParse(await response.json());
@@ -242,9 +311,10 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
           return;
         }
         if (!result.success) {
-          setHistoryError(
-            'History could not be read because the server returned an invalid response.',
-          );
+          failHistory({
+            message: 'History could not be read because the server returned an invalid response.',
+            sessionExpired: false,
+          });
           return;
         }
         setEntries((current) =>
@@ -253,7 +323,10 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
         setNextCursor(result.data.nextCursor);
       } catch {
         if (isCurrent()) {
-          setHistoryError('The server could not be reached. History is not shown as empty.');
+          failHistory({
+            message: 'The server could not be reached. History is not shown as empty.',
+            sessionExpired: false,
+          });
         }
       } finally {
         if (isCurrent()) {
@@ -359,9 +432,20 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
       ]) &&
       confirmedBoundary !== boundarySignature
     ) {
-      const confirmed = window.confirm(
-        'One value is exactly at the database storage boundary. This is not a clinical warning. Save the values exactly as entered?',
-      );
+      const confirmed = await confirm({
+        title: 'Save a value at the storage limit?',
+        body: (
+          <>
+            <p>
+              One value is exactly at the database storage boundary (1 or 999). This is not a
+              clinical warning.
+            </p>
+            <p>Save the values exactly as entered?</p>
+          </>
+        ),
+        confirmLabel: 'Save exactly as entered',
+        cancelLabel: 'Review values',
+      });
       if (!confirmed) {
         return;
       }
@@ -570,8 +654,32 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
     setSuccess('No new reading has been saved. Review the retained values before saving.');
   }
 
-  function beginEdit(entry: BloodPressureEntry): void {
+  /** Asks before replacing unsaved form values; true when there is nothing to lose. */
+  async function confirmDiscard(reason: string): Promise<boolean> {
+    if (!isFormDirty(form, editing, editingTime, timeZone)) {
+      return true;
+    }
+    return confirm({
+      title: editing ? 'Discard your unsaved changes?' : 'Discard the unsaved reading?',
+      body: (
+        <p>
+          {editing && timeZone
+            ? `Your changes to the reading from ${entryDateTime(editing, timeZone)} have not been saved.`
+            : 'The values you entered for a new reading have not been saved.'}{' '}
+          {reason}
+        </p>
+      ),
+      confirmLabel: 'Discard values',
+      cancelLabel: 'Keep values',
+      destructive: true,
+    });
+  }
+
+  async function beginEdit(entry: BloodPressureEntry): Promise<void> {
     if (!timeZone) {
+      return;
+    }
+    if (!(await confirmDiscard('Editing this reading replaces them.'))) {
       return;
     }
     setEditing(entry);
@@ -584,7 +692,10 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
     setSheetOpen(true);
   }
 
-  function cancelEdit(): void {
+  async function cancelEdit(): Promise<boolean> {
+    if (!(await confirmDiscard('Cancelling the edit discards them.'))) {
+      return false;
+    }
     setEditing(null);
     setEditingTime(false);
     setConflictCurrent(null);
@@ -593,11 +704,27 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
       measuredAtLocal: timeZone ? formatLocalDateTime(new Date().toISOString(), timeZone) : '',
     });
     setError(null);
+    return true;
   }
 
-  async function deleteEntry(entry: BloodPressureEntry): Promise<void> {
-    if (!window.confirm('Delete this reading? This cannot be undone.')) {
-      return;
+  async function deleteEntry(entry: BloodPressureEntry): Promise<boolean> {
+    const confirmed = await confirm({
+      title: 'Delete this reading?',
+      body: (
+        <>
+          <p>
+            {readingValuesText(entry)}
+            {timeZone ? `, measured ${entryDateTime(entry, timeZone)}` : ''}.
+          </p>
+          <p>Deleting cannot be undone.</p>
+        </>
+      ),
+      confirmLabel: 'Delete reading',
+      cancelLabel: 'Keep reading',
+      destructive: true,
+    });
+    if (!confirmed) {
+      return false;
     }
     setNotice(null);
     setSaving(true);
@@ -623,7 +750,7 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
               'This reading changed in another session. Load its current version before retrying.',
             offerCurrentVersion: true,
           });
-          return;
+          return false;
         }
       }
       if (!response.ok) {
@@ -631,7 +758,7 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
           tone: 'error',
           message: problemMessage(body) ?? 'The reading was not deleted. Retry.',
         });
-        return;
+        return false;
       }
       if (editing?.id === entry.id) {
         setEditing(null);
@@ -644,19 +771,29 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
       setDashboardRefreshVersion((current) => current + 1);
       setNotice({ tone: 'success', message: 'Reading deleted.' });
       await loadEntries();
+      return true;
     } catch {
       setNotice({
         tone: 'error',
         message:
           'The delete outcome is uncertain. Retry the same version; deletion is safe to repeat.',
       });
+      return false;
     } finally {
       setSaving(false);
     }
   }
 
-  function loadCurrentVersion(): void {
+  async function loadCurrentVersion(): Promise<void> {
     if (!conflictCurrent || !timeZone) {
+      return;
+    }
+    // Inside an edit conflict this is the explicit resolution of that conflict; elsewhere
+    // (after a delete conflict) it must not silently replace an unrelated draft.
+    if (
+      editing?.id !== conflictCurrent.id &&
+      !(await confirmDiscard('Loading the saved version replaces them.'))
+    ) {
       return;
     }
     setEditing(conflictCurrent);
@@ -695,6 +832,8 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
     notice,
     initializeTracker,
     loadEntries,
+    retryHistory: () =>
+      loadEntries(lastEntriesRequest.current.cursor, lastEntriesRequest.current.replace),
     updateForm,
     setEditingTime,
     submit,
