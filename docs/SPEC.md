@@ -14,7 +14,7 @@ Start by producing an implementation plan, repository structure, initial schema,
 - Optional private remote access via an operator-managed VPN such as Tailscale. Public HTTPS deployment is an optional documented configuration, not the default.
 - Full historical archive on the backend, except records explicitly deleted by the user.
 - GP-friendly PDF/print reports and raw-data exports.
-- No subscriptions, advertising, analytics, third-party tracking, AI interpretation, automatic diagnosis, or Google Health/Health Connect integration in v1.
+- No subscriptions, advertising, analytics, third-party tracking, AI interpretation, automatic diagnosis, or Google Health/Health Connect integration in v1; see the post-v1 sleep/Health Connect module in §17.6.
 
 ## 3. Recommended implementation baseline
 
@@ -76,7 +76,7 @@ Built-in trackers:
 1. Blood pressure: one paired entry containing systolic and diastolic values in mmHg, optional pulse in bpm, timestamp, note, optional arm and posture. Preserve each individual reading. Optionally group paired/session readings using a session identifier without overwriting originals.
 2. Cigarettes: one-tap event recording, undo, editable timestamp; optionally enter an explicit count for a past period. Represent count consistently so totals do not double-count events and manual counts.
 3. Weight: numeric entry with configured display unit and a documented canonical storage unit.
-4. Sleep duration and coffee count: built-in examples of generic trackers.
+4. Coffee count: a built-in example of a generic tracker. Until the built-in sleep tracker is delivered in §17.1 step 6, sleep can be created as a custom duration tracker.
 Custom trackers support numeric measurements, count events, and durations with a name, unit, display precision, and optional non-clinical input bounds.
 
 All entry types support create, edit, delete, notes, and backdated entries. Store measurement time independently from creation/update time. Store instants in UTC and capture the original IANA timezone and offset for faithful display. Report timezone is explicitly selectable; default to Europe/Vienna, editable in settings.
@@ -279,13 +279,153 @@ All contracts need explicit error schemas, ownership rules, limits, idempotency 
 
 ## 15. Delivery milestones
 
-1. Foundation: ADRs, threat model, Next.js web/API Compose deployment, Prisma schema and migrations, authentication, OpenAPI and CI.
-2. Web diary: built-in/custom trackers, CRUD, graphs, shared aggregation rules, fixture-based tests.
-3. React Native Android offline diary: Expo development build, SQLite migrations, quick entry, local graphs, durable outbox, secure credentials, local retention without sync-data loss. Verify an early vertical slice with process termination/restart and real-device background-task testing before expanding the UI.
-4. Sync/enrollment: idempotent mutations, version conflicts, bounded pull/snapshots, device management, home HTTPS setup, retention integration.
-5. Reporting/exports: historical backend PDF, CSV/JSON, pending-upload warnings, print/layout/security tests.
-6. Hardening/release: restore drill, end-to-end tests, dependency review, operational documentation, optional remote-access guide.
+The delivery order in §17.1 supersedes the milestone order previously listed here.
 
 ## 16. Definition of done
 
 A fresh checkout can be configured and deployed using the documented Compose procedure. The React Native Android app can be built locally using documented commands without a mandatory hosted build service. Core workflows have automated tests, CI passes, no secrets are committed, and the deployment does not expose a database or unauthenticated health API. All deferred features and known risks are recorded honestly. Deliver the implementation, migrations, tests, API documentation, operator guide and user-facing explanations of local retention versus server archive versus backups.
+
+## 17. Amendment A: roadmap and additional requirements (2026-11-29)
+
+Status: accepted direction. Details are settled in ADRs at the start of each
+milestone. This amendment supersedes the milestone order in section 15 and
+extends sections 2, 5 and 11 where stated. All other requirements stay in
+force: self-hosted, no AI interpretation, no diagnosis, no third-party services.
+
+### 17.1 Delivery order
+
+1. Review fixes: close the findings of the UI redesign review (lint rule, test
+   runner, overflow check, documentation).
+2. Multi-tracker preparation:
+   a. Generic entry model and shared mutation core: typed payloads, payload
+      schema versions, idempotent create, optimistic versions. Blood pressure
+      moves onto it without behaviour change.
+   b. UI generalisation: tracker registry, generic entry rows, add chooser,
+      tracker-aware dashboard and history, per-type chart and KPI components.
+   c. Settings and profile (17.3).
+   d. German localisation foundation (17.4).
+3. Trackers: cigarettes, weight, mood, coffee, custom trackers (17.2) and
+   tracker management.
+4. Android offline app and synchronisation (original milestones 3 and 4), then
+   reports and exports (milestone 5), then hardening and release (milestone 6).
+5. Lab reports: upload, local OCR, confirmed storage (17.5).
+6. Built-in sleep tracker and Health Connect import (17.6).
+Every milestone ends with an updated STATUS, ADRs for security-relevant
+decisions, tests, and a final gate (pnpm verify, test:compose, test:restore).
+Until step 6, sleep can be created as a custom duration tracker.
+
+### 17.2 Additional tracker requirements
+
+All tracker types: typed payload with a payload schema version, strict
+validation, optional non-clinical bounds, notes, backdating, edit and delete,
+and measurement time independent of creation time (section 5.1). A tracker's
+type cannot change after creation. Trackers with entries are archived, not
+hard-deleted. No arbitrary JSON payloads.
+
+- Cigarettes: one-tap event (count 1) with undo of the last event, editable
+  time, and an explicit period count (start, end, count) for past periods. An
+  ADR defines how period counts are allocated to days and how overlap with
+  recorded events is detected and shown, with fixtures. Totals never
+  double-count. No goals, warnings or judgemental text.
+- Weight: decimal-safe value stored in kilograms, display unit (kg or lb) from
+  settings, documented rounding. No BMI, target or ideal-weight display in v1.
+- Mood ("how are you today"): integer rating on a labelled five-point scale,
+  optional note, several entries per day allowed. The scale is a personal diary
+  scale, not a clinical instrument, and is not scored. Daily aggregates of
+  ordinal data show count, minimum, maximum and median. A mean is shown only if
+  an ADR justifies and labels it.
+- Coffee: count events, default quantity 1, daily totals.
+- Custom trackers: types numeric (unit, display precision), count event and
+  duration; name, optional bounds; unique active names per owner. Changing a
+  unit label never converts stored values, and the UI says so.
+- Tracker management: create, rename, archive and restore, reorder, choose
+  dashboard visibility.
+- Aggregation rules live in one shared domain module with fixtures. Charts,
+  accessible tables, reports and exports use the same aggregation (section 9).
+
+### 17.3 Settings and profile
+
+- A settings page with typed, versioned settings per owner: display and report
+  time zone (default Europe/Vienna), language (en, de), weight display unit,
+  height display unit.
+- Optional profile data: height (stored in centimetres) and sex (an ADR defines
+  the allowed values). No date of birth, BMI or other derived metric in v1.
+- Profile values are health data: owner-scoped, excluded from logs, included in
+  backups and the JSON export, and used in a report only when the user opts in
+  for that report.
+- Settings the Android app needs (time zone, language, units) are synchronised.
+
+### 17.4 Localisation
+
+- The UI is available in English and German. The locale comes from the user's
+  setting (a preference-only cookie validated against an allow-list, documented
+  in an ADR like the theme cookie), then Accept-Language, then English. No
+  locale prefix in URLs.
+- All user-visible text comes from message catalogs. Tests fail when catalogs
+  differ in keys or placeholders. Server errors are mapped from error codes and
+  never shown as raw English server messages.
+- Numbers and dates are formatted per locale without changing stored decimals.
+  Numeric inputs accept the locale's decimal separator, parsed strictly.
+- A glossary fixes German terminology and the form of address. PDF reports use
+  the same catalogs and German fixtures (section 10.1).
+- A browser smoke suite runs the main flows in German. Accessible names and
+  the axe checks run in both languages.
+- Android uses the same terminology; an ADR decides whether catalogs are shared
+  or generated.
+
+### 17.5 Lab report storage and OCR (post-v1 module)
+
+Outside v1. "No AI interpretation" stays in force: OCR extracts printed text and
+never interprets results.
+
+- Upload PDF or image: allow-listed types verified by content, size and page
+  limits. Random file names, stored outside any web root, never fetched from
+  URLs, never served publicly.
+- Processing runs locally in an isolated worker (non-root, no network, CPU,
+  memory and time limits). No cloud OCR or other third-party service. The
+  engine must work on a CPU-only host with German and English; the ADR names it
+  and states its limits.
+- OCR produces draft lines only. The user reviews each value beside the source
+  image and confirms or corrects it. Unconfirmed values never appear in charts,
+  reports or exports. No accuracy claim is made.
+- A confirmed line stores what is printed: analyte label, value (decimal-safe or
+  non-numeric text), unit, reference range text, printed flag if any, collection
+  date, optional laboratory and note. The system never computes normal or
+  abnormal flags.
+- Trending an analyte requires the user to confirm that lines share the same
+  analyte and unit.
+- Stored files and values are included in encrypted backups, the restore drill
+  and the JSON export. Deleting a report deletes its file and values.
+- The threat model covers malicious files, decompression bombs and log leakage.
+  OCR text is never logged. Tests use synthetic English and German fixtures only.
+
+### 17.6 Sleep tracker and Health Connect (post-v1 module, Android)
+
+This replaces the Health Connect non-goal in section 2 for this module only.
+
+- Built-in sleep tracker: sessions with start, end and total duration, manual on
+  web and Android. Sleep stages are out of scope unless an ADR adds them.
+- Import is read-only, opt-in per data type (steps, heart rate, sleep) and
+  revocable. Nothing is written back. Data goes only to the user's own server.
+- Steps are stored as daily totals, heart rate as daily summaries (minimum,
+  average, maximum, sample count) rather than raw series unless an ADR decides
+  otherwise, sleep as sessions.
+- Imported entries carry source metadata (origin app or device, record
+  identifier), are deduplicated by record identifier, are marked as imported,
+  and can be excluded or deleted but not silently edited.
+- Import runs on app open and on a manual Import now action. Background import
+  and history beyond the platform's default window are optional and need their
+  own permissions.
+- Live heart-rate streaming from a watch is out of scope and needs its own ADR.
+- Disabling an import type stops it. The user chooses whether to keep or delete
+  data already imported.
+
+### 17.7 Open decisions (resolve in the relevant milestone's ADR)
+
+- German form of address: du or Sie.
+- Allowed values for the sex field.
+- Mood scale labels and aggregation.
+- Allocation of cigarette period counts to days.
+- Lab files in the database or on a volume, the OCR engine, and whether lab data
+  syncs to Android or stays server-side with upload only.
+- Whether Health Connect raw heart-rate series is ever stored.

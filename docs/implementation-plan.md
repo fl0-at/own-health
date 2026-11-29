@@ -1,105 +1,153 @@
 # Implementation plan
 
-Milestones follow `docs/SPEC.md` §15. Each milestone is delivered as small, reviewable
-slices; every slice ends with verification recorded in `docs/STATUS.md`. This file is the
-plan, not a status report.
+This plan follows `docs/SPEC.md` §17.1, which supersedes the earlier delivery order in
+§15. The existing foundation and blood-pressure web diary remain the implemented baseline;
+their verified state is recorded in `docs/STATUS.md`. The ADR numbers below are reserved
+planning references, not created ADRs. Write an ADR when its milestone begins and its
+decisions are settled; do not create empty ADR stubs.
 
-## Milestone 1 — Foundation
+Every milestone updates `docs/STATUS.md`, adds tests for new behavior, records security-
+relevant decisions in ADRs, and ends with `pnpm verify`, `pnpm test:compose` and
+`pnpm test:restore`. A gate is complete only when its result is recorded in STATUS.
 
-**Slice 1 (done):** workspace and tooling, Prisma schema and initial migration, database
-roles, administrative account creation, login/logout/session, authenticated landing page,
-Compose deployment with local HTTPS, OpenAPI for the implemented endpoints, CI definition,
-ADRs and threat model.
+## 1. Review fixes
 
-Remaining in milestone 1, in suggested order:
+Close the findings of the UI redesign review: lint rule, test runner, overflow check and
+documentation.
 
-1. **Run CI for real** — push to a remote, confirm both jobs pass on Node 24, fix what
-   differs from the local runs.
-2. **Update and rollback guide** (SPEC §12).
-3. **Accessibility linting** once `eslint-plugin-jsx-a11y` supports ESLint 10 (ADR 0001).
+- **Dependencies:** Existing UI redesign checkpoint and review findings.
+- **ADRs:** None planned; record any security-relevant decision in the affected existing
+  ADR.
+- **Exit criteria:** Each review finding is fixed and covered by an appropriate test or
+  check; documentation matches behavior; all three final-gate commands pass and are
+  recorded. Carry-forward foundation work remains tracked here: observe a real CI run,
+  add the update/rollback guide (SPEC §12), and add `jsx-a11y` linting when compatible
+  with the pinned ESLint version.
 
-## Milestone 2 — Web diary
+## 2. Multi-tracker preparation
 
-Trackers and entries end to end, on the web only.
+### 2a. Generic entry model and shared mutation core
 
-1. Contracts and domain rules: tracker and entry schemas, per-kind value validation,
-   unusual-value confirmation, decimal and time-zone handling, fixtures.
-2. One mutation service per operation in `apps/web/src/server`, with explicit owner checks
-   and optimistic concurrency (`version` in the write predicate, affected rows checked).
-   It must be the same service the synchronisation endpoint will call later (SPEC §13).
-3. `/api/v1/trackers` and `/api/v1/entries` with bounded filters and pagination; cross-owner
-   tests with two accounts.
-4. `user_settings` (report time zone, display units); the period representation for
-   manually entered counts (ADR 0005).
-5. UI: entry forms, timeline, tracker management. Then charts with shared aggregation
-   rules and accessible tables (SPEC §9).
+- **Dependencies:** Milestone 1.
+- **ADRs:** Planned ADR 0010, _Generic entry model and shared mutation core_.
+- **Exit criteria:** Typed, versioned payloads and strict validation are shared by the
+  web and future sync entry points; create is idempotent and updates use optimistic
+  versions; BP uses the shared model without behavior change; PostgreSQL and contract
+  tests cover ownership, validation, replay and version conflicts; final gate passes.
 
-## Active delivery — Blood-pressure web diary
+### 2b. UI generalisation
 
-The approved current delivery narrows milestone 2 to BP entries, dashboard, charts and
-date filters. It does not remove other tracker, export or Android requirements from the
-long-term specification.
+- **Dependencies:** Milestone 2a.
+- **ADRs:** None planned; capture any security-relevant decision in the relevant ADR.
+- **Exit criteria:** Tracker registry, generic entry rows, add chooser, tracker-aware
+  dashboard/history and per-type chart/KPI components work with BP; accessible tables
+  and existing BP behavior remain correct; browser tests cover the generalized flows;
+  final gate passes.
 
-- **Checkpoint 0 — done:** corrected the ADR-0004 layout comment and added Playwright auth
-  coverage against the direct Next.js app and a disposable PostgreSQL database.
-- **Checkpoint 1 — done:** BP tracker initialization, entry API/form/history and
-  PostgreSQL behavior.
-- **Checkpoint 2 — done:** timezone-aware date selection, exact dashboard summaries,
-  bounded raw/daily-aggregate charts, accessible data table and browser refresh/filter
-  coverage.
-- **Checkpoint 3 — done:** responsive and keyboard-accessibility checks, user-facing BP
-  diary guidance, corrected project status and final verification.
+### 2c. Settings and profile
 
-## Recovery delivery — Backup, restore and account recovery
+- **Dependencies:** Milestones 2a and 2b.
+- **ADRs:** Planned ADR 0011, _Settings and profile data_; it must resolve the allowed
+  values for the sex field before implementation.
+- **Exit criteria:** Typed, versioned, owner-scoped settings and optional profile values
+  meet SPEC §17.3; profile data is excluded from logs, included in backups and JSON
+  export, and included in a report only with per-report consent; tests verify these
+  boundaries and synchronized settings; final gate passes.
 
-- **Checkpoint 1 — implemented:** read-only PostgreSQL backup role, custom-format `pg_dump`
-  encrypted with age, protected artifacts and checksum, plus a separate backup Compose
-  profile.
-- **Checkpoint 2 — implemented:** guarded restore to a fresh Compose project, session-data
-  exclusion, post-restore migration checks, and an isolated restore drill covering exact
-  decimals, DST repeated hours, CRUD and invalid restore inputs.
-- **Checkpoint 3 — implemented:** `admin reset-password` and `admin revoke-sessions` use
-  shared server-side services; password reset also revokes all browser sessions.
+### 2d. German localisation foundation
 
-The drill is included in CI. A successful CI run is not recorded here until one is observed.
+- **Dependencies:** Milestones 2b and 2c.
+- **ADRs:** Planned ADR 0012, _Locale preference and message catalogs_, including the
+  locale cookie and Android catalog strategy.
+- **Exit criteria:** English and German message catalogs have matching keys/placeholders;
+  locale selection, strict localized decimal parsing, error-code mapping and German
+  browser smoke/accessibility coverage meet SPEC §17.4; final gate passes.
 
-The database stores measurement instants in UTC. The UI uses the browser's IANA timezone
-detected at page load for entry input, display and date filtering. Ordinary edits preserve
-the stored instant, original zone and offset; an explicitly selected time correction uses
-the identified browser zone. Chart axes span the selected local calendar dates. The Caddy
-HTTPS smoke suite remains distinct from the direct-app browser suite.
+## 3. Trackers and tracker management
 
-## Milestone 3 — Android offline diary
+- **Dependencies:** Milestones 2a–2d.
+- **ADRs:** Planned ADR 0013, _Cigarette period-count allocation and overlap_; ADR 0014,
+  _Mood scale and ordinal aggregation_; ADR 0015, _Custom tracker value and unit
+  semantics_.
+- **Exit criteria:** Cigarettes, weight, mood, coffee and custom trackers meet SPEC §17.2;
+  tracker management supports create, rename, archive/restore, reorder and dashboard
+  visibility; shared domain aggregation fixtures agree across charts, accessible tables,
+  reports and exports; tests cover period-count overlap, decimal-safe weight, ordinal
+  mood aggregation and immutable tracker type; final gate passes.
 
-Starts with ADR 0007: a development build on a real device, SQLite migrations, one entry
-with its outbox row committed atomically, process termination and restart. Only then quick
-entry, local charts, retention and secure credentials.
+## 4. Android, synchronisation, reports/exports, hardening and release
 
-## Milestone 4 — Synchronisation and enrolment
+This step contains sequential gates; each gate is a milestone and has its own STATUS
+entry and final gate.
 
-Devices, pairing and device tokens; idempotent mutations with receipts; change log with a
-commit-order-safe per-owner revision; pull, snapshot and conflict handling; LAN HTTPS
-deployment for the phone. This is where the deferred tables of ADR 0005 arrive.
+### 4a. Android offline app
 
-## Milestone 5 — Reports and exports
+- **Dependencies:** Milestone 3 and the settings/localisation contracts from milestones
+  2c and 2d.
+- **ADRs:** Planned ADR 0016, _Android local persistence and lifecycle_, supplementing
+  existing ADR 0007 where needed.
+- **Exit criteria:** Android local storage, migrations, quick entry, charts, retention,
+  credentials and durable outbox meet SPEC §§3.3, 5.3 and 8; an early vertical slice
+  proves atomic entry/outbox persistence and recovery after process termination on a
+  real device; final gate passes.
 
-GP PDF report with containerised Chromium, CSV and versioned JSON export, injection and
-layout tests.
+### 4b. Synchronisation and enrolment
 
-## Milestone 6 — Hardening and release
+- **Dependencies:** Milestones 2a and 4a.
+- **ADRs:** Planned ADR 0017, _Synchronisation, enrolment and conflict recovery_.
+- **Exit criteria:** Pairing, device management, idempotent mutations, bounded pull and
+  snapshots, conflict handling, retention integration and home HTTPS setup meet
+  SPEC §§7–8 and 14; PostgreSQL and Android tests cover replay, ownership, cursor safety,
+  process death and recovery without dropping the outbox; final gate passes.
 
-End-to-end tests, dependency review, optional remote-access guide with MFA or passkeys.
+### 4c. Reports and exports
 
-## Standing obligations for every slice
+- **Dependencies:** Milestones 3, 2c, 2d and 4b.
+- **ADRs:** Planned ADR 0018, _Report and export data handling_.
+- **Exit criteria:** Historical PDF, CSV and versioned JSON exports meet SPEC §10;
+  pending-upload warnings, report consent, locale, precision, injection resistance and
+  layout/security tests pass; final gate passes.
 
-- Read the relevant part of `docs/SPEC.md` first; surface conflicts instead of resolving
-  them silently.
+### 4d. Hardening and release
+
+- **Dependencies:** Milestones 4a–4c.
+- **ADRs:** Planned ADR 0019, _Release security and remote-access gate_, including any
+  security-relevant release decisions; public deployment remains blocked until its
+  required MFA/passkey decision and implementation are verified.
+- **Exit criteria:** End-to-end and dependency reviews, operational documentation,
+  update/rollback guidance, real CI verification, and the optional remote-access guide
+  are complete; the threat model and STATUS reflect residual risks; all release gates
+  pass. Do not claim release readiness or public-deployment security without recorded
+  verification.
+
+## 5. Lab reports (post-v1 module)
+
+- **Dependencies:** Milestones 4b–4d, including backup/restore and JSON export support.
+- **ADRs:** Planned ADR 0020, _Lab-file storage, local OCR isolation and sync scope_;
+  it names the OCR engine and resolves whether lab data syncs to Android.
+- **Exit criteria:** Upload validation, isolated local OCR, human confirmation, confirmed
+  storage, deletion, encrypted backup/restore and JSON export meet SPEC §17.5; malicious
+  file, resource-limit, log-leakage and synthetic English/German fixture tests pass; no
+  unconfirmed OCR value reaches charts, reports or exports; final gate passes.
+
+## 6. Built-in sleep tracker and Health Connect import (post-v1 module, Android)
+
+- **Dependencies:** Milestones 3, 4a and 4b, plus the settings and localization work in
+  milestones 2c and 2d.
+- **ADRs:** Planned ADR 0021, _Sleep sessions and Health Connect import/data lifecycle_;
+  it resolves the scope and retention of imported heart-rate data, including whether
+  raw series are stored.
+- **Exit criteria:** Manual sleep sessions and opt-in, read-only, revocable Health
+  Connect imports meet SPEC §17.6; record deduplication/source metadata, import
+  disabling and keep/delete choices are tested; data is sent only to the user's own
+  server and nothing is written back; final gate passes.
+
+## Standing obligations
+
+- Read the relevant part of `docs/SPEC.md` first and surface conflicts rather than
+  silently resolving them.
 - Check current documentation before adding or upgrading a dependency.
-- New behaviour gets tests; PostgreSQL behaviour is tested on PostgreSQL.
-- Update `docs/STATUS.md`, the threat model and the affected ADRs.
-
-### Documentation review checklist
-
-- Check capability and deferral statements in the README, status, first-run and feature guides.
-- Check the threat model against the implemented data flows, controls and residual risks.
-- Record only verification actually run, and keep operational limitations explicit.
+- PostgreSQL behavior is tested against PostgreSQL, never SQLite or mocks.
+- Update `docs/STATUS.md` and the affected threat-model/ADR documentation; record only
+  verification actually run.
+- Keep operational limitations and deferred features explicit.

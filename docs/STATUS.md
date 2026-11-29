@@ -1,10 +1,10 @@
 # Status
 
-Last updated: 2026-11-26, after correcting and verifying the existing-volume backup upgrade.
+Last updated: 2026-11-29, after applying Amendment A to the planned roadmap.
 
 This document separates what is **implemented**, what was **verified** and how, and what is
-**deferred**. Nothing outside the "Implemented" section exists, whatever a directory name,
-a database table or the specification may suggest.
+**planned**. Only items in the "Implemented" section are implemented; plans and the
+specification do not imply that a feature exists.
 
 ## Implemented
 
@@ -310,18 +310,36 @@ New coverage and results:
 | Argon2id cost on the deployment host              | Parameters are fixed; no benchmark was run.                                                                                                                              |
 | Concurrent runs of `admin create-user`            | The single-account check is not atomic.                                                                                                                                  |
 
-## Deferred
+## Planned
 
-| Item                                                             | Planned            |
-| ---------------------------------------------------------------- | ------------------ |
-| Update and rollback procedures (SPEC §12)                        | milestone 1        |
-| MFA or passkeys (required before any public deployment)          | before milestone 6 |
-| Accessibility linting (`jsx-a11y`), blocked on ESLint 10 support | milestone 2        |
-| Non-BP tracker services, endpoints and UI                        | milestone 2        |
-| `user_settings`; period representation for manual counts         | milestone 2        |
-| Android app (`apps/mobile` is a README)                          | milestone 3        |
-| Devices, pairing, synchronisation tables and protocol; LAN HTTPS | milestone 4        |
-| PDF reports, CSV and JSON export                                 | milestone 5        |
+The order follows SPEC §17.1 and `docs/implementation-plan.md`. The UI redesign review
+fixes are implemented and verified above; the remaining work is not implemented.
+
+1. **Review fixes:** close any remaining findings; observe a real CI run, add the update
+   and rollback guide (SPEC §12), and add `jsx-a11y` linting when compatible with the
+   pinned ESLint version.
+2. **Multi-tracker preparation:** add the generic typed/versioned entry model and shared
+   mutation core; generalise the UI; add settings and optional profile; establish German
+   localisation.
+3. **Trackers:** implement cigarettes, weight, mood, coffee and custom trackers, including
+   tracker management and shared aggregation.
+4. **Android, synchronisation, reports/exports, hardening and release:** deliver the
+   Android offline app, then synchronisation/enrolment, then PDF/CSV/JSON, then hardening
+   and release readiness. Public deployment remains blocked pending required MFA/passkey
+   security work.
+5. **Lab reports (post-v1):** local isolated OCR and confirmed lab-report storage.
+6. **Built-in sleep and Health Connect import (post-v1, Android):** until this step,
+   sleep is available as a custom duration tracker.
+
+### Open decisions (SPEC §17.7)
+
+- German form of address: du or Sie.
+- Allowed values for the sex field.
+- Mood scale labels and aggregation.
+- Allocation of cigarette period counts to days.
+- Lab files in the database or on a volume, the OCR engine, and whether lab data syncs to
+  Android or stays server-side with upload only.
+- Whether Health Connect raw heart-rate series is ever stored.
 
 ## Known limitations of what is implemented
 
