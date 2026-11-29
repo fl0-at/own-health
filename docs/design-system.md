@@ -111,7 +111,10 @@ Focus is always visible: a 2 px `--color-focus-ring` outline with an offset, nev
   - Shapes and dash patterns, not colours, keep the series apart.
   - Shadows, tinted fills and the series colours are dropped by design.
 - **Reflow:** every page and state works at 320 px wide without horizontal scrolling.
-  Only data tables scroll sideways, inside their own container.
+  Only data tables scroll sideways, inside their own container. The browser check counts
+  any element past the viewport edge, even when an ancestor clips it. Exceptions are
+  listed with their reason in `INTENTIONAL_OVERFLOW` (`test/browser/support/ui.ts`): the
+  data table and the text inside the visually hidden account e-mail.
 - **Text alternatives:**
   - Charts have an accessible name and a full data table.
   - Sparklines are `aria-hidden`, with a visually hidden sentence.

@@ -213,7 +213,7 @@ and Docker 29.9 (Compose 5.7). Container images use Node.js 24.22.3, so everythi
 | Health endpoints disclose only a status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | HTTP suite: `health.test.ts`                                                         | passed                     |
 | BP tracker/entry/dashboard API: concurrent initialization, UTC/original-zone fidelity, create replay/conflict, validation, ownership, edits/deletes, local-date filters, pagination, DST boundaries, exact summaries and the 1,000/1,001-point chart threshold                                                                                                                                                                                                                                                                                         | HTTP suite: `diary.test.ts`                                                          | 9 passed                   |
 | HTTP suite total                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `pnpm test:integration`                                                              | 74 passed                  |
-| Real Chromium login/logout, protected-route navigation, expired/revoked sessions, browser back, context isolation, BP validation/CRUD, preserved input after session expiry, dashboard refresh and local date filter, keyboard focus and a 320px-wide dashboard/data table                                                                                                                                                                                                                                                                             | Playwright against direct `next dev` over loopback HTTP and the throwaway PostgreSQL | 9 passed                   |
+| Pre-redesign baseline, superseded by the UI redesign checkpoints below (which run the browser tests against the production build behind a local TLS forwarder): real Chromium login/logout, protected-route navigation, expired/revoked sessions, browser back, context isolation, BP validation/CRUD, preserved input after session expiry, dashboard refresh and local date filter, keyboard focus and a 320px-wide dashboard/data table                                                                                                             | Playwright against direct `next dev` over loopback HTTP and the throwaway PostgreSQL | 9 passed                   |
 | Server log of the test run contains no password, secret, cookie, database URL or e-mail                                                                                                                                                                                                                                                                                                                                                                                                                                                                | integration teardown                                                                 | passed                     |
 | Image builds; startup order; only the proxy publishes a port, on loopback; internal network; HTTPS verified against the exported private CA and refused without it; interactive account creation with a hidden prompt; sign-in, isolation and Origin check through Caddy; non-root containers; no outbound route from the web container; no migration credential or tooling in the web image; readiness follows the database; restart keeps the account and sessions; client-address headers cannot bypass rate limiting; no secrets in container logs | `pnpm test:compose`                                                                  | 44 of 44 checks passed     |
 | Development mode (`next dev`, plain HTTP on loopback): sign-in, redirects, Origin check                                                                                                                                                                                                                                                                                                                                                                                                                                                                | manual probe                                                                         | passed                     |
@@ -261,6 +261,41 @@ and that focus rings, the current navigation item and chart marker shapes and me
 dashes stay distinguishable under forced colours (desktop and phone). An ESLint probe
 confirmed that `alert`, `prompt`, `window.confirm` and `globalThis.confirm` are rejected.
 `pnpm test:compose`: 48 of 48 checks passed. `pnpm test:restore`: the restore drill passed.
+
+### UI redesign, review fixes (2026-11-29, same host)
+
+`pnpm verify`: lint, formatting, types, boundaries; unit tests 255 passed (design tokens
+107, domain 66, contracts 26, web 56); build and bundle check passed; bootstrap 18, database
+55 and HTTP 88 passed. Browser: 56 passed against the production build, 2 screenshot tests
+skipped (no screenshot variable). `pnpm test:compose`: 48 of 48 checks passed.
+`pnpm test:restore`: the restore drill passed. Afterwards no `ownhealth-it-*`,
+`ownhealth-smoke-*` or restore-drill containers, volumes, networks or images remained, and
+the operator's `ownhealth` project was unchanged.
+
+New coverage and results:
+
+- `src/eslint-rules.test.ts` lints probe snippets. `localStorage`, `sessionStorage` and
+  `indexedDB` are rejected bare and through `window`, `globalThis` and `self`, whether as a
+  property, a computed key, a dynamic key or by destructuring. `self.confirm` is rejected
+  too. With the previous configuration 9 of the 12 cases failed, `window.indexedDB` among them.
+- `pnpm test:integration` refuses to run against a production build older than its
+  sources and says so (observed). It removes its throwaway Compose project on SIGINT and
+  SIGTERM, and it fails if anything labelled with that project remains. A real Ctrl+C
+  (console control event) was sent twice, during the browser tests and during
+  `compose up --wait`. Both times the runner exited with 130, removed the container and
+  network, and left no `ownhealth-it-*` resources and no Node processes behind.
+- The 320 px reflow check no longer exempts content inside clipping ancestors. It reported
+  only the e-mail inside the visually hidden `.account-identity` (clipped to its 1 px box,
+  which is still checked). That one is now an explicit, explained entry beside the data
+  table in `INTENTIONAL_OVERFLOW`.
+- Moving between the dashboard and history, and changing the range on either, sends each
+  API request once and only for the current range (`test/browser/dashboard.spec.ts`).
+  Dashboard to history sends nothing. A range change on history sends one entries request.
+  Back on the dashboard, one dashboard request follows for that range. A range change on
+  the dashboard sends one dashboard request and one entries request.
+- A unit test counts days logged per Europe/Vienna calendar day across both 2026 DST
+  changes (23 h and 25 h days, the repeated hour) and places the daily averages at the
+  local day starts.
 
 ## Not verified
 

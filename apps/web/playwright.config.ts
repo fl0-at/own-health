@@ -28,7 +28,14 @@ export default defineConfig({
     baseURL,
     browserName: 'chromium',
     headless: true,
-    // The forwarder presents a throwaway self-signed certificate minted for this run.
+    // Accepted risk, scoped to this harness: the only HTTPS origin the tests reach is the
+    // forwarder in scripts/run-integration.mjs, bound to 127.0.0.1, presenting a
+    // self-signed `localhost` certificate minted in memory for this run (valid one day,
+    // key never written to disk). Chromium's SPKI pin would not cover `route.fetch()`,
+    // which verifies TLS in the Node test process, and trusting the certificate there
+    // would mean writing it to disk for NODE_EXTRA_CA_CERTS. The CSP allows only the
+    // page's own origin, and test/integration/pages.test.ts asserts that the HTML
+    // references no third-party origin.
     ignoreHTTPSErrors: true,
     trace: 'retain-on-failure',
   },

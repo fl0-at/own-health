@@ -68,57 +68,71 @@ export async function hasHorizontalOverflow(page: Page): Promise<boolean> {
 /**
  * Elements that reach past the left or right edge of the viewport, and containers that
  * scroll sideways. Fixed layers (sheet, dialogs, popovers) never make the document scroll,
- * so `hasHorizontalOverflow` alone would miss them. The data table's own horizontal
- * scroller is intentional and not counted; text clipped by `overflow: hidden` (ellipsis)
- * is not overflow either.
+ * so `hasHorizontalOverflow` alone would miss them. Content cut off by an `overflow`
+ * ancestor counts too: it is lost to the reader, not reflowed. Only the selectors in
+ * `INTENTIONAL_OVERFLOW`, each with its reason, are exempt.
  */
 export async function elementsBeyondViewport(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    const width = document.documentElement.clientWidth;
-    const describe = (element: Element) =>
-      `${element.tagName.toLowerCase()}${element.id ? `#${element.id}` : ''}.${[
-        ...element.classList,
-      ].join('.')}`;
-    const intentional = (element: Element) => element.closest('.table-scroll') !== null;
-    // The root's overflow (hidden while a modal sheet is open) applies to the viewport, so
-    // it does not count: content cut off there is lost, not scrolled.
-    const insideClippingAncestor = (element: Element) => {
-      for (
-        let parent = element.parentElement;
-        parent && parent !== document.body && parent !== document.documentElement;
-        parent = parent.parentElement
-      ) {
-        if (getComputedStyle(parent).overflowX !== 'visible') {
-          return true;
+  return page.evaluate(
+    (allowed) => {
+      const width = document.documentElement.clientWidth;
+      const name = (element: Element) =>
+        `${element.tagName.toLowerCase()}${element.id ? `#${element.id}` : ''}${[
+          ...element.classList,
+        ]
+          .map((className) => `.${className}`)
+          .join('')}`;
+      // Ancestor chain and box, so that an offender without a class can still be found.
+      const describe = (element: Element) => {
+        const path: string[] = [];
+        for (let node: Element | null = element; node && node !== document.body;) {
+          path.unshift(name(node));
+          node = node.parentElement;
         }
-      }
-      return false;
-    };
-    const offenders: string[] = [];
-    for (const element of document.body.querySelectorAll('*')) {
-      const box = element.getBoundingClientRect();
-      if (box.width === 0 || box.height === 0 || intentional(element)) {
-        continue;
-      }
-      const style = getComputedStyle(element);
-      if (style.visibility === 'hidden') {
-        continue;
-      }
-      if (
-        (style.overflowX === 'auto' || style.overflowX === 'scroll') &&
-        element.scrollWidth > element.clientWidth + 1
-      ) {
-        offenders.push(`${describe(element)} scrolls sideways`);
-      }
-      if (box.right > width + 0.5 || box.left < -0.5) {
-        if (!insideClippingAncestor(element)) {
+        const box = element.getBoundingClientRect();
+        return `${path.slice(-4).join(' > ')} [${Math.round(box.left)}..${Math.round(box.right)}]`;
+      };
+      const intentional = (element: Element) =>
+        allowed.some((selector) => element.closest(selector) !== null);
+      const offenders: string[] = [];
+      for (const element of document.body.querySelectorAll('*')) {
+        const box = element.getBoundingClientRect();
+        if (box.width === 0 || box.height === 0 || intentional(element)) {
+          continue;
+        }
+        const style = getComputedStyle(element);
+        if (style.visibility === 'hidden') {
+          continue;
+        }
+        if (
+          (style.overflowX === 'auto' || style.overflowX === 'scroll') &&
+          element.scrollWidth > element.clientWidth + 1
+        ) {
+          offenders.push(`${describe(element)} scrolls sideways`);
+        }
+        if (box.right > width + 0.5 || box.left < -0.5) {
           offenders.push(describe(element));
         }
       }
-    }
-    return offenders;
-  });
+      return offenders;
+    },
+    INTENTIONAL_OVERFLOW.map(({ selector }) => selector),
+  );
 }
+
+/** The only places where content may extend past the viewport at 320 px. */
+const INTENTIONAL_OVERFLOW: readonly { readonly selector: string; readonly reason: string }[] = [
+  {
+    selector: '.table-scroll',
+    reason:
+      'The accessible data table keeps its columns and scrolls inside its own labelled, focusable region (WCAG 1.4.10 exception for data tables).',
+  },
+  {
+    selector: '.account-identity > *',
+    reason:
+      'Below 64rem the signed-in e-mail is visually hidden: its 1 px, clipped .account-identity box is still checked, only the text clipped inside that box may lie beyond it.',
+  },
+];
 
 /**
  * Waits for finite animations (sheet and dialog entrances) to end, so that checks such as

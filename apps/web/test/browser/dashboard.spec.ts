@@ -1,5 +1,7 @@
+import { writeFile } from 'node:fs/promises';
+
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Request } from '@playwright/test';
 
 import {
   closeBrowserTestDb,
@@ -247,6 +249,121 @@ test('dashboard and history share one range and time zone', async ({ browser }) 
         .getByRole('button', { name: 'Last 90 days' }),
     ).toHaveAttribute('aria-pressed', 'true');
   } finally {
+    await context.close();
+  }
+});
+
+test('navigation and range changes fetch each resource once, for the current range only', async ({
+  browser,
+}) => {
+  const account = await createBrowserAccount('dash-requests');
+  const context = await newIsolatedContext(browser, {
+    viewport: DESKTOP,
+    timeZone: 'Europe/Vienna',
+  });
+  const page = await context.newPage();
+  const requests: string[] = [];
+  const pending = new Set<Request>();
+  const isApi = (request: Request) => new URL(request.url()).pathname.startsWith('/api/v1/');
+  page.on('request', (request) => {
+    if (isApi(request)) {
+      const url = new URL(request.url());
+      pending.add(request);
+      requests.push(`${request.method()} ${url.pathname}${url.search}`);
+    }
+  });
+  page.on('response', (response) => pending.delete(response.request()));
+  page.on('requestfailed', (request) => pending.delete(request));
+  /** Waits for 500 ms without any API request, then returns and clears what was sent. */
+  const settle = async (): Promise<string[]> => {
+    const deadline = Date.now() + 10_000;
+    for (let quiet = 0; quiet < 5;) {
+      if (Date.now() > deadline) {
+        throw new Error(
+          `API requests did not settle: ${[...pending].map((request) => request.url()).join(', ')}`,
+        );
+      }
+      const before = requests.length;
+      await page.waitForTimeout(100);
+      quiet = pending.size === 0 && requests.length === before ? quiet + 1 : 0;
+    }
+    return record(requests.splice(0));
+  };
+  let phase = 'sign-in';
+  const observed: string[] = [];
+  const record = (sent: string[]) => {
+    observed.push(`${phase}:`, ...sent.map((request) => `  ${request}`));
+    return sent;
+  };
+  const duplicates = (sent: readonly string[]) =>
+    sent.filter((request, index) => sent.indexOf(request) !== index);
+  const fromDates = (sent: readonly string[]) => [
+    ...new Set(
+      sent
+        .map((request) => new URL(request.split(' ')[1]!, page.url()).searchParams.get('fromDate'))
+        .filter(Boolean),
+    ),
+  ];
+  const dashboardRequests = (sent: readonly string[]) =>
+    sent.filter((request) => request.startsWith('GET /api/v1/dashboard/'));
+  const entryListRequests = (sent: readonly string[]) =>
+    sent.filter((request) => request.startsWith('GET /api/v1/entries?'));
+  const nav = page.getByRole('navigation', { name: 'Main' });
+
+  try {
+    await signIn(page, account);
+    await seed(account, [
+      { occurredAt: utcDaysAgo(3, 8), systolic: 122, diastolic: 78, pulse: 61 },
+    ]);
+    await settle();
+    phase = 'dashboard: reload';
+    await page.reload();
+    await expect(page.getByTestId('dashboard-reading-count')).toHaveText('1');
+    await expect(
+      page.getByRole('region', { name: 'Recent readings', exact: true }).getByRole('listitem'),
+    ).toContainText('122/78');
+    const initial = await settle();
+    expect(duplicates(initial)).toEqual([]);
+    expect(dashboardRequests(initial)).toHaveLength(1);
+    expect(entryListRequests(initial)).toHaveLength(1);
+    const [defaultFrom] = fromDates(initial);
+
+    phase = 'dashboard to history';
+    await nav.getByRole('link', { name: 'History' }).click();
+    await expect(page.getByRole('listitem').filter({ hasText: '122/78 mmHg' })).toBeVisible();
+    const toHistory = await settle();
+    // The hidden dashboard does not reload; the shared list is already current.
+    expect(toHistory).toEqual([]);
+
+    phase = 'history: last 90 days';
+    await choosePreset(page, 90);
+    const historyRange = await settle();
+    expect(historyRange).toHaveLength(1);
+    expect(entryListRequests(historyRange)).toHaveLength(1);
+    const [widerFrom] = fromDates(historyRange);
+    expect(widerFrom).not.toBe(defaultFrom);
+
+    phase = 'history to dashboard';
+    await nav.getByRole('link', { name: 'Dashboard' }).click();
+    await expect(page.getByTestId('dashboard-reading-count')).toHaveText('1');
+    const toDashboard = await settle();
+    // The dashboard catches up once, for the range chosen while it was hidden.
+    expect(dashboardRequests(toDashboard)).toHaveLength(1);
+    expect(toDashboard).toHaveLength(1);
+    expect(fromDates(toDashboard)).toEqual([widerFrom]);
+
+    phase = 'dashboard: last 7 days';
+    await choosePreset(page, 7);
+    await expect(page.getByTestId('dashboard-reading-count')).toHaveText('1');
+    const dashboardRange = await settle();
+    expect(dashboardRange).toHaveLength(2);
+    expect(dashboardRequests(dashboardRange)).toHaveLength(1);
+    expect(entryListRequests(dashboardRange)).toHaveLength(1);
+    expect(fromDates(dashboardRange)).toHaveLength(1);
+    expect(fromDates(dashboardRange)).not.toContain(widerFrom);
+  } finally {
+    // Kept in test-results for review: what each step actually requested.
+    await writeFile(test.info().outputPath('api-requests.txt'), `${observed.join('\n')}\n`);
     await context.close();
   }
 });

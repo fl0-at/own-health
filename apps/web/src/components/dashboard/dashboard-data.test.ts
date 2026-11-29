@@ -90,6 +90,78 @@ describe('dashboard derivations', () => {
     expect(seriesExtremes(dashboard, 'pulse')).toBeNull();
   });
 
+  it('counts days logged per Vienna calendar day across both DST changes', () => {
+    const withRange = (fromDate: string, throughDate: string, occurredAt: readonly string[]) => ({
+      ...rawDashboard(
+        occurredAt.map((instant, index) =>
+          reading(`00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`, instant, 120),
+        ),
+      ),
+      fromDate,
+      throughDate,
+    });
+    const logged = (dashboard: DashboardResponse) =>
+      readingsPerDay(dashboard).filter((day) => day.count > 0).length;
+
+    // Spring forward on 29 March: a 23-hour day (02:00 CET jumps to 03:00 CEST).
+    const spring = withRange('2026-03-28', '2026-03-31', [
+      '2026-03-28T23:30:00.000Z', // 00:30 CET, 29 March
+      '2026-03-29T00:59:00.000Z', // 01:59 CET, 29 March
+      '2026-03-29T01:00:00.000Z', // 03:00 CEST, 29 March
+      '2026-03-29T21:59:00.000Z', // 23:59 CEST, 29 March
+      '2026-03-29T22:00:00.000Z', // 00:00 CEST, 30 March
+    ]);
+    expect(readingsPerDay(spring)).toEqual([
+      { localDate: '2026-03-28', count: 0 },
+      { localDate: '2026-03-29', count: 4 },
+      { localDate: '2026-03-30', count: 1 },
+      { localDate: '2026-03-31', count: 0 },
+    ]);
+    expect(logged(spring)).toBe(2);
+    const springAxis = chartAxisFor(spring);
+    expect(springAxis.ticks).toHaveLength(4);
+    expect(springAxis.ticks[2]! - springAxis.ticks[1]!).toBe(23 * 3_600_000);
+
+    // Fall back on 25 October: a 25-hour day (02:00–03:00 happens twice).
+    const autumn = withRange('2026-10-24', '2026-10-26', [
+      '2026-10-24T21:59:00.000Z', // 23:59 CEST, 24 October
+      '2026-10-24T22:00:00.000Z', // 00:00 CEST, 25 October
+      '2026-10-25T00:30:00.000Z', // 02:30 CEST, 25 October
+      '2026-10-25T01:30:00.000Z', // 02:30 CET (repeated hour), 25 October
+      '2026-10-25T22:59:00.000Z', // 23:59 CET, 25 October
+      '2026-10-25T23:00:00.000Z', // 00:00 CET, 26 October
+    ]);
+    expect(readingsPerDay(autumn)).toEqual([
+      { localDate: '2026-10-24', count: 1 },
+      { localDate: '2026-10-25', count: 4 },
+      { localDate: '2026-10-26', count: 1 },
+    ]);
+    expect(logged(autumn)).toBe(3);
+    const autumnAxis = chartAxisFor(autumn);
+    expect(autumnAxis.ticks).toHaveLength(3);
+    expect(autumnAxis.ticks[2]! - autumnAxis.ticks[1]!).toBe(25 * 3_600_000);
+
+    // Daily averages are placed at the start of their own local day on both sides.
+    const daily: DashboardResponse = {
+      ...autumn,
+      chart: {
+        mode: 'daily_average',
+        points: ['2026-10-25', '2026-10-26'].map((localDate) => ({
+          kind: 'daily_average' as const,
+          localDate,
+          systolicMean: { sum: '240', sampleCount: 2 },
+          diastolicMean: { sum: '160', sampleCount: 2 },
+          pulseMean: null,
+        })),
+      },
+    };
+    expect(chartDataFor(daily).map((datum) => datum.x)).toEqual([
+      Date.parse('2026-10-24T22:00:00.000Z'),
+      Date.parse('2026-10-25T23:00:00.000Z'),
+    ]);
+    expect(readingsPerDay(daily).map((day) => day.count)).toEqual([0, 2, 2]);
+  });
+
   it('reports exact extremes of raw readings and skips missing pulse', () => {
     const dashboard = rawDashboard([
       reading('00000000-0000-4000-8000-000000000001', '2026-03-02T08:00:00.000Z', 131, 70),

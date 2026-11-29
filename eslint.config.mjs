@@ -20,6 +20,19 @@ const NO_OPT_IN_CACHING = {
     'Caching is forbidden: every response may contain per-user data. See docs/adr/0004 before proposing an exception.',
 };
 
+// Session tokens and health data never go into web storage. The globals are
+// banned by name, and also as properties of every global-object alias (dot,
+// static computed and destructuring access); computed access with a dynamic key
+// on those aliases cannot be checked statically, so it is banned outright.
+const GLOBAL_OBJECTS = ['window', 'globalThis', 'self'];
+const WEB_STORAGE = ['localStorage', 'sessionStorage', 'indexedDB'];
+const WEB_STORAGE_MESSAGE =
+  'Web storage is forbidden: tokens and health data never leave the server-side session.';
+const DYNAMIC_GLOBAL_ACCESS = {
+  selector: `MemberExpression[computed=true][object.type='Identifier'][object.name=/^(${GLOBAL_OBJECTS.join('|')})$/]:not([property.type='Literal'])`,
+  message: `Dynamic property access on ${GLOBAL_OBJECTS.join('/')} is forbidden: it would bypass the web-storage and browser-dialog bans.`,
+};
+
 // Browser dialogs cannot be styled or tested reliably and block the page.
 const BROWSER_DIALOGS = ['alert', 'confirm', 'prompt'];
 const BROWSER_DIALOG_MESSAGE =
@@ -135,23 +148,22 @@ export default tseslint.config(
       // Tokens and health data never go into web storage.
       'no-restricted-globals': [
         'error',
-        'localStorage',
-        'sessionStorage',
-        'indexedDB',
+        ...WEB_STORAGE.map((name) => ({ name, message: WEB_STORAGE_MESSAGE })),
         ...BROWSER_DIALOGS.map((name) => ({ name, message: BROWSER_DIALOG_MESSAGE })),
       ],
       'no-restricted-properties': [
         'error',
-        { object: 'window', property: 'localStorage', message: 'Web storage is forbidden.' },
-        { object: 'window', property: 'sessionStorage', message: 'Web storage is forbidden.' },
-        ...['window', 'globalThis', 'self'].flatMap((object) =>
-          BROWSER_DIALOGS.map((property) => ({
+        ...GLOBAL_OBJECTS.flatMap((object) => [
+          ...WEB_STORAGE.map((property) => ({ object, property, message: WEB_STORAGE_MESSAGE })),
+          ...BROWSER_DIALOGS.map((property) => ({
             object,
             property,
             message: BROWSER_DIALOG_MESSAGE,
           })),
-        ),
+        ]),
       ],
+      // Flat config replaces rule options per entry, so the global caching ban is repeated.
+      'no-restricted-syntax': ['error', NO_OPT_IN_CACHING, DYNAMIC_GLOBAL_ACCESS],
     },
   },
   {
