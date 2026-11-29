@@ -6,6 +6,8 @@ export interface ContextOptions {
   readonly viewport?: { readonly width: number; readonly height: number };
   readonly colorScheme?: 'dark' | 'light';
   readonly timeZone?: string;
+  readonly reducedMotion?: 'reduce' | 'no-preference';
+  readonly forcedColors?: 'active' | 'none';
 }
 
 export async function newIsolatedContext(
@@ -17,6 +19,8 @@ export async function newIsolatedContext(
     ...(options.viewport ? { viewport: options.viewport } : {}),
     ...(options.colorScheme ? { colorScheme: options.colorScheme } : {}),
     ...(options.timeZone ? { timezoneId: options.timeZone, locale: 'en-US' } : {}),
+    ...(options.reducedMotion ? { reducedMotion: options.reducedMotion } : {}),
+    ...(options.forcedColors ? { forcedColors: options.forcedColors } : {}),
   });
 }
 
@@ -59,6 +63,61 @@ export async function hasHorizontalOverflow(page: Page): Promise<boolean> {
   return page.evaluate(
     () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
   );
+}
+
+/**
+ * Elements that reach past the left or right edge of the viewport, and containers that
+ * scroll sideways. Fixed layers (sheet, dialogs, popovers) never make the document scroll,
+ * so `hasHorizontalOverflow` alone would miss them. The data table's own horizontal
+ * scroller is intentional and not counted; text clipped by `overflow: hidden` (ellipsis)
+ * is not overflow either.
+ */
+export async function elementsBeyondViewport(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const width = document.documentElement.clientWidth;
+    const describe = (element: Element) =>
+      `${element.tagName.toLowerCase()}${element.id ? `#${element.id}` : ''}.${[
+        ...element.classList,
+      ].join('.')}`;
+    const intentional = (element: Element) => element.closest('.table-scroll') !== null;
+    // The root's overflow (hidden while a modal sheet is open) applies to the viewport, so
+    // it does not count: content cut off there is lost, not scrolled.
+    const insideClippingAncestor = (element: Element) => {
+      for (
+        let parent = element.parentElement;
+        parent && parent !== document.body && parent !== document.documentElement;
+        parent = parent.parentElement
+      ) {
+        if (getComputedStyle(parent).overflowX !== 'visible') {
+          return true;
+        }
+      }
+      return false;
+    };
+    const offenders: string[] = [];
+    for (const element of document.body.querySelectorAll('*')) {
+      const box = element.getBoundingClientRect();
+      if (box.width === 0 || box.height === 0 || intentional(element)) {
+        continue;
+      }
+      const style = getComputedStyle(element);
+      if (style.visibility === 'hidden') {
+        continue;
+      }
+      if (
+        (style.overflowX === 'auto' || style.overflowX === 'scroll') &&
+        element.scrollWidth > element.clientWidth + 1
+      ) {
+        offenders.push(`${describe(element)} scrolls sideways`);
+      }
+      if (box.right > width + 0.5 || box.left < -0.5) {
+        if (!insideClippingAncestor(element)) {
+          offenders.push(describe(element));
+        }
+      }
+    }
+    return offenders;
+  });
 }
 
 /**

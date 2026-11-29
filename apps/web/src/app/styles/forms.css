@@ -1,0 +1,196 @@
+/* Buttons and form controls. */
+
+/* ---------- Buttons ---------- */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--min-target);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  color: var(--color-text-on-accent);
+  font: inherit;
+  font-weight: 600;
+  line-height: var(--line-height-body-sm);
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--easing-standard),
+    border-color var(--duration-fast) var(--easing-standard);
+}
+
+.button:hover:not(:disabled) {
+  border-color: var(--color-accent-hover);
+  background: var(--color-accent-hover);
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.button-secondary {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.button-secondary:hover:not(:disabled) {
+  border-color: var(--color-text-muted);
+  background: var(--color-surface-sunken);
+}
+
+/* A data-losing action. The label always names it ("Delete reading"); colour only reinforces. */
+.button-danger {
+  border-color: var(--color-danger);
+  background: var(--color-danger);
+  color: var(--color-text-on-accent);
+}
+
+.button-danger:hover:not(:disabled) {
+  border-color: var(--color-text);
+  background: var(--color-danger);
+  text-decoration: underline;
+}
+
+.button-small {
+  min-height: 2.25rem;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-body-sm);
+}
+
+.icon-button {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--min-target);
+  height: var(--min-target);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.icon-button:hover {
+  background: var(--color-surface-sunken);
+  color: var(--color-text);
+}
+
+/* ---------- Forms ---------- */
+
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  margin-bottom: var(--space-4);
+}
+
+.field > label {
+  font-size: var(--font-size-body-sm);
+  font-weight: 600;
+}
+
+.field-hint {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-body-sm);
+  line-height: var(--line-height-body-sm);
+}
+
+.input,
+.select,
+.field input,
+.field select,
+.field textarea {
+  width: 100%;
+  min-height: var(--min-target);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+  color: var(--color-text);
+  font: inherit;
+  font-variant-numeric: var(--font-numeric);
+}
+
+.textarea,
+.field textarea {
+  min-height: 5rem;
+  resize: vertical;
+}
+
+.input:disabled,
+.select:disabled,
+.field input:disabled,
+.field select:disabled,
+.field textarea:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.input-measurement {
+  font-size: var(--font-size-title);
+  font-weight: 600;
+}
+
+.select-compact {
+  width: auto;
+  min-height: 2.5rem;
+  padding-block: var(--space-1);
+  font-size: var(--font-size-body-sm);
+}
+
+.checkbox-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--min-target);
+  margin-bottom: var(--space-2);
+  font-weight: 600;
+}
+
+.checkbox-field input {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--color-accent);
+}
+
+.measurement-grid,
+.field-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  gap: 0 var(--space-4);
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+@media (forced-colors: active) {
+  .button:disabled,
+  .input:disabled,
+  .select:disabled,
+  .field input:disabled,
+  .field select:disabled,
+  .field textarea:disabled {
+    border-color: GrayText;
+    color: GrayText;
+  }
+}

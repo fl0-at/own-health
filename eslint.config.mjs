@@ -3,7 +3,8 @@
 // Besides general correctness rules, this file enforces project rules that
 // must not depend on reviewers remembering them (see
 // .github/copilot-instructions.md): no opt-in caching, no remote fonts, no
-// web storage, and no server or Node code in the platform-neutral packages.
+// web storage, no browser dialogs, and no server or Node code in the
+// platform-neutral packages.
 //
 // eslint-config-next is not used: it bundles plugins that do not support
 // ESLint 10 yet. The Next.js and React Hooks plugins are configured directly.
@@ -18,6 +19,11 @@ const NO_OPT_IN_CACHING = {
   message:
     'Caching is forbidden: every response may contain per-user data. See docs/adr/0004 before proposing an exception.',
 };
+
+// Browser dialogs cannot be styled or tested reliably and block the page.
+const BROWSER_DIALOGS = ['alert', 'confirm', 'prompt'];
+const BROWSER_DIALOG_MESSAGE =
+  'Browser dialogs are forbidden. Use useConfirm() (ConfirmDialog) or a StatePanel; see docs/design-system.md.';
 
 const FORBIDDEN_EVERYWHERE = [
   {
@@ -127,11 +133,24 @@ export default tseslint.config(
       ...nextPlugin.configs['core-web-vitals'].rules,
       ...reactHooks.configs['recommended-latest'].rules,
       // Tokens and health data never go into web storage.
-      'no-restricted-globals': ['error', 'localStorage', 'sessionStorage', 'indexedDB'],
+      'no-restricted-globals': [
+        'error',
+        'localStorage',
+        'sessionStorage',
+        'indexedDB',
+        ...BROWSER_DIALOGS.map((name) => ({ name, message: BROWSER_DIALOG_MESSAGE })),
+      ],
       'no-restricted-properties': [
         'error',
         { object: 'window', property: 'localStorage', message: 'Web storage is forbidden.' },
         { object: 'window', property: 'sessionStorage', message: 'Web storage is forbidden.' },
+        ...['window', 'globalThis', 'self'].flatMap((object) =>
+          BROWSER_DIALOGS.map((property) => ({
+            object,
+            property,
+            message: BROWSER_DIALOG_MESSAGE,
+          })),
+        ),
       ],
     },
   },

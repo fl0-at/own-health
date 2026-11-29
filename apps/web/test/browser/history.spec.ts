@@ -322,8 +322,10 @@ test('a failed tracker setup is reported with Retry setup', async ({ browser }) 
     await page.getByLabel('Password').fill(account.password);
     await page.getByRole('button', { name: 'Sign in' }).click();
 
-    // The closed entry sheet renders its own copy; this is the page's.
-    const failure = page.locator('#main').getByTestId('tracker-setup-error');
+    // Only the page shows the failure; the closed entry sheet renders no duplicate.
+    const failure = page.getByTestId('tracker-setup-error');
+    await expect(failure).toHaveCount(1);
+    await expect(page.locator('#main').getByTestId('tracker-setup-error')).toHaveCount(1);
     await expect(failure).toHaveAttribute('role', 'alert');
     await expect(failure).toContainText('Blood-pressure setup is not ready');
     await expect(failure).toContainText('Blood-pressure setup failed. Retry.');

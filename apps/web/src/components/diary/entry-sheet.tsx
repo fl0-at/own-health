@@ -5,7 +5,11 @@ import { useDiary } from './diary-provider';
 import { EntryForm } from './entry-form';
 import { TrackerStatus } from './tracker-status';
 
-/** The entry form hosted in a Sheet (slide-over on desktop, bottom sheet on phones). */
+/**
+ * The entry form hosted in a Sheet (slide-over on desktop, bottom sheet on phones).
+ * Until the tracker is ready the open sheet explains why; while closed it
+ * renders no setup panel, because the page already shows one.
+ */
 export function EntrySheet() {
   const { sheetOpen, closeSheet, editing, trackerReady } = useDiary();
   return (
@@ -16,7 +20,7 @@ export function EntrySheet() {
       title={editing ? 'Edit reading' : 'Add a blood-pressure reading'}
       description="Measurements are saved exactly as entered."
     >
-      {trackerReady ? <EntryForm /> : <TrackerStatus />}
+      {trackerReady ? <EntryForm /> : sheetOpen ? <TrackerStatus /> : null}
     </Sheet>
   );
 }

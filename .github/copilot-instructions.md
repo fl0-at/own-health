@@ -14,6 +14,8 @@ Decisions are recorded in `docs/adr/`; add or amend an ADR when you change one.
 - `packages/contracts`: Zod request/response schemas and the generated OpenAPI document.
 - `packages/domain`: platform-neutral rules (decimals, time zones, tracker vocabulary).
 - `packages/database`: Prisma 7 schema, migrations and client factory. Server-only.
+- `packages/design-tokens`: platform-neutral design tokens; the web consumes them as CSS
+  variables, Android will import the same values (`docs/design-system.md`).
 - `infra`: Docker Compose (web, Caddy, PostgreSQL). `docs`: specification, ADRs, guides.
 - pnpm workspaces only. No extra monorepo tooling, microservices or queues.
 
@@ -49,6 +51,25 @@ Decisions are recorded in `docs/adr/`; add or amend an ADR when you change one.
 - Do not weaken a test, a type or a security check to make a build pass. Do not add
   placeholder endpoints or UI that imply an unfinished feature works.
 - Fixtures and tests use synthetic data only.
+
+## Web UI
+
+`docs/design-system.md` describes the tokens, components, chart and accessibility rules.
+
+- Confirmations use `useConfirm()` (`ConfirmDialog`). Never use `window.confirm`, `alert`
+  or `prompt`; ESLint forbids them.
+- Empty, error, expired-session and setup states use `StatePanel`. A failed load must
+  never look like an empty diary.
+- New components get a co-located CSS Module. `src/app/styles/*.css` holds only the
+  global base, shell, forms and tables layers; do not grow it for one component.
+- Use design tokens only (CSS variables from `@ownhealth/design-tokens`): no literal
+  colours, spacing, radii or shadows. Add a colour's contrast pair to
+  `CONTRAST_REQUIREMENTS` before using it.
+- No clinical colours, thresholds, target bands, diagnoses or advice, and colour never
+  carries meaning alone (shape, line style or text as well).
+- Navigation lists only features that exist; no placeholder items.
+- New pages and states are added to the walk in `test/browser/accessibility.spec.ts`
+  (axe in both themes, 320 px reflow).
 
 ## Dependencies
 

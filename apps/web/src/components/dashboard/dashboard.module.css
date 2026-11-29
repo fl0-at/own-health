@@ -44,16 +44,6 @@
   font-size: var(--font-size-body-sm);
 }
 
-.error {
-  margin-bottom: 0;
-}
-
-.errorActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
 .skeleton {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);

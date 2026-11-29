@@ -69,3 +69,35 @@
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
 }
+
+/* Forced colours: every series becomes the text colour, so marker shape (filled
+   triangle, hollow circle, filled diamond) and dash pattern carry the difference. */
+@media (forced-colors: active) {
+  .systolic,
+  .diastolic,
+  .pulse {
+    color: CanvasText;
+  }
+
+  .hollow {
+    fill: Canvas;
+  }
+
+  .grid :global(line) {
+    stroke: GrayText;
+  }
+
+  .axis :global(.recharts-cartesian-axis-line) {
+    stroke: CanvasText;
+  }
+
+  .axis :global(.recharts-cartesian-axis-tick-value),
+  .axis :global(text),
+  .unit {
+    fill: CanvasText;
+  }
+
+  .container :global(.recharts-surface:focus-visible) {
+    outline-color: Highlight;
+  }
+}

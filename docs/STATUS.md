@@ -52,10 +52,11 @@ a database table or the specification may suggest.
 - The root-layout comment documents the streamed-redirect behavior from ADR 0004; auth
   behavior is unchanged.
 
-### Web UI redesign (in progress)
+### Web UI redesign
 
 Visual and information-architecture change only: BP behaviour, API, schema and validation
-are unchanged.
+are unchanged. `docs/design-system.md` documents tokens, themes, contrast, components with
+their Android mirror, layout, chart conventions and accessibility rules.
 
 - `packages/design-tokens`: platform-neutral colours (dark and light), spacing, radii, type
   scale and elevation, emitted as CSS custom properties for the web. Dark-first, follows
@@ -88,7 +89,19 @@ are unchanged.
   Retry, expired-session and tracker-setup-failure states; error panels say that a failure
   is not an empty diary. In the entry sheet the action bar stays visible while fields scroll,
   so Save is reachable in a short viewport.
-- Not yet done: responsive/accessibility polish and documentation (checkpoint 4).
+- Consistent states: the dashboard error and the recent-readings error are `StatePanel`s
+  with Retry, and on an expired session every error panel (dashboard, recent readings,
+  history) links to sign in. The recent-readings card keeps rows it already shows when a
+  later page fails. The tracker setup-failure panel renders only where it is visible (the
+  page, or the open sheet), never as a hidden duplicate.
+- Accessibility: nothing animates under `prefers-reduced-motion: reduce`; under
+  `forced-colors: active` focus rings use `Highlight`, the current navigation item keeps a
+  border and underline, and chart markers stay distinct by shape and fill (series colours,
+  shadows and tinted fills are dropped by design); every page and state reflows at 320 px.
+- Global CSS is split into `src/app/styles/{base,shell,forms,tables}.css`, imported by
+  `globals.css`; dead classes were removed. Component styles are CSS Modules.
+- ESLint forbids `alert`, `confirm` and `prompt` (global and via `window`, `globalThis`,
+  `self`) in the web app.
 
 ### Deployment
 
@@ -99,7 +112,7 @@ are unchanged.
 
 ### Documentation and CI
 
-- README, BP diary guide, eight ADRs, threat model, implementation plan, operator guides
+- README, BP diary guide, design-system guide, nine ADRs, threat model, implementation plan, operator guides
   (first run, local HTTPS, database roles and migrations, backup and recovery), `.env.example`,
   agent instructions.
 - GitHub Actions workflow definition (`.github/workflows/ci.yml`) includes a disposable
@@ -230,6 +243,24 @@ and discard-draft dialogs; history error with Retry and expired session, never s
 empty; tracker setup failure with Retry setup; the entry sheet at 390×420; and axe scans of
 history, the open sheet, the three confirmation dialogs and the history error state
 (desktop and phone, dark and light) with no violations. `pnpm test:restore` was not re-run.
+
+### UI redesign, checkpoint 4 (2026-11-29, same host)
+
+`pnpm verify` (with `OWNHEALTH_SCREENSHOTS=checkpoint-4`): lint, formatting, types,
+boundaries; unit tests 242 passed (design tokens 107, domain 66, contracts 26, web 43);
+build and bundle check passed; bootstrap 18, database 55 and HTTP 88 passed. Browser: 57 of
+57 passed against the production build, nothing skipped (55 without the screenshot
+variable). New coverage in `test/browser/accessibility.spec.ts` walks every page and state
+(sign in and its failure, not found, tracker setup failure in page and sheet, empty and
+filled dashboard, no pulse, entry sheet, the three confirmation dialogs, edit sheet, date
+range panel, uncertain save, dashboard, recent-readings and history load failures, expired
+sessions on dashboard and history) and checks it for axe violations (desktop and phone,
+dark and light) and for horizontal overflow at 320 px: none found. It also checks that
+nothing animates under reduced motion (sheet, dialog, range panel, loading placeholders)
+and that focus rings, the current navigation item and chart marker shapes and mean-line
+dashes stay distinguishable under forced colours (desktop and phone). An ESLint probe
+confirmed that `alert`, `prompt`, `window.confirm` and `globalThis.confirm` are rejected.
+`pnpm test:compose`: 48 of 48 checks passed. `pnpm test:restore`: the restore drill passed.
 
 ## Not verified
 

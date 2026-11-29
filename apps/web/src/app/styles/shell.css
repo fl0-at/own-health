@@ -1,0 +1,547 @@
+/* App shell: top bar, navigation (sidebar, rail, bottom bar) and the sheet. */
+
+/* ---------- App shell ---------- */
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-title-sm);
+  font-weight: 700;
+  line-height: var(--line-height-title-sm);
+}
+
+.brand-mark {
+  flex: none;
+  color: var(--color-accent);
+}
+
+.app-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100dvh;
+}
+
+.sidebar {
+  display: none;
+}
+
+.app-column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.top-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  min-height: var(--top-bar-height);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.top-bar-brand {
+  order: 1;
+}
+
+.top-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  order: 2;
+  gap: var(--space-2);
+  min-width: 0;
+  margin-inline-start: auto;
+}
+
+/* Phone: the date range and the display time zone take a second row of the bar. */
+.top-bar-context {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  order: 3;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.top-bar-actions .error {
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-body-sm);
+}
+
+.account {
+  /* Below 64rem only visually hidden text remains; keep it out of the flex gaps. */
+  display: contents;
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-body-sm);
+}
+
+.add-reading-button {
+  display: none;
+}
+
+/* Phone: the bar keeps the brand mark only, and a long zone name is shortened
+   visually (the full name stays in the accessible text and in the entry form). */
+.top-bar-brand .brand-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.time-zone-chip {
+  min-width: 0;
+}
+
+.logout-button {
+  width: var(--min-target);
+  padding-inline: 0;
+}
+
+.logout-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.time-zone-chip > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-content {
+  width: 100%;
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-4)
+    calc(var(--bottom-nav-height) + var(--space-6) + env(safe-area-inset-bottom));
+}
+
+.page-header {
+  margin-bottom: var(--space-6);
+}
+
+.page-title {
+  font-size: var(--font-size-title);
+  font-weight: var(--font-weight-title);
+  line-height: var(--line-height-title);
+}
+
+.page-subtitle {
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+}
+
+/* Phone: the account e-mail stays available to assistive technology. */
+.account-identity {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Bottom navigation (phones). */
+.bottom-nav {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 20;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-2);
+}
+
+.bottom-nav-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  height: var(--bottom-nav-height);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bottom-nav-link,
+.bottom-nav-add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  padding: var(--space-1);
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  line-height: var(--line-height-caption);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.bottom-nav-link[aria-current='page'] {
+  color: var(--color-text);
+}
+
+/* The current destination is marked by shape (a pill behind the icon), not only colour. */
+.bottom-nav-link svg {
+  box-sizing: content-box;
+  padding: 2px var(--space-4);
+  border-radius: var(--radius-pill);
+}
+
+.bottom-nav-link[aria-current='page'] svg {
+  background: var(--color-accent-subtle);
+  color: var(--color-accent);
+}
+
+.bottom-nav-add {
+  color: var(--color-text);
+}
+
+.bottom-nav-add-icon {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: var(--color-text-on-accent);
+}
+
+/* Side navigation (rail on tablets, sidebar on desktops). */
+.nav-list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nav-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--min-target);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--easing-standard);
+}
+
+.nav-link:hover {
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.nav-link[aria-current='page'] {
+  background: var(--color-accent-subtle);
+  box-shadow: inset 3px 0 0 var(--color-accent);
+  color: var(--color-text);
+}
+
+@media (min-width: 40rem) {
+  .app-shell {
+    grid-template-columns: var(--rail-width) minmax(0, 1fr);
+  }
+
+  .sidebar {
+    display: block;
+    border-right: 1px solid var(--color-border);
+    background: var(--color-surface);
+  }
+
+  /* The aside spans the full page height (for its background); its content stays in view. */
+  .sidebar-inner {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    height: 100dvh;
+    padding: var(--space-4) var(--space-2);
+  }
+
+  .sidebar .brand {
+    justify-content: center;
+    min-height: var(--space-10);
+  }
+
+  .sidebar .brand-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .sidebar .nav-link {
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-1);
+    font-size: var(--font-size-caption);
+    line-height: var(--line-height-caption);
+    text-align: center;
+  }
+
+  .sidebar .nav-link[aria-current='page'] {
+    box-shadow: inset 0 -3px 0 var(--color-accent);
+  }
+
+  .top-bar {
+    flex-wrap: nowrap;
+    padding-inline: var(--space-6);
+  }
+
+  .top-bar-context {
+    flex: 0 1 auto;
+    order: 0;
+  }
+
+  .top-bar-actions {
+    flex: 0 1 auto;
+    order: 0;
+    column-gap: var(--space-3);
+  }
+
+  .top-bar-brand,
+  .bottom-nav {
+    display: none;
+  }
+
+  .add-reading-button {
+    display: inline-flex;
+  }
+
+  .time-zone-chip {
+    max-width: 12rem;
+  }
+
+  .app-content {
+    padding: var(--space-6);
+  }
+}
+
+@media (min-width: 64rem) {
+  .app-shell {
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  }
+
+  .sidebar-inner {
+    padding: var(--space-6) var(--space-4);
+  }
+
+  .sidebar .brand {
+    justify-content: flex-start;
+    padding-inline: var(--space-3);
+  }
+
+  .sidebar .brand-name {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .sidebar .nav-link {
+    flex-direction: row;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--font-size-body);
+    line-height: var(--line-height-body);
+    text-align: left;
+  }
+
+  .sidebar .nav-link[aria-current='page'] {
+    box-shadow: inset 3px 0 0 var(--color-accent);
+  }
+
+  .account {
+    display: block;
+    /* The only part of the bar that gives way: the range, zone and actions never shrink. */
+    flex: 0 1 auto;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .top-bar-context {
+    flex-shrink: 0;
+  }
+
+  .top-bar-actions {
+    flex: 0 1 auto;
+    flex-wrap: nowrap;
+  }
+
+  .top-bar-actions > :not(.account) {
+    flex-shrink: 0;
+  }
+
+  .logout-button {
+    width: auto;
+    padding-inline: var(--space-4);
+  }
+
+  .logout-label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .time-zone-chip {
+    max-width: 16rem;
+  }
+
+  .account-identity {
+    position: static;
+    display: inline;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .app-content {
+    padding: var(--space-8);
+  }
+}
+
+/* ---------- Sheet (native dialog) ---------- */
+
+.sheet {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: 92dvh;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-bottom: 0;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-3);
+}
+
+.sheet[open] {
+  display: flex;
+}
+
+.sheet::backdrop {
+  background: var(--color-overlay);
+}
+
+.sheet-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+}
+
+.sheet-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-4) var(--space-3) var(--space-6);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.sheet-title {
+  font-size: var(--font-size-title-sm);
+  font-weight: var(--font-weight-title-sm);
+  line-height: var(--line-height-title-sm);
+}
+
+.sheet-description {
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-body-sm);
+}
+
+.sheet-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-4) var(--space-6) calc(var(--space-6) + env(safe-area-inset-bottom));
+  overscroll-behavior: contain;
+}
+
+/* Save stays reachable when the visible height is short (for example with the
+   on-screen keyboard open): the fields scroll underneath the action bar. */
+.sheet-body .form-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-inline: calc(-1 * var(--space-6));
+  padding: var(--space-3) var(--space-6) calc(var(--space-3) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+@media (min-width: 40rem) {
+  .sheet {
+    inset: 0 0 0 auto;
+    width: min(var(--sheet-width), 100vw);
+    height: 100dvh;
+    max-height: none;
+    border: 0;
+    border-left: 1px solid var(--color-border);
+    border-radius: 0;
+  }
+}
+
+/* Forced colours drop the background pill and the inset bar that mark the current
+   destination; a border and an underline take their place. Canvas-coloured borders
+   on the other items keep the layout identical. */
+@media (forced-colors: active) {
+  .nav-link,
+  .bottom-nav-link svg {
+    border: 2px solid Canvas;
+  }
+
+  .nav-link[aria-current='page'],
+  .bottom-nav-link[aria-current='page'] svg {
+    border-color: Highlight;
+  }
+
+  .nav-link[aria-current='page'],
+  .bottom-nav-link[aria-current='page'] {
+    text-decoration: underline 2px;
+    text-underline-offset: 0.2em;
+  }
+
+  /* The filled circle behind the Add icon would vanish with its background. */
+  .bottom-nav-add-icon {
+    border: 2px solid ButtonText;
+  }
+}

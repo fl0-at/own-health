@@ -66,22 +66,24 @@ The database, including that account, is removed when the shell exits.
 
 ## Repository layout
 
-| Path                 | Contents                                                             |
-| -------------------- | -------------------------------------------------------------------- |
-| `apps/web`           | Next.js web UI, `/api/v1` Route Handlers, server services, admin CLI |
-| `apps/mobile`        | Placeholder for the Android app (not implemented)                    |
-| `packages/contracts` | API schemas (Zod) and the generated OpenAPI document                 |
-| `packages/domain`    | Platform-neutral measurement rules and fixtures                      |
-| `packages/database`  | Prisma schema, migrations and client factory (server-only)           |
-| `infra`              | Docker Compose, Dockerfiles, Caddy and PostgreSQL configuration      |
-| `docs`               | Specification, architecture decisions, threat model, operator guides |
-| `scripts`            | Verification and development helpers                                 |
+| Path                     | Contents                                                             |
+| ------------------------ | -------------------------------------------------------------------- |
+| `apps/web`               | Next.js web UI, `/api/v1` Route Handlers, server services, admin CLI |
+| `apps/mobile`            | Placeholder for the Android app (not implemented)                    |
+| `packages/contracts`     | API schemas (Zod) and the generated OpenAPI document                 |
+| `packages/domain`        | Platform-neutral measurement rules and fixtures                      |
+| `packages/design-tokens` | Platform-neutral design tokens (colours, spacing, type, elevation)   |
+| `packages/database`      | Prisma schema, migrations and client factory (server-only)           |
+| `infra`                  | Docker Compose, Dockerfiles, Caddy and PostgreSQL configuration      |
+| `docs`                   | Specification, architecture decisions, threat model, operator guides |
+| `scripts`                | Verification and development helpers                                 |
 
 ## Documentation
 
 - [`docs/SPEC.md`](docs/SPEC.md) — the specification; the source of truth
 - [`docs/STATUS.md`](docs/STATUS.md) — implemented, verified, deferred
 - [`docs/blood-pressure-diary.md`](docs/blood-pressure-diary.md) — using the BP diary and dashboard
+- [`docs/design-system.md`](docs/design-system.md) — tokens, themes, components, chart and accessibility rules
 - [`docs/implementation-plan.md`](docs/implementation-plan.md) — milestones and next steps
 - [`docs/adr/`](docs/adr) — architecture decisions and their consequences
 - [`docs/threat-model.md`](docs/threat-model.md) — threats, controls, residual risks

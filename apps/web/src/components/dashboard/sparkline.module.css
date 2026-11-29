@@ -63,3 +63,20 @@
   stroke-dasharray: 1.5 3;
   stroke-linecap: round;
 }
+
+/* Forced colours: one system colour; gaps stay visible as grey ticks. */
+@media (forced-colors: active) {
+  .bar {
+    fill: CanvasText;
+  }
+
+  .tick {
+    fill: GrayText;
+  }
+
+  .systolic,
+  .diastolic,
+  .pulse {
+    stroke: CanvasText;
+  }
+}

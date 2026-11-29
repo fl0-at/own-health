@@ -74,3 +74,15 @@
 .numeric {
   font-variant-numeric: var(--font-numeric);
 }
+
+@media (forced-colors: active) {
+  .systolic,
+  .diastolic,
+  .pulse {
+    color: CanvasText;
+  }
+
+  .hollow {
+    fill: Canvas;
+  }
+}

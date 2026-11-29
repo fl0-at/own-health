@@ -6,6 +6,8 @@ import { formatExactMean } from '@ownhealth/domain';
 import { useDiary } from '../diary/diary-provider';
 import { formatInstant, formatLocalDate } from '../format';
 import { useDisplay } from '../shell/display-provider';
+import { AlertIcon, LockIcon } from '../ui/icons';
+import { StatePanel } from '../ui/state-panel';
 import { StatusChip } from '../ui/status-chip';
 import { ChartCard } from './chart-card';
 import { ChartLegend, type LegendEntry } from './chart-legend';
@@ -304,26 +306,35 @@ export function Dashboard() {
           Summary
         </h2>
         {error ? (
-          <div className={`callout callout-error ${styles.error}`} role="alert">
-            <p className="callout-title">
-              {sessionExpired ? 'Session expired' : 'Dashboard unavailable'}
-            </p>
+          <StatePanel
+            tone="error"
+            testId="dashboard-error"
+            icon={sessionExpired ? <LockIcon /> : <AlertIcon />}
+            title={sessionExpired ? 'Session expired' : 'Dashboard unavailable'}
+            actions={
+              <>
+                <button className="button" type="button" onClick={retry}>
+                  Retry dashboard
+                </button>
+                {sessionExpired ? (
+                  <a
+                    className="button button-secondary"
+                    href="/login"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Open sign in in a new tab
+                  </a>
+                ) : null}
+              </>
+            }
+          >
             <p>{error}</p>
             <p>
               No figures are shown until the dashboard loads; this does not mean your diary is
               empty.
             </p>
-            <div className={styles.errorActions}>
-              {sessionExpired ? (
-                <a className="button" href="/login" target="_blank" rel="noreferrer">
-                  Open sign in in a new tab
-                </a>
-              ) : null}
-              <button className="button button-secondary" type="button" onClick={retry}>
-                Retry dashboard
-              </button>
-            </div>
-          </div>
+          </StatePanel>
         ) : null}
         {ready ? (
           <>

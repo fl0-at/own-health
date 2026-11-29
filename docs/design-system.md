@@ -1,0 +1,219 @@
+# OwnHealth design system
+
+The visual system of the web app, written so the Android app can reproduce it. It covers
+tokens, themes, contrast, the component vocabulary, layout and chart conventions. The
+code is the reference implementation:
+
+- `packages/design-tokens`: tokens
+- `apps/web/src/components/ui`, `dashboard`, `diary` and `shell`: components
+- `apps/web/src/app/styles`: global CSS
+
+## Principles
+
+1. **No clinical colour.** No colour means "normal", "elevated", "high" or anything else
+   about a measurement.
+   - There are no target bands, threshold lines, status colours, diagnoses or advice.
+   - The data-series colours are deliberately not red, amber or green.
+   - `danger` and `success` describe the outcome of an application action (a failed save,
+     a destructive button), never a reading, and always come with words.
+2. **Colour never carries meaning alone.** Every distinction made by colour is also made
+   by text, shape, line style, an icon or position.
+3. **A failure never looks like an empty diary.** Errors are separate designed states that
+   say so in words. They never show zeros or an empty list.
+4. **Measurements are shown exactly** as stored, with tabular numerals, and are never
+   rounded for display beyond what the API returns.
+5. **No third-party requests.** System fonts only, inline SVG icons, no CDNs.
+
+## Tokens
+
+`packages/design-tokens/src/tokens.ts` is the single source of truth. All lengths are
+unitless numbers in CSS pixels, which equal density-independent pixels (dp) on Android.
+
+| Group      | Tokens                                                                                                                                     |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Colour     | 23 roles per theme: surfaces, borders, text, accent, focus ring, action outcomes (danger, success), three data series, chart grid and axis |
+| Spacing    | 4 px grid: `0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64`                                                                                       |
+| Radius     | `sm 6`, `md 10`, `lg 16`, `xl 24`, `pill`                                                                                                  |
+| Type scale | `caption 12/16`, `bodySm 14/20`, `body 16/24`, `titleSm 18/24`, `title 22/28`, `display 32/40`, `kpi 40/44` (size/line height)             |
+| Font       | System stack; measurements use `tabular-nums`                                                                                              |
+| Elevation  | Levels 0–3, each with a web `box-shadow` and native `elevation`/shadow values                                                              |
+| Motion     | `durationFast 120 ms`, `durationBase 200 ms`, standard easing; both become 0 under reduced motion                                          |
+| Layout     | Breakpoints `tablet 640`, `desktop 1024`; sidebar 248, rail 88, top bar 64, bottom bar 64, sheet 448, content max 1280; touch target 44    |
+
+### Web
+
+- `pnpm --filter @ownhealth/design-tokens tokens` generates
+  `packages/design-tokens/generated/tokens.css`. A unit test fails when that file is
+  stale.
+- The generated file declares custom properties: `--color-*`, `--space-*`, `--radius-*`,
+  `--font-size-*`, `--shadow-*` (elevation) and `--duration-*`.
+- The root layout imports it before `app/globals.css`.
+- Styles use only these variables. Do not write literal colours, lengths that belong to
+  the scale, or shadows.
+- Media queries cannot read custom properties. They use the breakpoints as literals:
+  `40rem` and `64rem`.
+
+### Android (not implemented)
+
+React Native imports the same module: `import { themes, space, radius, typeScale,
+elevation, layout } from '@ownhealth/design-tokens'`.
+
+- Numbers are used as dp without conversion.
+- `themes[scheme]` is chosen from `useColorScheme()`, or from the stored per-device choice.
+- `elevation[n].native` maps to `elevation` on Android.
+- `typeScale` maps to `fontSize`/`lineHeight`/`fontWeight`.
+- `font.numericVariant` maps to `fontVariant: ['tabular-nums']`.
+- The CSS file and the web-only `elevation[n].web` strings are ignored.
+
+The package has no runtime dependencies and no DOM code, so it bundles unchanged.
+
+## Themes
+
+- Dark first, plus a light theme. With no explicit choice, the theme follows
+  `prefers-color-scheme`.
+- An explicit choice ("System theme", "Dark theme" or "Light theme" in the top bar) is stored in the
+  per-device `ownhealth-theme` cookie, which holds nothing else. Its attributes are `Path=/`,
+  `SameSite=Lax`, `Secure` under HTTPS, and a one-year `Max-Age`.
+- The cookie is server-rendered as `data-theme` on `<html>`, so there is no flash of the
+  wrong theme and no inline script under the nonce-based CSP.
+- See [ADR 0009](adr/0009-theme-preference-cookie.md). Android stores its own per-device
+  choice in platform preferences.
+
+## Contrast rules
+
+`CONTRAST_REQUIREMENTS` in `tokens.ts` lists every colour pair that is rendered together.
+Unit tests check each pair in both themes against WCAG 2.2 AA:
+
+- **Text: 4.5:1.** Body text, muted text, accent links, outcome text, axis labels, text on
+  the accent and danger buttons, and text on the subtle callout fills.
+- **Non-text: 3:1.** Strong borders (input outlines), the focus ring and the three
+  data-series colours, against every surface.
+
+The axe browser tests check the rendered result on every page and state, in both themes,
+on desktop and phone. A new colour pair is added to the list before it is used.
+
+Focus is always visible: a 2 px `--color-focus-ring` outline with an offset, never removed.
+
+## Accessibility rules
+
+- **Keyboard:** everything works without a mouse.
+  - The sheet and dialogs are native modal `<dialog>` elements, which trap focus, close
+    on Escape and return focus to their opener.
+  - A skip link leads to the main content.
+- **Touch targets:** at least 44 × 44 px on phones (`layout.minTarget`).
+- **Reduced motion:** under `prefers-reduced-motion: reduce`, duration tokens become 0 and
+  nothing animates. This covers the sheet, the dialog entrance and the loading
+  placeholders. Charts never animate.
+- **Forced colours (Windows contrast themes):**
+  - The focus ring uses `Highlight`.
+  - The current navigation item keeps a `Highlight` border and an underline.
+  - Chart markers and lines use `CanvasText`, and hollow markers stay hollow.
+  - Shapes and dash patterns, not colours, keep the series apart.
+  - Shadows, tinted fills and the series colours are dropped by design.
+- **Reflow:** every page and state works at 320 px wide without horizontal scrolling.
+  Only data tables scroll sideways, inside their own container.
+- **Text alternatives:**
+  - Charts have an accessible name and a full data table.
+  - Sparklines are `aria-hidden`, with a visually hidden sentence.
+  - Icons are decorative (`aria-hidden`) unless they are the only content of a control,
+    which then has an accessible name.
+
+## Layout and navigation
+
+| Width                | Navigation                                  | Top bar                                                   | Sheet                 |
+| -------------------- | ------------------------------------------- | --------------------------------------------------------- | --------------------- |
+| < 640 px (phone)     | Bottom bar: Dashboard, Add reading, History | Brand mark, date range, time zone, theme, sign out (icon) | Bottom sheet          |
+| 640–1023 px (tablet) | Narrow navigation rail                      | Date range, time zone, Add reading, theme, sign out       | Right-hand slide-over |
+| ≥ 1024 px (desktop)  | Sidebar with brand, links and account       | As tablet                                                 | Right-hand slide-over |
+
+- Navigation lists only features that exist: Dashboard and History. Add reading is an
+  action that opens the entry sheet, not a page.
+- No placeholder items. A new destination is added only together with the feature.
+- The current destination has `aria-current="page"` and is marked by more than colour:
+  - a filled pill behind the icon in the bottom bar;
+  - a tinted fill with an inset accent bar in the rail and sidebar;
+  - in forced colours, a `Highlight` border and an underline.
+- One active date range and display time zone (`DisplayProvider`) are shared by the
+  dashboard, both charts, recent readings and history. The range resets on a full reload
+  and is never persisted.
+- Content is limited to `contentMaxWidth`.
+- KPI cards fill an auto-fit grid of columns at least 14 rem wide, so there are one to four
+  per row.
+- On desktop the BP chart sits beside the recent-readings card (2 : 1). Everything else
+  stacks in a single column.
+
+## Chart conventions
+
+| Series    | Unit | Marker          | Mean line | Colour token      |
+| --------- | ---- | --------------- | --------- | ----------------- |
+| Systolic  | mmHg | filled triangle | dashed    | `seriesSystolic`  |
+| Diastolic | mmHg | hollow circle   | dotted    | `seriesDiastolic` |
+| Pulse     | bpm  | filled diamond  | dashed    | `seriesPulse`     |
+
+`components/dashboard/chart-series.ts` is the table the Android app mirrors.
+
+- Blood pressure and pulse are separate charts, because they have different units.
+- **Points only, never connecting lines.** Nothing is interpolated across missing days.
+- **The x-axis spans the full selected date range**, so gaps stay visible.
+- **Raw versus daily:**
+  - Short ranges plot individual readings; long ranges plot daily averages, as the API
+    decides.
+  - A `StatusChip` names which one ("Individual readings" or "Daily averages"), and the
+    table and tooltip say the same.
+- **Means:**
+  - A mean is drawn as a horizontal reference line only when there are at least two values.
+  - The legend states the exact mean, unit and sample count in text.
+  - A single reading shows its marker and no mean line.
+- **The legend is HTML text** that names the marker shape and line style in words. The
+  swatches only repeat it.
+- **No pulse:** the pulse card says "No pulse readings in this range." and draws no chart.
+- **Accessible table:** every chart has an expandable table with the same values. The SVG
+  itself has an accessible name that points to the table.
+- **Sparklines:**
+  - Count and day sparklines are bars per day; a missing day is a baseline tick, not
+    nothing.
+  - Value sparklines use round and square markers with dashed and dotted means.
+  - All are `aria-hidden` and paired with a text summary.
+- **Forbidden:** threshold or target lines, shaded bands, and colour changes by value.
+
+## Component inventory
+
+Web components are in `apps/web/src/components`. New components use a co-located CSS
+Module and tokens only.
+
+| Component                                                             | Purpose                                                   | Props (key)                                                                                         | States                                                                | Accessibility                                                                                                                             | Android mirror                                                                                                         |
+| --------------------------------------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `KpiCard` (`dashboard/kpi-card.tsx`)                                  | One key figure with detail and optional trend             | `label`, `value`, `unit?`, `children?` (detail lines), `trend?` (Sparkline), `emphasis?`, `testId?` | value; "No readings in this range" text when there is nothing to show | Label precedes value in reading order; tabular numerals; trend is `aria-hidden` with a text equivalent                                    | Card `View` with `Text` label, large value, detail lines; same order; `accessibilityLabel` combines label, value, unit |
+| `Sparkline` (`dashboard/sparkline.tsx`)                               | Small trend context inside a KPI card                     | `kind: 'bars' \| 'presence' \| 'points'`, `values` or `series`, `summary`                           | gaps for missing days                                                 | `aria-hidden` SVG + visually hidden `summary`; shape, not colour, distinguishes series                                                    | `react-native-svg` drawing marked `importantForAccessibility="no-hide-descendants"`; summary in the card's label       |
+| `ChartCard` (`dashboard/chart-card.tsx`)                              | Frame for one chart: title, status chip, guide, legend    | `title`, `status?`, `description?`, `legend?`, `children`, `className?`                             | chart; designed empty text                                            | Section with heading; description only when a chart is drawn                                                                              | Card with header row (title + chip), body, legend below                                                                |
+| `MeasurementChart` (`dashboard/measurement-chart.tsx`)                | Scatter chart over the full range (Recharts)              | `data`, `axis`, `series`, `means`, `mode`, `timeZone`, `unit`, `height`, `label`                    | raw or daily; single point; no data                                   | `role="img"` with an `aria-label`; the data table is the text equivalent; no animation                                                    | Native SVG chart with the same marker/dash table; never assume web chart code runs on Android (SPEC §3.3)              |
+| `ChartLegend` (`dashboard/chart-legend.tsx`)                          | Text legend naming markers, lines and exact means         | `entries: { series, mean }[]`                                                                       | with or without mean                                                  | List labelled "Chart legend"; swatches `aria-hidden`                                                                                      | Row of text items with small SVG swatches                                                                              |
+| `DataTable` (`dashboard/data-table.tsx`)                              | Accessible table of the plotted values                    | `dashboard`                                                                                         | raw or daily columns                                                  | `<details>` disclosure, real `<table>` with caption and headers; scrolls inside `.table-scroll`                                           | Expandable list of rows with the same columns, readable by TalkBack                                                    |
+| `RecentReadingsCard` (`dashboard/recent-readings-card.tsx`)           | Latest few readings, link to history                      | `className?`                                                                                        | loading, empty in range, error (StatePanel), expired                  | Read-only rows, no actions; link "View all readings" to `/history`                                                                        | Card with `ReadingRow`s and a link button to History                                                                   |
+| `ReadingRow` (`diary/reading-row.tsx`)                                | One reading: values, pulse, date and time, details        | `entry`, `timeZone`, `details?`, `actions?`                                                         | compact (dashboard) or with actions (history)                         | Values first; actions' accessible names include values, date and time                                                                     | List item; actions as 44 dp buttons (or swipe actions that also exist as buttons)                                      |
+| `EditReadingButton` / `DeleteReadingButton` (`diary/reading-row.tsx`) | Row actions                                               | `entry`, `timeZone`, `disabled`, `onClick`                                                          | enabled, disabled                                                     | ≥ 44 px; icon + short verb; name such as "Delete 128/82 mmHg from …"                                                                      | Buttons with the same `accessibilityLabel`                                                                             |
+| `StatusChip` (`ui/status-chip.tsx`)                                   | Neutral label for what the data is ("Daily averages")     | `children`, `icon?`                                                                                 | one neutral style only                                                | Text carries the meaning; no colour variants by design                                                                                    | Small pill `Text`, one style                                                                                           |
+| `StatePanel` (`ui/state-panel.tsx`)                                   | Designed empty, error, expired-session and setup states   | `tone?: 'neutral' \| 'error'`, `title`, `children?`, `actions?`, `icon?`, `testId?`                 | neutral, error                                                        | `error` tone has `role="alert"`; title says what happened; error body says it is not an empty diary; Retry and sign-in actions            | Centered panel component with the same tones, wording and actions                                                      |
+| `ConfirmDialog` + `useConfirm()` (`ui/confirm-dialog.tsx`)            | Every confirmation (discard, delete, storage-limit value) | `useConfirm()({ title, body, confirmLabel, cancelLabel, destructive? })` → `Promise<boolean>`       | open, settled                                                         | Native modal `<dialog role="alertdialog">`; safe button has initial focus; Escape cancels; focus returns; confirm button names the action | Modal dialog (`Modal` or Material dialog) with the safe choice focused, back button cancels                            |
+| `Sheet` (`ui/sheet.tsx`)                                              | Modal panel for the entry form                            | `open`, `onClose`, `titleId`, `title`, `description?`, `children`                                   | closed, open                                                          | Native modal `<dialog>`; Escape and Close button; fields scroll while the action bar stays visible                                        | Bottom sheet on phones; full-screen modal on small heights                                                             |
+| `SideNav` / `BottomNav` (`shell/navigation.tsx`)                      | Primary navigation                                        | none                                                                                                | current item                                                          | `nav` landmarks named "Main"; `aria-current="page"`; current item marked by fill and, in forced colours, border and underline             | Bottom navigation bar with Dashboard, Add reading, History                                                             |
+| `DateRangeSelector` (`shell/date-range-selector.tsx`)                 | Active date range (presets and custom)                    | none (uses `DisplayProvider`)                                                                       | preset, custom, invalid custom                                        | Disclosure panel; Escape closes; invalid dates set `aria-invalid` and show an error in text                                               | Top-app-bar action opening a picker sheet                                                                              |
+| `TimeZoneChip` / `AddReadingButton` (`shell/top-bar-actions.tsx`)     | Display time zone; primary add action                     | none                                                                                                | —                                                                     | Chip text is the zone; Add reading is a labelled button                                                                                   | Top-bar text and a floating or bar action button                                                                       |
+| `ThemeSelect` (`theme-select.tsx`)                                    | System, dark or light                                     | `initial`                                                                                           | —                                                                     | Labelled native `<select>`                                                                                                                | The same three choices, stored only in platform preferences (ADR 0009)                                                 |
+
+Shared icons are inline SVGs in `ui/icons.tsx`: decorative, `aria-hidden`, and stroked
+with `currentColor`.
+
+## Rules for contributors
+
+- Confirm with `useConfirm()` (`ConfirmDialog`). Never use `window.confirm`, `alert` or
+  `prompt`; ESLint forbids them.
+- Render empty, error, expired-session and setup states with `StatePanel`. An error must
+  never look like an empty diary.
+- New components get a co-located CSS Module. `app/styles/*.css` holds only the base,
+  shell, forms and tables layers.
+- Use tokens only. Add a token, and its contrast pair if it is a colour, before using a new
+  value.
+- No clinical colours, thresholds or bands, and no meaning carried by colour alone.
+- Test new states with the axe, reflow, reduced-motion and forced-colours checks in
+  `apps/web/test/browser/accessibility.spec.ts`.

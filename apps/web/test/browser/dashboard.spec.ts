@@ -1,7 +1,12 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-import { closeBrowserTestDb, createBrowserAccount, type BrowserAccount } from './support/accounts';
+import {
+  closeBrowserTestDb,
+  createBrowserAccount,
+  expireBrowserSessions,
+  type BrowserAccount,
+} from './support/accounts';
 import { seed, utcDaysAgo, type SeedReading } from './support/seed';
 import { choosePreset, newIsolatedContext, signIn } from './support/ui';
 
@@ -268,6 +273,62 @@ test('a failed load is reported as an error, never as an empty diary', async ({ 
     await alert.getByRole('button', { name: 'Retry dashboard' }).click();
     await expect(page.getByTestId('dashboard-reading-count')).toHaveText('1');
     await expect(alert).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
+
+test('a failed recent-readings load is an error with Retry, never an empty card', async ({
+  browser,
+}) => {
+  const account = await createBrowserAccount('dash-recent-error');
+  const context = await newIsolatedContext(browser, { viewport: DESKTOP, timeZone: 'UTC' });
+  const page = await context.newPage();
+  try {
+    await signInWith(page, account, [
+      { occurredAt: utcDaysAgo(2, 8), systolic: 120, diastolic: 80, pulse: 60 },
+    ]);
+    await page.route('**/api/v1/entries?**', (route) =>
+      route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }),
+    );
+    await choosePreset(page, 7);
+    const recent = page.getByRole('region', { name: 'Recent readings', exact: true });
+    const error = recent.getByTestId('recent-readings-error');
+    await expect(error).toHaveAttribute('role', 'alert');
+    await expect(error).toContainText('Recent readings unavailable');
+    await expect(error).toContainText('this does not mean your diary is empty');
+    await expect(recent.getByText('Nothing recorded in this range yet.')).toHaveCount(0);
+
+    await page.unroute('**/api/v1/entries?**');
+    await error.getByRole('button', { name: 'Retry recent readings' }).click();
+    await expect(error).toHaveCount(0);
+    await expect(recent.getByRole('listitem').filter({ hasText: '120/80 mmHg' })).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
+test('an expired session offers sign in on every dashboard error', async ({ browser }) => {
+  const account = await createBrowserAccount('dash-expired');
+  const context = await newIsolatedContext(browser, { viewport: DESKTOP, timeZone: 'UTC' });
+  const page = await context.newPage();
+  try {
+    await signInWith(page, account, [
+      { occurredAt: utcDaysAgo(2, 8), systolic: 120, diastolic: 80, pulse: 60 },
+    ]);
+    await expireBrowserSessions(account.id);
+    await choosePreset(page, 7);
+
+    for (const testId of ['dashboard-error', 'recent-readings-error']) {
+      const panel = page.getByTestId(testId);
+      await expect(panel).toContainText('Session expired');
+      await expect(panel).toContainText('this does not mean your diary is empty');
+      await expect(panel.getByRole('link', { name: 'Open sign in in a new tab' })).toHaveAttribute(
+        'href',
+        '/login',
+      );
+    }
+    await expect(page.getByTestId('dashboard-reading-count')).toHaveCount(0);
   } finally {
     await context.close();
   }
