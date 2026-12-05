@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-11-29, after milestone 2a verification.
+Last updated: 2026-12-05, during milestone 2b checkpoint 1.
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
@@ -350,6 +350,48 @@ reprovisioning and role-privilege checks. Expected rejection cases print errors 
 drill. The seeded upgrade verifies multiple owners, nulls, versions, session identifiers,
 exact timestamps and both occurrences of a repeated DST hour; existing tombstones are
 scrubbed.
+
+### Milestone 2b checkpoint 1, implemented and verified (2026-12-05)
+
+The plan and draft registry ADR describe the approved multi-tracker architecture. Shared
+domain code includes kind metadata, normalized payload validation, exact input bounds,
+and per-kind aggregation with synthetic fixtures. An exhaustive web registry exposes only
+the BP renderers and the BP kind adapter.
+
+The diary flows are in a framework-independent `DiaryMachine`
+(`components/diary/diary-machine.ts`): create, update, delete, uncertain-save
+reconciliation, version conflict, current-version loading and discard confirmation.
+`DiaryProvider` is a thin React binding with an unchanged context API. The machine is
+parameterised by the `KindAdapter` contract defined in the same module. BP conversion, validation, payload
+construction and messages live only in `blood-pressure-adapter.ts`, and BP is the only
+exposed adapter. The tracker directory loads from `GET /api/v1/trackers`, and the
+selected tracker is held in machine state.
+
+Pending envelopes and in-flight locks are keyed by tracker and entry. The form draft
+stays single and belongs to one draft tracker. Switching trackers (`selectTracker`) or
+editing another tracker's entry requires the existing discard confirmation. An uncertain
+or in-flight draft keeps its tracker and is not discarded. An internal draft-free
+`recordEntry` path, intended for future one-tap events, locks only its own envelope and
+retries uncertain creates with the identical envelope. No new UI, navigation or tracker
+was added.
+
+Unit tests pin current BP behaviour: create, update, delete, uncertain create and update,
+identical retry, reconciliation, ID and version conflicts, current-version loading,
+discard, session expiry and setup failure. Fake count-adapter tests show the following:
+
+- a pending uncertain or in-flight BP save does not block another tracker's create or
+  delete;
+- a same-entry envelope blocks without sending a request;
+- tracker switching and cross-tracker editing confirm discard;
+- an uncertain draft cannot be switched away.
+
+`pnpm verify` passed: 310 unit tests (web 86, domain 81, contracts 36, tokens 107),
+18 bootstrap, 62 database, 98 HTTP and 58 Chromium tests, including the unchanged BP
+regression and accessibility suites. Production-build screenshots are in
+`apps/web/screenshots/milestone-2b-a-r4`. Compared with checkpoint 4, the desktop and
+phone dashboard and desktop entry sheet show no layout or text change. Only dates and the
+seeded reading count differ because the synthetic seed follows the run date. Compose and
+restore gates are scheduled after checkpoint 4 of milestone 2b and were not run here.
 
 ### Open decisions (SPEC §17.7)
 

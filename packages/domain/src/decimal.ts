@@ -75,3 +75,31 @@ export function compareDecimal(a: DecimalString, b: DecimalString): number {
   const right = toScaledBigInt(b);
   return left < right ? -1 : left > right ? 1 : 0;
 }
+
+/** Whether a validated measurement lies outside its configured, non-clinical bounds. */
+export function isOutsideInputBounds(
+  input: string,
+  minimum: string | null,
+  maximum: string | null,
+): boolean {
+  const value = parseDecimal(input);
+  if (!value.ok) throw new TypeError('Invalid measurement value.');
+  const min = minimum === null ? null : parseDecimal(minimum);
+  const max = maximum === null ? null : parseDecimal(maximum);
+  if ((min !== null && !min.ok) || (max !== null && !max.ok)) {
+    throw new TypeError('Invalid tracker bound.');
+  }
+  if (
+    min !== null &&
+    min.ok &&
+    max !== null &&
+    max.ok &&
+    compareDecimal(min.value, max.value) > 0
+  ) {
+    throw new RangeError('Tracker minimum exceeds maximum.');
+  }
+  return (
+    (min !== null && min.ok && compareDecimal(value.value, min.value) < 0) ||
+    (max !== null && max.ok && compareDecimal(value.value, max.value) > 0)
+  );
+}

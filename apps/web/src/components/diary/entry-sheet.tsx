@@ -2,8 +2,10 @@
 
 import { Sheet } from '../ui/sheet';
 import { useDiary } from './diary-provider';
-import { EntryForm } from './entry-form';
 import { TrackerStatus } from './tracker-status';
+import { TRACKER_WEB_REGISTRY } from './tracker-registry';
+
+const BloodPressureForm = TRACKER_WEB_REGISTRY.blood_pressure.form;
 
 /**
  * The entry form hosted in a Sheet (slide-over on desktop, bottom sheet on phones).
@@ -20,7 +22,7 @@ export function EntrySheet() {
       title={editing ? 'Edit reading' : 'Add a blood-pressure reading'}
       description="Measurements are saved exactly as entered."
     >
-      {trackerReady ? <EntryForm /> : sheetOpen ? <TrackerStatus /> : null}
+      {trackerReady ? <BloodPressureForm /> : sheetOpen ? <TrackerStatus /> : null}
     </Sheet>
   );
 }

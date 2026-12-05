@@ -38,11 +38,35 @@ documentation.
 ### 2b. UI generalisation
 
 - **Dependencies:** Milestone 2a.
-- **ADRs:** None planned; capture any security-relevant decision in the relevant ADR.
-- **Exit criteria:** Tracker registry, generic entry rows, add chooser, tracker-aware
-  dashboard/history and per-type chart/KPI components work with BP; accessible tables
-  and existing BP behavior remain correct; browser tests cover the generalized flows;
-  final gate passes.
+- **ADRs:** A draft registry ADR, using an unreserved number, defines the shared rules
+  and web renderer boundary. Reconcile ADR 0010's status with milestone 2a verification.
+- **Architecture:** Kind metadata, validation, KPI definitions and aggregation rules
+  live in a platform-neutral shared package; web renderers remain in the web app. BP
+  retains its existing dashboard endpoint and behavior. Individual values display exactly
+  as stored; configured display precision applies to aggregates and chart ticks. Icons
+  are local inline SVGs, with a default per kind and built-in overrides.
+- **Overview:** One owner-scoped batched endpoint returns summaries of all active trackers,
+  not one request per tracker. Sort built-ins first, then by creation time with an
+  identifier tie-break. Archived trackers are excluded from the overview and chooser,
+  but remain available in the history filter.
+- **Client state:** Keep one form draft, with uncertain mutation envelopes locked by
+  tracker and entry. A future one-tap event for another tracker must be able to proceed
+  while a save is uncertain. Preserve retry, reconciliation, conflict and discard flows.
+- **Checkpoints:**
+  1. Generalise the registry and provider without a visible BP change.
+  2. Add cross-tracker history and the add flow.
+  3. Add the batched overview API, generic aggregation and tracker detail pages.
+  4. Add generic charts/KPIs, accessibility coverage and documentation.
+- **Checkpoint 1 status:** Done. Shared kind rules, the exhaustive web registry, a
+  framework-independent diary machine parameterised by kind adapters (BP only), the
+  tracker directory and selection state, per-envelope locks and cross-tracker discard
+  confirmation are implemented and unit-tested. `pnpm verify` passed with no visible BP
+  change. Checkpoint 2 has not started.
+- **Exit criteria:** Each checkpoint has focused verification and production-build
+  screenshots. Tests cover multiple detail pages and verify that changing the range
+  refetches only the visible page. After checkpoint 4, `pnpm verify`, `pnpm test:compose`
+  and `pnpm test:restore` pass. Missing-day gap versus zero remains open for the
+  cigarettes/coffee ADR; missing observations are never silently treated as zero.
 
 ### 2c. Settings and profile
 

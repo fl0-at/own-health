@@ -1,6 +1,7 @@
 # ADR 0010: Generic entries and shared mutation core
 
-Status: draft; milestone 2a is in progress.
+Status: accepted; milestone 2a was implemented and verified on 2026-11-29
+(see `docs/STATUS.md`).
 
 ## Context
 
@@ -9,7 +10,7 @@ optimistic concurrency and a shared mutation path. ADR 0005 chose typed
 columns. Receipts must not retain health payloads. Period-count allocation
 and mood labels and aggregation remain open under SPEC §17.7.
 
-## Proposed decision
+## Decision
 
 Retain the common `entries` table and typed columns from ADR 0005. The
 supported value shapes in 2a are blood pressure, numeric, count events and

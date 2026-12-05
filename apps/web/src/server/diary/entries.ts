@@ -10,11 +10,11 @@ import {
 } from '@ownhealth/contracts';
 import { Prisma, type PrismaClient } from '@ownhealth/database';
 import {
-  compareDecimal,
+  assertTrackerValues,
   getLocalDateRange,
+  isOutsideInputBounds,
   isSupportedTimeZone,
   LocalTimeError,
-  parseDecimal,
   resolveLocalDateTime,
 } from '@ownhealth/domain';
 import * as z from 'zod';
@@ -168,15 +168,11 @@ function checkBounds(tracker: TrackerRow, payload: NonNullable<EntryMutation['pa
       : String(
           payload.data.kind === 'count' ? payload.data.values.count : payload.data.values.seconds,
         );
-  const value = parseDecimal(raw);
-  if (!value.ok) throw new Error('Validated entry value is not a decimal.');
-  const outside = [tracker.inputMin, tracker.inputMax].some((bound, index) => {
-    if (bound === null) return false;
-    const parsed = parseDecimal(bound.toFixed());
-    if (!parsed.ok) throw new Error('Stored tracker bound is not a decimal.');
-    const comparison = compareDecimal(value.value, parsed.value);
-    return index === 0 ? comparison < 0 : comparison > 0;
-  });
+  const outside = isOutsideInputBounds(
+    raw,
+    tracker.inputMin?.toFixed() ?? null,
+    tracker.inputMax?.toFixed() ?? null,
+  );
   if (outside && !payload.confirmUnusualValue) {
     throw new DiaryServiceError('unusual_value_confirmation_required', 400);
   }
@@ -222,7 +218,10 @@ export async function mutateEntry(
       if (input.payload && input.payload.data.kind !== tracker.kind) {
         throw new DiaryServiceError('invalid_request', 400);
       }
-      if (input.payload) checkBounds(tracker, input.payload);
+      if (input.payload) {
+        assertTrackerValues(tracker.kind, input.payload.data);
+        checkBounds(tracker, input.payload);
+      }
 
       let result: MutationResult;
       if (input.operation === 'create') {

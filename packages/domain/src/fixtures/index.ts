@@ -38,3 +38,36 @@ export const INVALID_DECIMAL_FIXTURES: readonly string[] = [
   '0.0000001',
   '--1',
 ];
+
+export const TRACKER_VALUE_FIXTURES = {
+  blood_pressure: [
+    {
+      kind: 'blood_pressure',
+      schemaVersion: 1,
+      values: { systolicMmhg: 120, diastolicMmhg: 80, pulseBpm: 60, arm: null, posture: null },
+    },
+    {
+      kind: 'blood_pressure',
+      schemaVersion: 1,
+      values: {
+        systolicMmhg: 130,
+        diastolicMmhg: 84,
+        pulseBpm: null,
+        arm: 'left',
+        posture: 'sitting',
+      },
+    },
+  ],
+  numeric: [
+    { kind: 'numeric', schemaVersion: 1, values: { value: '-0.000001' } },
+    { kind: 'numeric', schemaVersion: 1, values: { value: '999999999999.999999' } },
+  ],
+  count: [
+    { kind: 'count', schemaVersion: 1, values: { count: 0 } },
+    { kind: 'count', schemaVersion: 1, values: { count: 2147483647 } },
+  ],
+  duration: [
+    { kind: 'duration', schemaVersion: 1, values: { seconds: 2147483647 } },
+    { kind: 'duration', schemaVersion: 1, values: { seconds: 2147483647 } },
+  ],
+} as const;

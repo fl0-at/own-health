@@ -8,6 +8,25 @@
 export const TRACKER_KINDS = ['blood_pressure', 'numeric', 'count', 'duration'] as const;
 export type TrackerKind = (typeof TRACKER_KINDS)[number];
 
+export const TRACKER_KIND_RULES = {
+  blood_pressure: {
+    kpis: ['latest', 'mean', 'count', 'days'] as const,
+    aggregation: 'measurement_mean',
+  },
+  numeric: {
+    kpis: ['latest', 'count', 'mean', 'minimum', 'maximum'] as const,
+    aggregation: 'measurement_mean',
+  },
+  count: { kpis: ['total', 'count'] as const, aggregation: 'daily_total' },
+  duration: { kpis: ['total', 'count'] as const, aggregation: 'daily_total' },
+} as const satisfies Record<
+  TrackerKind,
+  {
+    readonly kpis: readonly string[];
+    readonly aggregation: 'measurement_mean' | 'daily_total';
+  }
+>;
+
 export const BUILTIN_TRACKER_KEYS = [
   'blood_pressure',
   'cigarettes',
