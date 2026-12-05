@@ -1,10 +1,38 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import pg from 'pg';
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const [operation, ownerId, bloodPressureTrackerId] = process.argv.slice(2);
 const databaseUrl = process.env['DATABASE_URL'];
+const rolePrivilegeMatrix = JSON.parse(
+  readFileSync(
+    path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      '../../../../infra/postgres/role-privileges.matrix.json',
+    ),
+    'utf8',
+  ),
+);
+const tablePrivileges = [
+  'SELECT',
+  'INSERT',
+  'UPDATE',
+  'DELETE',
+  'TRUNCATE',
+  'REFERENCES',
+  'TRIGGER',
+];
+const optionalRolePrivilegeMatrix = {
+  backup_upgrade_probe: {
+    ownhealth_migrator: tablePrivileges,
+    ownhealth_app: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
+    ownhealth_backup: ['SELECT'],
+  },
+};
 
 if (!databaseUrl) {
   process.stderr.write('Restore drill database URL is missing.\n');
@@ -129,28 +157,44 @@ async function assertRuntimeBoundaries() {
       () => null,
       (reason) => reason,
     );
-    if (!error && sql.startsWith('CREATE TABLE')) {
-      await client.query('DROP TABLE public.restore_drill_ddl_probe');
-    }
     if (!error || error.code !== '42501') {
       throw new Error('Runtime role database boundary check failed.');
     }
-    for (const table of ['mutation_identities', 'mutation_receipts', 'tracker_mutation_receipts']) {
-      for (const [privilege, expected] of [
-        ['SELECT', true],
-        ['INSERT', true],
-        ['UPDATE', false],
-        ['DELETE', false],
-        ['TRUNCATE', false],
-        ['REFERENCES', false],
-        ['TRIGGER', false],
-      ]) {
-        const { rows } = await client.query(
-          'SELECT has_table_privilege(current_user, $1, $2) AS allowed',
-          [table, privilege],
-        );
-        if (rows[0].allowed !== expected)
-          throw new Error('Runtime receipt privilege boundary check failed.');
+  }
+
+  const { rows: tableRows } = await client.query(
+    `SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename`,
+  );
+  const actualTables = tableRows.map((row) => row.tablename);
+  const expectedTables = new Set(Object.keys(rolePrivilegeMatrix));
+  const optionalTables = new Set(Object.keys(optionalRolePrivilegeMatrix));
+  const unexpectedTables = actualTables.filter(
+    (table) => !expectedTables.has(table) && !optionalTables.has(table),
+  );
+  if (unexpectedTables.length > 0) {
+    throw new Error('Role-privilege matrix table list is out of sync with the database schema.');
+  }
+  const missingTables = [...expectedTables].filter((table) => !actualTables.includes(table));
+  if (missingTables.length > 0) {
+    throw new Error('Role-privilege matrix table list is out of sync with the database schema.');
+  }
+
+  for (const table of actualTables) {
+    const expectedByRole = rolePrivilegeMatrix[table] ?? optionalRolePrivilegeMatrix[table];
+    for (const role of ['ownhealth_migrator', 'ownhealth_app', 'ownhealth_backup']) {
+      if (!Array.isArray(expectedByRole?.[role])) {
+        throw new Error(`Missing privilege matrix entry for ${table}:${role}.`);
+      }
+      const expected = new Set(expectedByRole[role]);
+      for (const privilege of tablePrivileges) {
+        const { rows } = await client.query('SELECT has_table_privilege($1, $2, $3) AS allowed', [
+          role,
+          `public.${table}`,
+          privilege,
+        ]);
+        if (rows[0].allowed !== expected.has(privilege)) {
+          throw new Error(`Role privilege mismatch for ${role} on ${table} (${privilege}).`);
+        }
       }
     }
   }

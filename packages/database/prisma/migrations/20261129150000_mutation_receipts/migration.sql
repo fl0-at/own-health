@@ -107,9 +107,8 @@ CREATE TABLE "tracker_mutation_receipts" (
   CONSTRAINT "tracker_mutation_receipts_digest_check" CHECK ("request_digest" ~ '^[0-9a-f]{64}$')
 );
 
--- Default privileges grant DML to the app; receipt data is append-only.
-REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON
-  "mutation_identities", "mutation_receipts", "tracker_mutation_receipts" FROM ownhealth_app;
+-- Role grants and revokes are applied centrally by
+-- infra/postgres/initdb/20-ownhealth-role-privileges.sql.
 
 CREATE FUNCTION ownhealth_check_receipt_kind() RETURNS trigger
 LANGUAGE plpgsql AS $$

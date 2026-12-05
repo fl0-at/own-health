@@ -3,7 +3,10 @@
 ## Roles
 
 The first start of the database container creates four roles
-(`infra/postgres/initdb/10-ownhealth-roles.sh`):
+(`infra/postgres/initdb/10-ownhealth-roles.sh`). Role grants and revokes are
+applied by the shared, idempotent SQL policy
+`infra/postgres/initdb/20-ownhealth-role-privileges.sql`, which is also run by
+the backup-role upgrade and restore flows:
 
 | Role                 | Password variable                 | Used by                      | May do                                            |
 | -------------------- | --------------------------------- | ---------------------------- | ------------------------------------------------- |

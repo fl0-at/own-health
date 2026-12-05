@@ -13,6 +13,9 @@ FROM ${NODE_IMAGE} AS base
 ENV NEXT_TELEMETRY_DISABLED=1 \
     CHECKPOINT_DISABLE=1 \
     CI=1
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends postgresql-client \
+  && rm -rf /var/lib/apt/lists/*
 RUN npm install --global pnpm@12.23.0 && npm cache clean --force
 WORKDIR /repo
 
@@ -32,6 +35,8 @@ COPY tsconfig.base.json ./
 COPY packages packages
 COPY apps/web apps/web
 COPY infra/docker/tools-entrypoint.sh infra/docker/tools-entrypoint.sh
+COPY infra/postgres/initdb/20-ownhealth-role-privileges.sql infra/postgres/initdb/20-ownhealth-role-privileges.sql
+COPY infra/postgres/role-privileges.matrix.json infra/postgres/role-privileges.matrix.json
 # Prisma Client is generated at build time and never committed.
 RUN pnpm --filter @ownhealth/database generate
 

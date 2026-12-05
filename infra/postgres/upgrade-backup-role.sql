@@ -31,12 +31,6 @@ ALTER ROLE ownhealth_backup LOGIN
   NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 SELECT format('ALTER ROLE ownhealth_backup PASSWORD %L', :'backup_password') \gexec
 \unset backup_password
-GRANT CONNECT ON DATABASE ownhealth TO ownhealth_backup;
-GRANT USAGE ON SCHEMA public TO ownhealth_backup;
-GRANT SELECT ON ALL TABLES IN SCHEMA public TO ownhealth_backup;
-GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO ownhealth_backup;
-ALTER DEFAULT PRIVILEGES FOR ROLE ownhealth_migrator IN SCHEMA public
-  GRANT SELECT ON TABLES TO ownhealth_backup;
-ALTER DEFAULT PRIVILEGES FOR ROLE ownhealth_migrator IN SCHEMA public
-  GRANT SELECT ON SEQUENCES TO ownhealth_backup;
 COMMIT;
+
+\i /docker-entrypoint-initdb.d/20-ownhealth-role-privileges.sql

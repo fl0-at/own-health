@@ -9,8 +9,10 @@ The restore command verifies the checksum and decrypts before writing, refuses a
 with existing public objects, and restores in one transaction. It also excludes
 `browser_sessions`, so no browser session survives a restore. Restore only into a new,
 isolated Compose project; never point the procedure at the live deployment.
-Restore reapplies the app role's insert/select-only restrictions to mutation receipt
-tables, since archives omit database grants.
+Restore reapplies role grants and revokes from
+`infra/postgres/initdb/20-ownhealth-role-privileges.sql` (including the app
+role's insert/select-only receipt restrictions), since archives omit database
+grants.
 For databases with the generic-entry migration, restore also provisions a missing
 built-in blood-pressure tracker for each owner without changing existing trackers.
 
@@ -70,7 +72,9 @@ for objects created by `ownhealth_migrator`. It does not rerun initdb or modify 
    ```
 
 3. Run the reviewed [upgrade SQL](../../infra/postgres/upgrade-backup-role.sql) through
-   the database service's existing superuser maintenance connection:
+   the database service's existing superuser maintenance connection. The script
+   updates/creates the backup role and reapplies the shared role-privilege
+   policy SQL:
 
    ```bash
    docker compose --env-file .env -f infra/compose.yaml exec -T db \

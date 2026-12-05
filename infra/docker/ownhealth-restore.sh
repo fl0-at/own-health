@@ -47,7 +47,7 @@ fi
 
 archive="/backups/${name}"
 checksum="/backups/${name}.sha256"
-if [ ! -f "$archive" ] || [ ! -f "$checksum" ] || [ ! -r /run/age/identity ]; then
+if [ ! -f "$archive" ] || [ ! -f "$checksum" ] || [ ! -r /run/age/identity ] || [ ! -r /usr/local/share/ownhealth/role-privileges.sql ]; then
   echo "Backup, checksum, or age identity is missing or unreadable." >&2
   exit 1
 fi
@@ -119,19 +119,8 @@ pg_restore \
 psql --no-psqlrc --set ON_ERROR_STOP=1 \
   --host=db --port=5432 --username=ownhealth_migrator --no-password \
   --dbname=ownhealth \
-  --command='REVOKE ALL ON TABLE "_prisma_migrations" FROM ownhealth_app' \
-  --command='GRANT SELECT ON ALL TABLES IN SCHEMA public TO ownhealth_backup' \
-  --command='GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO ownhealth_backup' \
+  --file=/usr/local/share/ownhealth/role-privileges.sql \
   --command="DO \$\$ BEGIN
-    IF to_regclass('public.mutation_identities') IS NOT NULL THEN
-      REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLE public.mutation_identities FROM ownhealth_app;
-    END IF;
-    IF to_regclass('public.mutation_receipts') IS NOT NULL THEN
-      REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLE public.mutation_receipts FROM ownhealth_app;
-    END IF;
-    IF to_regclass('public.tracker_mutation_receipts') IS NOT NULL THEN
-      REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLE public.tracker_mutation_receipts FROM ownhealth_app;
-    END IF;
     IF to_regprocedure('public.ownhealth_ensure_blood_pressure_tracker(uuid)') IS NOT NULL THEN
       PERFORM public.ownhealth_ensure_blood_pressure_tracker(id) FROM public.users;
     END IF;

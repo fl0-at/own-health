@@ -12,7 +12,10 @@ command="${1:-}"
 case "$command" in
   migrate)
     cd /repo/packages/database
-    exec node node_modules/prisma/build/index.js migrate deploy
+    node node_modules/prisma/build/index.js migrate deploy
+    : "${MIGRATION_DATABASE_URL:?MIGRATION_DATABASE_URL must be set}"
+    exec psql "$MIGRATION_DATABASE_URL" --no-psqlrc --set ON_ERROR_STOP=1 \
+      --file /repo/infra/postgres/initdb/20-ownhealth-role-privileges.sql
     ;;
   migrate-status)
     cd /repo/packages/database

@@ -128,6 +128,9 @@ describe('POST /api/v1/auth/login', () => {
   it('only accepts POST', async () => {
     const response = await request(API_V1_PATHS.authLogin);
     expect(response.status).toBe(405);
+    expect(response.headers.get('cache-control')).toBe(NO_STORE_CACHE_CONTROL);
+    expect(response.headers.get('allow')).toBe('POST');
+    expect(ProblemSchema.parse(await response.json()).code).toBe('invalid_request');
   });
 });
 

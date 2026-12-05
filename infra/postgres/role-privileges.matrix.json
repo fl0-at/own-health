@@ -1,0 +1,132 @@
+{
+  "_prisma_migrations": {
+    "ownhealth_migrator": [
+      "SELECT",
+      "INSERT",
+      "UPDATE",
+      "DELETE",
+      "TRUNCATE",
+      "REFERENCES",
+      "TRIGGER"
+    ],
+    "ownhealth_app": [],
+    "ownhealth_backup": ["SELECT"]
+  },
+  "auth_accounts": {
+    "ownhealth_migrator": [
+      "SELECT",
+      "INSERT",
+      "UPDATE",
+      "DELETE",
+      "TRUNCATE",
+      "REFERENCES",
+      "TRIGGER"
+    ],
+    "ownhealth_app": ["SELECT", "INSERT", "UPDATE", "DELETE"],
+    "ownhealth_backup": ["SELECT"]
+  },
+  "auth_verifications": {
+    "ownhealth_migrator": [
+      "SELECT",
+      "INSERT",
+      "UPDATE",
+      "DELETE",
+      "TRUNCATE",
+      "REFERENCES",
+      "TRIGGER"
+    ],
+    "ownhealth_app": ["SELECT", "INSERT", "UPDATE", "DELETE"],
+    "ownhealth_backup": ["SELECT"]
+  },
+  "browser_sessions": {
+    "ownhealth_migrator": [
+      "SELECT",
+      "INSERT",
+      "UPDATE",
+      "DELETE",
+      "TRUNCATE",
+      "REFERENCES",
+      "TRIGGER"
+    ],
+    "ownhealth_app": ["SELECT", "INSERT", "UPDATE", "DELETE"],
+    "ownhealth_backup": ["SELECT"]
+  },
+  "entries": {
+    "ownhealth_migrator": [
+      "SELECT",
+      "INSERT",
+      "UPDATE",
+      "DELETE",
+      "TRUNCATE",
+      "REFERENCES",
+      "TRIGGER"
+    ],
+    "ownhealth_app": ["SELECT", "INSERT", "UPDATE", "DELETE"],
+    "ownhealth_backup": ["SELECT"]
+  },
+  "mutation_identities": {
+    "ownhealth_migrator": [
+      "SELECT",
+      "INSERT",
+      "UPDATE",
+      "DELETE",
+      "TRUNCATE",
+      "REFERENCES",
+      "TRIGGER"
+    ],
+    "ownhealth_app": ["SELECT", "INSERT"],
+    "ownhealth_backup": ["SELECT"]
+  },
+  "mutation_receipts": {
+    "ownhealth_migrator": [
+      "SELECT",
+      "INSERT",
+      "UPDATE",
+      "DELETE",
+      "TRUNCATE",
+      "REFERENCES",
+      "TRIGGER"
+    ],
+    "ownhealth_app": ["SELECT", "INSERT"],
+    "ownhealth_backup": ["SELECT"]
+  },
+  "tracker_mutation_receipts": {
+    "ownhealth_migrator": [
+      "SELECT",
+      "INSERT",
+      "UPDATE",
+      "DELETE",
+      "TRUNCATE",
+      "REFERENCES",
+      "TRIGGER"
+    ],
+    "ownhealth_app": ["SELECT", "INSERT"],
+    "ownhealth_backup": ["SELECT"]
+  },
+  "trackers": {
+    "ownhealth_migrator": [
+      "SELECT",
+      "INSERT",
+      "UPDATE",
+      "DELETE",
+      "TRUNCATE",
+      "REFERENCES",
+      "TRIGGER"
+    ],
+    "ownhealth_app": ["SELECT", "INSERT", "UPDATE", "DELETE"],
+    "ownhealth_backup": ["SELECT"]
+  },
+  "users": {
+    "ownhealth_migrator": [
+      "SELECT",
+      "INSERT",
+      "UPDATE",
+      "DELETE",
+      "TRUNCATE",
+      "REFERENCES",
+      "TRIGGER"
+    ],
+    "ownhealth_app": ["SELECT", "INSERT", "UPDATE", "DELETE"],
+    "ownhealth_backup": ["SELECT"]
+  }
+}

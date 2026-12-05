@@ -10,8 +10,11 @@ import { getDb } from '@/server/db';
 import { getTracker, mutateTracker } from '@/server/diary/trackers';
 import { readJsonBody } from '@/server/http/body';
 import { diaryApiRoute } from '@/server/http/diary-route';
+import { methodNotAllowed } from '@/server/http/method-not-allowed';
 import { hasTrustedOrigin } from '@/server/http/origin';
 import { jsonResponse, problemResponse } from '@/server/http/responses';
+
+const ALLOWED_METHODS = ['GET', 'PATCH'] as const;
 
 const BODY_ERROR_STATUS = {
   unsupported_media_type: 415,
@@ -42,3 +45,8 @@ export const PATCH = diaryApiRoute(API_V1_PATHS.tracker, async (request) => {
   const { result, replayed } = await mutateTracker(getDb(), session.user.id, input.data);
   return jsonResponse(result, 200, { headers: { 'Idempotent-Replayed': String(replayed) } });
 });
+
+export const POST = methodNotAllowed(ALLOWED_METHODS);
+export const PUT = methodNotAllowed(ALLOWED_METHODS);
+export const DELETE = methodNotAllowed(ALLOWED_METHODS);
+export const OPTIONS = methodNotAllowed(ALLOWED_METHODS);

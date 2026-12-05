@@ -10,8 +10,11 @@ import { listTrackers } from '@/server/diary/entries';
 import { mutateTracker } from '@/server/diary/trackers';
 import { readJsonBody } from '@/server/http/body';
 import { diaryApiRoute } from '@/server/http/diary-route';
+import { methodNotAllowed } from '@/server/http/method-not-allowed';
 import { hasTrustedOrigin } from '@/server/http/origin';
 import { jsonResponse, problemResponse } from '@/server/http/responses';
+
+const ALLOWED_METHODS = ['GET', 'POST'] as const;
 
 export const GET = diaryApiRoute(API_V1_PATHS.trackers, async (request) => {
   const session = await getSession(authContextFromHeaders(request.headers));
@@ -37,3 +40,8 @@ export const POST = diaryApiRoute(API_V1_PATHS.trackers, async (request) => {
   const { result, replayed } = await mutateTracker(getDb(), session.user.id, input.data);
   return jsonResponse(result, 201, { headers: { 'Idempotent-Replayed': String(replayed) } });
 });
+
+export const PUT = methodNotAllowed(ALLOWED_METHODS);
+export const PATCH = methodNotAllowed(ALLOWED_METHODS);
+export const DELETE = methodNotAllowed(ALLOWED_METHODS);
+export const OPTIONS = methodNotAllowed(ALLOWED_METHODS);

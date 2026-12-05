@@ -26,5 +26,6 @@ COPY --from=age-selected /usr/local/bin/age-keygen /usr/local/bin/age-keygen
 
 COPY infra/docker/ownhealth-backup.sh /usr/local/bin/ownhealth-backup
 COPY infra/docker/ownhealth-restore.sh /usr/local/bin/ownhealth-restore
+COPY infra/postgres/initdb/20-ownhealth-role-privileges.sql /usr/local/share/ownhealth/role-privileges.sql
 RUN chmod 0755 /usr/local/bin/ownhealth-backup
 RUN chmod 0755 /usr/local/bin/ownhealth-restore

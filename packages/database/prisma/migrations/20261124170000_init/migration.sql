@@ -257,14 +257,5 @@ ALTER TABLE "entries"
     )
   );
 
--- The runtime role receives DML on new tables through default privileges
--- (see infra/postgres/initdb). It must not be able to read or rewrite the
--- migration history. The role is created by the deployment, so this is a
--- no-op where it does not exist.
-DO $$
-BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ownhealth_app') THEN
-    REVOKE ALL ON TABLE "_prisma_migrations" FROM ownhealth_app;
-  END IF;
-END
-$$;
+-- Role grants and revokes are applied centrally by
+-- infra/postgres/initdb/20-ownhealth-role-privileges.sql.

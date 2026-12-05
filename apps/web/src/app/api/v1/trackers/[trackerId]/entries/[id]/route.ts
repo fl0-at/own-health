@@ -10,6 +10,7 @@ import { getDb } from '@/server/db';
 import { getEntry, mutateEntry } from '@/server/diary/entries';
 import { readJsonBody } from '@/server/http/body';
 import { diaryApiRoute } from '@/server/http/diary-route';
+import { methodNotAllowed } from '@/server/http/method-not-allowed';
 import { hasTrustedOrigin } from '@/server/http/origin';
 import { jsonResponse, problemResponse } from '@/server/http/responses';
 
@@ -18,6 +19,7 @@ const BODY_ERROR_STATUS = {
   payload_too_large: 413,
   invalid_request: 400,
 } as const;
+const ALLOWED_METHODS = ['GET', 'PUT', 'DELETE'] as const;
 const ParamsSchema = z.strictObject({ trackerId: z.uuid(), id: z.uuid() });
 
 function params(request: Request) {
@@ -65,3 +67,6 @@ function mutation(operation: 'update' | 'delete') {
 
 export const PUT = mutation('update');
 export const DELETE = mutation('delete');
+export const POST = methodNotAllowed(ALLOWED_METHODS);
+export const PATCH = methodNotAllowed(ALLOWED_METHODS);
+export const OPTIONS = methodNotAllowed(ALLOWED_METHODS);

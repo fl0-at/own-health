@@ -6,9 +6,12 @@ import {
   GenericEntrySchema,
   GenericTrackerSchema,
   MutationResultSchema,
+  ProblemSchema,
   TrackerListResponseSchema,
+  TrackerMutationSchema,
   TrackerMutationResultSchema,
 } from '@ownhealth/contracts';
+import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
@@ -26,6 +29,78 @@ let owner: TestAccount;
 let session: SignedIn;
 let other: SignedIn;
 let trackerId: string;
+let migrator: pg.Client;
+
+const migratorUrl = process.env['MIGRATION_DATABASE_URL'];
+if (!migratorUrl) {
+  throw new Error('MIGRATION_DATABASE_URL is required for rollback atomicity tests.');
+}
+
+const FAILURE_STAGES = [
+  { name: 'after entity write', id: 'after_entity_write' },
+  { name: 'while inserting the receipt', id: 'while_receipt_insert' },
+  { name: 'while inserting the mutation identity', id: 'while_identity_insert' },
+] as const;
+
+type FailureStage = (typeof FAILURE_STAGES)[number]['id'];
+type MutationKind = 'entry' | 'tracker';
+
+function randomIdentifier(prefix: string): string {
+  return `${prefix}_${randomUUID().replace(/-/g, '').slice(0, 20)}`;
+}
+
+async function withForcedFailure(
+  kind: MutationKind,
+  stage: FailureStage,
+  entityId: string,
+  mutationId: string,
+  run: () => Promise<void>,
+): Promise<void> {
+  const functionName = randomIdentifier('ownhealth_test_fail');
+  const triggerName = randomIdentifier('ownhealth_test_trigger');
+  let table: string;
+  let event: string;
+  let condition: string;
+
+  if (stage === 'after_entity_write') {
+    table = kind === 'entry' ? 'entries' : 'trackers';
+    event = 'AFTER UPDATE';
+    condition = `NEW.id = '${entityId}'::uuid`;
+  } else if (stage === 'while_receipt_insert') {
+    table = kind === 'entry' ? 'mutation_receipts' : 'tracker_mutation_receipts';
+    event = 'BEFORE INSERT';
+    condition = `NEW.mutation_id = '${mutationId}'::uuid`;
+  } else {
+    table = 'mutation_identities';
+    event = 'BEFORE INSERT';
+    condition = `NEW.mutation_id = '${mutationId}'::uuid AND NEW.entity_kind = '${kind}'`;
+  }
+
+  await migrator.query(`
+    CREATE FUNCTION public."${functionName}"() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+    BEGIN
+      IF ${condition} THEN
+        RAISE EXCEPTION 'Synthetic rollback fault.' USING ERRCODE = 'P0001';
+      END IF;
+      RETURN NEW;
+    END
+    $$;
+  `);
+  await migrator.query(`
+    CREATE TRIGGER "${triggerName}"
+    ${event} ON "${table}"
+    FOR EACH ROW
+    EXECUTE FUNCTION public."${functionName}"();
+  `);
+  try {
+    await run();
+  } finally {
+    await migrator.query(`DROP TRIGGER IF EXISTS "${triggerName}" ON "${table}"`);
+    await migrator.query(`DROP FUNCTION IF EXISTS public."${functionName}"()`);
+  }
+}
 
 const create = () => {
   const input = EntryMutationSchema.parse({
@@ -51,6 +126,8 @@ const create = () => {
 };
 
 beforeAll(async () => {
+  migrator = new pg.Client({ connectionString: migratorUrl });
+  await migrator.connect();
   owner = await createTestAccount('generic-owner');
   session = await signInAs(owner);
   other = await signInAs(await createTestAccount('generic-other'));
@@ -61,7 +138,10 @@ beforeAll(async () => {
   trackerId = tracker.id;
 });
 
-afterAll(closeTestDb);
+afterAll(async () => {
+  await closeTestDb();
+  await migrator.end();
+});
 
 describe('generic entry mutations', () => {
   it('replays equivalent validated requests despite key order and omitted optional values', async () => {
@@ -145,6 +225,92 @@ describe('generic entry mutations', () => {
     expect(updateReplay.status).toBe(200);
     expect(updateReplay.headers.get('idempotent-replayed')).toBe('true');
     expect(await updateReplay.json()).toEqual(await firstUpdate.json());
+  });
+
+  it('rolls back entry updates atomically when commit-time stages fail', async () => {
+    for (const stage of FAILURE_STAGES) {
+      const input = create();
+      const createResponse = await request(`/api/v1/trackers/${trackerId}/entries`, {
+        method: 'POST',
+        cookie: session.cookie,
+        origin: origin(),
+        json: input,
+      });
+      expect(createResponse.status).toBe(201);
+      const before = await testDb().entry.findUniqueOrThrow({ where: { id: input.entityId } });
+      const mutationId = randomUUID();
+      const update = EntryMutationSchema.parse({
+        mutationId,
+        entityId: input.entityId,
+        operation: 'update',
+        baseVersion: before.version,
+        payload: {
+          data: {
+            kind: 'blood_pressure',
+            schemaVersion: 1,
+            values: {
+              systolicMmhg: 140,
+              diastolicMmhg: 91,
+              pulseBpm: 64,
+              arm: null,
+              posture: null,
+            },
+          },
+          measurementTime: null,
+          note: 'Synthetic rollback attempt',
+          measurementSessionId: null,
+        },
+      });
+
+      await withForcedFailure('entry', stage.id, input.entityId, mutationId, async () => {
+        const failed = await request(`/api/v1/trackers/${trackerId}/entries/${input.entityId}`, {
+          method: 'PUT',
+          cookie: session.cookie,
+          origin: origin(),
+          json: update,
+        });
+        expect(failed.status, stage.name).toBe(500);
+        expect(ProblemSchema.parse(await failed.json()).code, stage.name).toBe('internal_error');
+      });
+
+      const afterFailure = await testDb().entry.findUniqueOrThrow({
+        where: { id: input.entityId },
+      });
+      expect(afterFailure.version, stage.name).toBe(before.version);
+      expect(afterFailure.systolicMmhg, stage.name).toBe(before.systolicMmhg);
+      expect(afterFailure.diastolicMmhg, stage.name).toBe(before.diastolicMmhg);
+      const [identity, receipt, trackerReceipt] = await Promise.all([
+        testDb().mutationIdentity.findUnique({
+          where: { ownerId_mutationId: { ownerId: owner.id, mutationId } },
+        }),
+        testDb().mutationReceipt.findUnique({
+          where: { ownerId_mutationId: { ownerId: owner.id, mutationId } },
+        }),
+        testDb().trackerMutationReceipt.findUnique({
+          where: { ownerId_mutationId: { ownerId: owner.id, mutationId } },
+        }),
+      ]);
+      expect(identity, stage.name).toBeNull();
+      expect(receipt, stage.name).toBeNull();
+      expect(trackerReceipt, stage.name).toBeNull();
+
+      const retry = await request(`/api/v1/trackers/${trackerId}/entries/${input.entityId}`, {
+        method: 'PUT',
+        cookie: session.cookie,
+        origin: origin(),
+        json: update,
+      });
+      expect(retry.status, stage.name).toBe(200);
+      expect(retry.headers.get('idempotent-replayed'), stage.name).toBe('false');
+      const retried = MutationResultSchema.parse(await retry.json());
+      expect(retried.outcome, stage.name).toBe('updated');
+      const afterRetry = await testDb().entry.findUniqueOrThrow({
+        where: { id: input.entityId },
+      });
+      expect(afterRetry.version, stage.name).toBe(before.version + 1);
+      expect(afterRetry.systolicMmhg, stage.name).toBe(140);
+      expect(afterRetry.diastolicMmhg, stage.name).toBe(91);
+    }
   });
 
   it('replays concurrent creates and updates from immutable minimal receipts after later changes', async () => {
@@ -287,6 +453,99 @@ describe('generic entry mutations', () => {
 });
 
 describe('generic tracker mutations', () => {
+  it('rolls back tracker updates atomically when commit-time stages fail', async () => {
+    for (const stage of FAILURE_STAGES) {
+      const trackerCreate = TrackerMutationSchema.parse({
+        mutationId: randomUUID(),
+        entityId: randomUUID(),
+        operation: 'create',
+        baseVersion: null,
+        payload: {
+          kind: 'numeric',
+          builtinKey: null,
+          configSchemaVersion: 1,
+          name: 'Synthetic rollback tracker',
+          unit: 'unit',
+          displayPrecision: 2,
+          inputMin: null,
+          inputMax: null,
+        },
+      });
+      const createResponse = await request('/api/v1/trackers', {
+        method: 'POST',
+        cookie: session.cookie,
+        origin: origin(),
+        json: trackerCreate,
+      });
+      expect(createResponse.status).toBe(201);
+      const before = await testDb().tracker.findUniqueOrThrow({
+        where: { id: trackerCreate.entityId },
+      });
+      const mutationId = randomUUID();
+      const update = TrackerMutationSchema.parse({
+        mutationId,
+        entityId: trackerCreate.entityId,
+        operation: 'update',
+        baseVersion: before.version,
+        payload: {
+          name: 'Synthetic rollback tracker updated',
+          unit: 'unit',
+          displayPrecision: 2,
+          inputMin: null,
+          inputMax: null,
+          archived: false,
+        },
+      });
+
+      await withForcedFailure('tracker', stage.id, trackerCreate.entityId, mutationId, async () => {
+        const failed = await request(`/api/v1/trackers/${trackerCreate.entityId}`, {
+          method: 'PATCH',
+          cookie: session.cookie,
+          origin: origin(),
+          json: update,
+        });
+        expect(failed.status, stage.name).toBe(500);
+        expect(ProblemSchema.parse(await failed.json()).code, stage.name).toBe('internal_error');
+      });
+
+      const afterFailure = await testDb().tracker.findUniqueOrThrow({
+        where: { id: trackerCreate.entityId },
+      });
+      expect(afterFailure.version, stage.name).toBe(before.version);
+      expect(afterFailure.name, stage.name).toBe(before.name);
+      const [identity, receipt, trackerReceipt] = await Promise.all([
+        testDb().mutationIdentity.findUnique({
+          where: { ownerId_mutationId: { ownerId: owner.id, mutationId } },
+        }),
+        testDb().mutationReceipt.findUnique({
+          where: { ownerId_mutationId: { ownerId: owner.id, mutationId } },
+        }),
+        testDb().trackerMutationReceipt.findUnique({
+          where: { ownerId_mutationId: { ownerId: owner.id, mutationId } },
+        }),
+      ]);
+      expect(identity, stage.name).toBeNull();
+      expect(receipt, stage.name).toBeNull();
+      expect(trackerReceipt, stage.name).toBeNull();
+
+      const retry = await request(`/api/v1/trackers/${trackerCreate.entityId}`, {
+        method: 'PATCH',
+        cookie: session.cookie,
+        origin: origin(),
+        json: update,
+      });
+      expect(retry.status, stage.name).toBe(200);
+      expect(retry.headers.get('idempotent-replayed'), stage.name).toBe('false');
+      const retried = TrackerMutationResultSchema.parse(await retry.json());
+      expect(retried.outcome, stage.name).toBe('updated');
+      const afterRetry = await testDb().tracker.findUniqueOrThrow({
+        where: { id: trackerCreate.entityId },
+      });
+      expect(afterRetry.version, stage.name).toBe(before.version + 1);
+      expect(afterRetry.name, stage.name).toBe('Synthetic rollback tracker updated');
+    }
+  });
+
   it('replays tracker creates when nullable configuration fields are omitted', async () => {
     const mutationId = randomUUID();
     const entityId = randomUUID();

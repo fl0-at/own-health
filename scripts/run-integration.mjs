@@ -380,6 +380,26 @@ async function main() {
       throw new Error('second prisma migrate deploy was not a no-op');
     }
 
+    step('Reapplying role privileges');
+    const privileges = await compose(
+      'exec',
+      '-T',
+      'db',
+      'psql',
+      '--username',
+      'postgres',
+      '--dbname',
+      'ownhealth',
+      '--no-psqlrc',
+      '--set',
+      'ON_ERROR_STOP=1',
+      '--file',
+      '/docker-entrypoint-initdb.d/20-ownhealth-role-privileges.sql',
+    );
+    if (privileges.code !== 0) {
+      throw new Error('could not reapply database role privileges');
+    }
+
     step('The migrated database matches schema.prisma (no drift)');
     const drift = await run(
       process.execPath,

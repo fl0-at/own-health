@@ -220,13 +220,20 @@ function queryString(params: Record<string, string>): string {
 describe('blood-pressure tracker initialization', () => {
   it('does not expose the legacy BP entry and tracker write routes', async () => {
     const options = { cookie: ownerSession.cookie, origin: origin() };
-    expect(
-      (await request('/api/v1/entries', { ...options, method: 'POST', json: {} })).status,
-    ).toBe(405);
+    const listPost = await request('/api/v1/entries', { ...options, method: 'POST', json: {} });
+    expect(listPost.status).toBe(405);
+    expect(listPost.headers.get('cache-control')).toBe('private, no-store');
+    expect(listPost.headers.get('allow')).toBe('GET, HEAD');
+    expect(ProblemSchema.parse(await listPost.json()).code).toBe('invalid_request');
     expect((await request(`/api/v1/entries/${randomUUID()}`, options)).status).toBe(404);
-    expect(
-      (await request('/api/v1/trackers/blood-pressure', { ...options, method: 'PUT' })).status,
-    ).toBe(405);
+    const legacyTrackerPut = await request('/api/v1/trackers/blood-pressure', {
+      ...options,
+      method: 'PUT',
+    });
+    expect(legacyTrackerPut.status).toBe(405);
+    expect(legacyTrackerPut.headers.get('cache-control')).toBe('private, no-store');
+    expect(legacyTrackerPut.headers.get('allow')).toBe('GET, HEAD, PATCH');
+    expect(ProblemSchema.parse(await legacyTrackerPut.json()).code).toBe('invalid_request');
   });
 
   it('provisions a single tracker server-side before concurrent reads', async () => {

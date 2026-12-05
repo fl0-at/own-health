@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import {
   BLOOD_PRESSURE_ARMS,
@@ -92,6 +95,24 @@ const CHECK_VIOLATION = ['23514'];
 const FOREIGN_KEY_VIOLATION = ['23503', 'P2003', 'P2014'];
 const UNIQUE_VIOLATION = ['23505', 'P2002'];
 const INSUFFICIENT_PRIVILEGE = ['42501'];
+const TABLE_PRIVILEGES = [
+  'SELECT',
+  'INSERT',
+  'UPDATE',
+  'DELETE',
+  'TRUNCATE',
+  'REFERENCES',
+  'TRIGGER',
+] as const;
+const ROLE_PRIVILEGE_MATRIX = JSON.parse(
+  readFileSync(
+    path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      '../../../infra/postgres/role-privileges.matrix.json',
+    ),
+    'utf8',
+  ),
+) as Record<string, Record<'ownhealth_migrator' | 'ownhealth_app' | 'ownhealth_backup', string[]>>;
 
 beforeAll(async () => {
   db = createPrismaClient(appUrl, { poolSize: 3 });
@@ -218,6 +239,39 @@ describe('migrations', () => {
 });
 
 describe('runtime role privileges', () => {
+  it('match the explicit privilege matrix for every table', async () => {
+    const { rows } = await migrator.query<{ tablename: string }>(
+      `SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename`,
+    );
+    const actualTables = rows.map((row) => row.tablename);
+    const expectedTables = Object.keys(ROLE_PRIVILEGE_MATRIX).sort();
+    expect(actualTables).toEqual(expectedTables);
+
+    for (const table of actualTables) {
+      const expectedByRole = ROLE_PRIVILEGE_MATRIX[table];
+      expect(expectedByRole, `Missing privilege matrix entry for ${table}`).toBeDefined();
+      if (!expectedByRole) {
+        throw new Error(`Missing privilege matrix entry for ${table}`);
+      }
+      for (const role of ['ownhealth_migrator', 'ownhealth_app', 'ownhealth_backup'] as const) {
+        const rolePrivileges = expectedByRole[role];
+        expect(rolePrivileges, `Missing privilege matrix entry for ${table}:${role}`).toBeDefined();
+        if (!rolePrivileges) {
+          throw new Error(`Missing privilege matrix entry for ${table}:${role}`);
+        }
+        const expected = new Set(rolePrivileges);
+        for (const privilege of TABLE_PRIVILEGES) {
+          const result = await migrator.query<{ allowed: boolean }>(
+            'SELECT has_table_privilege($1, $2, $3) AS allowed',
+            [role, `public.${table}`, privilege],
+          );
+          expect(result.rows[0]?.allowed, `${role} ${privilege} ${table}`).toBe(
+            expected.has(privilege),
+          );
+        }
+      }
+    }
+  });
   it('is not a superuser and cannot create databases or roles', async () => {
     const { rows } = await app.query<{
       rolsuper: boolean;

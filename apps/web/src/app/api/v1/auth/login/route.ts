@@ -8,11 +8,13 @@ import {
 import { authContextFromHeaders, signIn } from '@/server/auth/session-service';
 import { apiRoute } from '@/server/http/api-route';
 import { readJsonBody } from '@/server/http/body';
+import { methodNotAllowed } from '@/server/http/method-not-allowed';
 import { hasTrustedOrigin } from '@/server/http/origin';
 import { jsonResponse, problemResponse } from '@/server/http/responses';
 import { log } from '@/server/logging/logger';
 
 const ROUTE = API_V1_PATHS.authLogin;
+const ALLOWED_METHODS = ['POST'] as const;
 
 const BODY_ERROR_STATUS = {
   unsupported_media_type: 415,
@@ -55,3 +57,9 @@ export const POST = apiRoute(ROUTE, async (request) => {
       return problemResponse('internal_error', 500);
   }
 });
+
+export const GET = methodNotAllowed(ALLOWED_METHODS);
+export const PUT = methodNotAllowed(ALLOWED_METHODS);
+export const PATCH = methodNotAllowed(ALLOWED_METHODS);
+export const DELETE = methodNotAllowed(ALLOWED_METHODS);
+export const OPTIONS = methodNotAllowed(ALLOWED_METHODS);
