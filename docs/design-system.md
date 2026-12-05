@@ -132,6 +132,17 @@ Focus is always visible: a 2 px `--color-focus-ring` outline with an offset, nev
 - Navigation lists only features that exist: Dashboard and History. Add reading is an
   action that opens the entry sheet, not a page.
 - No placeholder items. A new destination is added only together with the feature.
+- With multiple active trackers, Add reading first opens a tracker chooser (bottom
+  sheet on phones, centred dialog on desktop). One active tracker opens its form
+  directly. Archived trackers never appear in the chooser; switching a dirty draft
+  uses the discard confirmation.
+- History has an All trackers / tracker filter, including archived trackers. Generic
+  rows show the tracker name and local icon, exact kind-specific summary and time.
+  Archived rows have a text label and read-only explanation instead of actions.
+- Numeric and count forms show the configured unit without changing stored values.
+  Duration uses whole Hours and Minutes (0–59), mapped to integer seconds; edits of
+  a duration with a remainder also expose Seconds (0–59), preserving exact values.
+  Optional input bounds trigger confirmation, never clamping.
 - The current destination has `aria-current="page"` and is marked by more than colour:
   - a filled pill behind the icon in the bottom bar;
   - a tinted fill with an inset accent bar in the rail and sidebar;

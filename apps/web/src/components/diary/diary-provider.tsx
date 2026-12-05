@@ -29,10 +29,20 @@ import {
   type HistoryError,
   type KindAdapters,
 } from './diary-machine';
+import {
+  countAdapter,
+  durationAdapter,
+  numericAdapter,
+  type ScalarFormValues,
+} from './scalar-adapter';
+import { entrySummary } from './entry-summary';
 
-/** Kinds the diary can record. Only blood pressure is exposed until milestone 3. */
+/** Kinds with implemented forms; tracker creation remains API-only. */
 export const KIND_ADAPTERS = {
   blood_pressure: bloodPressureAdapter,
+  numeric: numericAdapter,
+  count: countAdapter,
+  duration: durationAdapter,
 } as const satisfies KindAdapters;
 
 const DIARY_OPTIONS: DiaryOptions = {
@@ -58,11 +68,18 @@ interface DiaryContextValue {
   readonly timeZone: string | null;
   readonly trackers: readonly GenericTracker[];
   readonly genericEntries: readonly GenericEntry[];
+  readonly historyTrackerId: string | null;
+  readonly filterHistory: (trackerId: string | null) => Promise<void>;
+  readonly draftTracker: GenericTracker | null;
+  readonly genericEditing: GenericEntry | null;
+  readonly genericConflictCurrent: GenericEntry | null;
+  readonly genericReconciliation: ReturnType<DiaryMachine['getSnapshot']>['reconciliation'];
   readonly trackerReady: boolean;
+  readonly directoryReady: boolean;
   readonly initializing: boolean;
   readonly dashboardRefreshVersion: number;
 
-  readonly form: EntryFormValues;
+  readonly form: EntryFormValues | ScalarFormValues;
   readonly editing: BloodPressureEntry | null;
   readonly editingTime: boolean;
   readonly conflictCurrent: BloodPressureEntry | null;
@@ -81,13 +98,18 @@ interface DiaryContextValue {
   readonly historyError: HistoryError | null;
 
   readonly sheetOpen: boolean;
+  readonly chooserOpen: boolean;
+  readonly chooseTracker: (trackerId: string) => Promise<void>;
   readonly notice: DiaryNotice | null;
 
   readonly initializeTracker: () => Promise<void>;
   readonly loadEntries: (cursor?: string | null, replace?: boolean) => Promise<void>;
   /** Repeats the last reading-list request that failed (first page or "Load more"). */
   readonly retryHistory: () => Promise<void>;
-  readonly updateForm: (field: keyof EntryFormValues, value: string) => void;
+  readonly updateForm: (
+    field: keyof EntryFormValues | keyof ScalarFormValues,
+    value: string,
+  ) => void;
   readonly setEditingTime: (value: boolean) => void;
   readonly submit: (event: FormEvent<HTMLFormElement>) => Promise<void>;
   readonly checkSavedReading: () => Promise<void>;
@@ -99,6 +121,8 @@ interface DiaryContextValue {
   readonly cancelEdit: () => Promise<boolean>;
   /** Deletes after confirmation. Resolves whether the reading was deleted. */
   readonly deleteEntry: (entry: BloodPressureEntry) => Promise<boolean>;
+  readonly beginGenericEdit: (entry: GenericEntry) => Promise<void>;
+  readonly deleteGenericEntry: (entry: GenericEntry) => Promise<boolean>;
   readonly loadCurrentVersion: () => Promise<void>;
   readonly openSheet: () => void;
   readonly closeSheet: () => void;
@@ -131,12 +155,15 @@ function confirmOptions(request: DiaryConfirmRequest, timeZone: string | null): 
   switch (request.kind) {
     case 'storage-boundary':
       return {
-        title: 'Save a value at the storage limit?',
+        title: request.tracker
+          ? 'Save a value outside the input bounds?'
+          : 'Save a value at the storage limit?',
         body: (
           <>
             <p>
-              One value is exactly at the database storage boundary (1 or 999). This is not a
-              clinical warning.
+              {request.tracker
+                ? `${request.tracker.name}: this value is outside the configured input bounds (${request.tracker.inputMin ?? 'no minimum'} to ${request.tracker.inputMax ?? 'no maximum'}${request.tracker.kind === 'duration' ? ' seconds' : request.tracker.unit ? ` ${request.tracker.unit}` : ''}). This is not a clinical warning.`
+                : 'One value is exactly at the database storage boundary (1 or 999). This is not a clinical warning.'}
             </p>
             <p>Save the values exactly as entered?</p>
           </>
@@ -167,7 +194,7 @@ function confirmOptions(request: DiaryConfirmRequest, timeZone: string | null): 
         body: (
           <>
             <p>
-              {bloodPressureAdapter.valuesText(request.entry)}
+              {entrySummary(request.entry)}
               {timeZone ? `, measured ${entryDateTime(request.entry, timeZone)}` : ''}.
             </p>
             <p>Deleting cannot be undone.</p>
@@ -227,10 +254,10 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
   }, [machine, timeZone]);
 
   // A new range replaces the list: readings of the previous range never show under it.
-  // Selecting a tracker reloads inside the machine.
-  const { trackerReady } = state;
+  // History is still readable when every tracker is archived.
+  const { directoryReady } = state;
   useEffect(() => {
-    if (!trackerReady || !range) {
+    if (!directoryReady || !range) {
       return;
     }
     const frame = window.requestAnimationFrame(() => {
@@ -238,7 +265,7 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
       void machine.loadEntries();
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [machine, range, timeZone, trackerReady]);
+  }, [directoryReady, machine, range, timeZone]);
 
   const entries = useMemo(
     () => state.entries.flatMap((entry) => asBloodPressure(entry) ?? []),
@@ -260,11 +287,18 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
     timeZone: state.timeZone,
     trackers: state.trackers,
     genericEntries: state.entries,
+    historyTrackerId: state.historyTrackerId,
+    filterHistory: (trackerId) => machine.filterHistory(trackerId),
+    draftTracker: state.trackers.find((tracker) => tracker.id === state.draftTrackerId) ?? null,
+    genericEditing: state.editing,
+    genericConflictCurrent: state.conflictCurrent,
+    genericReconciliation: state.reconciliation,
     trackerReady: state.trackerReady,
+    directoryReady: state.directoryReady,
     initializing: state.initializing,
     dashboardRefreshVersion: state.dashboardRefreshVersion,
-    // The single draft is a BP form while blood pressure is the only exposed kind.
-    form: state.form as EntryFormValues,
+    // The kind-adapter seam owns the concrete form shape.
+    form: state.form as EntryFormValues | ScalarFormValues,
     editing: asBloodPressure(state.editing),
     editingTime: state.editingTime,
     conflictCurrent: asBloodPressure(state.conflictCurrent),
@@ -284,6 +318,8 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
     loadingEntries: state.loadingEntries,
     historyError: state.historyError,
     sheetOpen: state.sheetOpen,
+    chooserOpen: state.chooserOpen,
+    chooseTracker: (trackerId) => machine.chooseTracker(trackerId),
     notice: state.notice,
     initializeTracker: () => machine.initializeTracker(),
     loadEntries: (cursor, replace) => machine.loadEntries(cursor, replace),
@@ -300,6 +336,8 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
     beginEdit: (entry) => machine.beginEdit(generic(entry)),
     cancelEdit: () => machine.cancelEdit(),
     deleteEntry: (entry) => machine.deleteEntry(generic(entry)),
+    beginGenericEdit: (entry) => machine.beginEdit(entry),
+    deleteGenericEntry: (entry) => machine.deleteEntry(entry),
     loadCurrentVersion: () => machine.loadCurrentVersion(),
     openSheet: () => machine.openSheet(),
     closeSheet: () => machine.closeSheet(),

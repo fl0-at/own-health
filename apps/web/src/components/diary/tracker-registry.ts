@@ -3,19 +3,22 @@ import { TRACKER_KIND_RULES, type TrackerKind } from '@ownhealth/domain';
 import { Dashboard } from '../dashboard/dashboard';
 import { DataTable } from '../dashboard/data-table';
 import { bloodPressureAdapter } from './blood-pressure-adapter';
-import type { KindAdapter } from './diary-machine';
+import type { KindAdapter } from './kind-adapter';
 import { EntryForm } from './entry-form';
 import { ReadingRow } from './reading-row';
+import { countAdapter, durationAdapter, numericAdapter } from './scalar-adapter';
+import { ScalarEntryForm } from './scalar-form';
+import { GenericEntryRow } from './generic-entry-row';
 
 type WebTrackerDefinition =
   | {
       readonly exposed: true;
       readonly rules: (typeof TRACKER_KIND_RULES)[TrackerKind];
       readonly adapter: KindAdapter;
-      readonly form: typeof EntryForm;
-      readonly row: typeof ReadingRow;
-      readonly dashboard: typeof Dashboard;
-      readonly table: typeof DataTable;
+      readonly form: typeof EntryForm | typeof ScalarEntryForm;
+      readonly row: typeof ReadingRow | typeof GenericEntryRow;
+      readonly dashboard?: typeof Dashboard;
+      readonly table?: typeof DataTable;
     }
   | {
       readonly exposed: false;
@@ -32,7 +35,25 @@ export const TRACKER_WEB_REGISTRY = {
     dashboard: Dashboard,
     table: DataTable,
   },
-  numeric: { exposed: false, rules: TRACKER_KIND_RULES.numeric },
-  count: { exposed: false, rules: TRACKER_KIND_RULES.count },
-  duration: { exposed: false, rules: TRACKER_KIND_RULES.duration },
+  numeric: {
+    exposed: true,
+    rules: TRACKER_KIND_RULES.numeric,
+    adapter: numericAdapter,
+    form: ScalarEntryForm,
+    row: GenericEntryRow,
+  },
+  count: {
+    exposed: true,
+    rules: TRACKER_KIND_RULES.count,
+    adapter: countAdapter,
+    form: ScalarEntryForm,
+    row: GenericEntryRow,
+  },
+  duration: {
+    exposed: true,
+    rules: TRACKER_KIND_RULES.duration,
+    adapter: durationAdapter,
+    form: ScalarEntryForm,
+    row: GenericEntryRow,
+  },
 } as const satisfies Record<TrackerKind, WebTrackerDefinition>;

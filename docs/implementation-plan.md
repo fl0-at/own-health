@@ -61,7 +61,19 @@ documentation.
   framework-independent diary machine parameterised by kind adapters (BP only), the
   tracker directory and selection state, per-envelope locks and cross-tracker discard
   confirmation are implemented and unit-tested. `pnpm verify` passed with no visible BP
-  change. Checkpoint 2 has not started.
+  change.
+- **Checkpoint 2 status:** Done and verified. Numeric, count and duration forms share
+  the machine's save, retry, conflict
+  and discard flows. History lists every tracker with an independent filter and
+  filter/range/time-zone-bound pagination; archived rows are labelled and read-only.
+  The add chooser is present only for multiple active trackers, with built-ins first.
+  Tracker creation remains API-only. Targeted unit and PostgreSQL HTTP tests pass;
+  browser/accessibility coverage and opt-in production screenshot capture are added.
+  `pnpm verify` passed with 317 unit, 18 bootstrap, 62 database, 102 HTTP and 58 browser
+  tests (three opt-in screenshot specs skipped); with screenshot capture enabled all 61
+  browser tests passed. The 24 requested production screenshot variants are in
+  `apps/web/screenshots/milestone-2b-b/history-add`. Results are recorded in STATUS.
+  Overview, detail pages and generic charts/KPIs remain for checkpoints 3 and 4.
 - **Exit criteria:** Each checkpoint has focused verification and production-build
   screenshots. Tests cover multiple detail pages and verify that changing the range
   refetches only the visible page. After checkpoint 4, `pnpm verify`, `pnpm test:compose`

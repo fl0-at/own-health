@@ -14,7 +14,7 @@ export default async function HistoryPage() {
     <>
       <header className="page-header">
         <h1 className="page-title">History</h1>
-        <ActiveRangeText prefix="Every blood-pressure reading from" />
+        <ActiveRangeText prefix="Every reading from" history />
       </header>
       <HistoryView />
     </>

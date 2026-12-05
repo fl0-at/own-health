@@ -144,6 +144,299 @@ afterAll(async () => {
 });
 
 describe('generic entry mutations', () => {
+  it('paginates a mixed API-seeded history and binds cursors to filter, range and time zone', async () => {
+    const isolated = await signInAs(await createTestAccount('mixed-history'));
+    const ids: string[] = [];
+    const trackerIds: string[] = [];
+    for (const [kind, values] of [
+      ['numeric', { value: '1.123456' }],
+      ['count', { count: 2 }],
+      ['duration', { seconds: 5400 }],
+    ] as const) {
+      const trackerId = randomUUID();
+      const entryId = randomUUID();
+      ids.push(entryId);
+      trackerIds.push(trackerId);
+      const created = await request('/api/v1/trackers', {
+        method: 'POST',
+        cookie: isolated.cookie,
+        origin: origin(),
+        json: {
+          mutationId: randomUUID(),
+          entityId: trackerId,
+          operation: 'create',
+          baseVersion: null,
+          payload: {
+            kind,
+            name: `Synthetic pagination ${kind}`,
+            unit: kind === 'numeric' ? 'units' : null,
+            displayPrecision: null,
+            inputMin: null,
+            inputMax: null,
+            configSchemaVersion: 1,
+          },
+        },
+      });
+      expect(created.status).toBe(201);
+      expect(
+        (
+          await request(`/api/v1/trackers/${trackerId}/entries`, {
+            method: 'POST',
+            cookie: isolated.cookie,
+            origin: origin(),
+            json: {
+              mutationId: randomUUID(),
+              entityId: entryId,
+              operation: 'create',
+              baseVersion: null,
+              payload: {
+                data: { kind, schemaVersion: 1, values },
+                measurementTime: { measuredAtLocal: '2036-04-15T12:00:00', timeZone: 'UTC' },
+                note: 'Synthetic pagination',
+              },
+            },
+          })
+        ).status,
+      ).toBe(201);
+    }
+    const coffeeId = randomUUID();
+    expect(
+      (
+        await request('/api/v1/trackers', {
+          method: 'POST',
+          cookie: isolated.cookie,
+          origin: origin(),
+          json: {
+            mutationId: randomUUID(),
+            entityId: coffeeId,
+            operation: 'create',
+            baseVersion: null,
+            payload: {
+              kind: 'count',
+              builtinKey: 'coffee',
+              name: 'Synthetic coffee',
+              unit: null,
+              displayPrecision: null,
+              inputMin: null,
+              inputMax: null,
+              configSchemaVersion: 1,
+            },
+          },
+        })
+      ).status,
+    ).toBe(201);
+    const directory = TrackerListResponseSchema.parse(
+      await (await request('/api/v1/trackers', { cookie: isolated.cookie })).json(),
+    ).trackers;
+    expect(
+      directory.filter((tracker) => tracker.builtinKey === null).map((tracker) => tracker.id),
+    ).toEqual(trackerIds);
+    expect(directory.findIndex((tracker) => tracker.id === coffeeId)).toBeLessThan(
+      directory.findIndex((tracker) => tracker.id === trackerIds[0]),
+    );
+    const base = '/api/v1/entries?timeZone=UTC&fromDate=2036-04-15&throughDate=2036-04-15&limit=1';
+    const first = GenericEntryListResponseSchema.parse(
+      await (await request(base, { cookie: isolated.cookie })).json(),
+    );
+    expect(first.nextCursor).not.toBeNull();
+    const found = first.entries.map((entry) => entry.id);
+    let cursor = first.nextCursor;
+    while (cursor) {
+      const page = GenericEntryListResponseSchema.parse(
+        await (await request(`${base}&cursor=${cursor}`, { cookie: isolated.cookie })).json(),
+      );
+      found.push(...page.entries.map((entry) => entry.id));
+      cursor = page.nextCursor;
+    }
+    expect(found.sort()).toEqual(ids.sort());
+    for (const different of [
+      `${base}&trackerId=${trackerIds[0]}`,
+      base.replace('timeZone=UTC', 'timeZone=Europe%2FVienna'),
+      base.replace('throughDate=2036-04-15', 'throughDate=2036-04-16'),
+    ]) {
+      expect(
+        (await request(`${different}&cursor=${first.nextCursor}`, { cookie: isolated.cookie }))
+          .status,
+      ).toBe(400);
+    }
+    for (const trackerId of trackerIds) {
+      const filtered = GenericEntryListResponseSchema.parse(
+        await (await request(`${base}&trackerId=${trackerId}`, { cookie: isolated.cookie })).json(),
+      );
+      expect(filtered.entries).toHaveLength(1);
+      expect(filtered.entries[0]?.trackerId).toBe(trackerId);
+      expect(filtered.nextCursor).toBeNull();
+    }
+  });
+
+  it.each([
+    {
+      kind: 'numeric',
+      values: { value: '12.345678' },
+      edited: { value: '13.123456' },
+      maximum: '10',
+    },
+    { kind: 'count', values: { count: 4 }, edited: { count: 5 }, maximum: '3' },
+    { kind: 'duration', values: { seconds: 8100 }, edited: { seconds: 8160 }, maximum: '3600' },
+  ] as const)(
+    'API-seeded $kind supports exact CRUD, notes, backdating, bounds and archive reads',
+    async (fixture) => {
+      const id = randomUUID();
+      const entryId = randomUUID();
+      const configuration = {
+        kind: fixture.kind,
+        name: `Synthetic checkpoint ${fixture.kind}`,
+        unit: fixture.kind === 'duration' ? 's' : 'units',
+        displayPrecision: 2,
+        inputMin: '0',
+        inputMax: fixture.maximum,
+        configSchemaVersion: 1,
+      };
+      const send = (path: string, method: string, json: unknown) =>
+        request(path, { method, json, cookie: session.cookie, origin: origin() });
+      const createdTracker = await send('/api/v1/trackers', 'POST', {
+        mutationId: randomUUID(),
+        entityId: id,
+        operation: 'create',
+        baseVersion: null,
+        payload: configuration,
+      });
+      expect(createdTracker.status).toBe(201);
+      const url = `/api/v1/trackers/${id}/entries`;
+      const payload = {
+        data: { kind: fixture.kind, schemaVersion: 1, values: fixture.values },
+        measurementTime: { measuredAtLocal: '2026-10-25T02:15:07', timeZone: 'UTC' },
+        note: 'Synthetic HTTP note',
+      };
+      const create = {
+        mutationId: randomUUID(),
+        entityId: entryId,
+        operation: 'create',
+        baseVersion: null,
+        payload,
+      };
+      const rejected = await send(url, 'POST', create);
+      expect(rejected.status).toBe(400);
+      expect(await rejected.json()).toMatchObject({ code: 'unusual_value_confirmation_required' });
+      expect(
+        (await send(url, 'POST', { ...create, payload: { ...payload, confirmUnusualValue: true } }))
+          .status,
+      ).toBe(201);
+      const read = async () =>
+        GenericEntrySchema.parse(
+          await (await request(`${url}/${entryId}`, { cookie: session.cookie })).json(),
+        );
+      const entry = await read();
+      expect(entry).toMatchObject({
+        data: payload.data,
+        note: payload.note,
+        occurredAt: '2026-10-25T02:15:07.000Z',
+        originalTimezone: 'UTC',
+        originalUtcOffsetMinutes: 0,
+      });
+      const update = {
+        mutationId: randomUUID(),
+        entityId: entryId,
+        operation: 'update',
+        baseVersion: 1,
+        payload: {
+          data: { ...payload.data, values: fixture.edited },
+          note: 'Synthetic changed note',
+        },
+      };
+      expect((await send(`${url}/${entryId}`, 'PUT', update)).status).toBe(400);
+      expect((await read()).version).toBe(1);
+      expect(
+        (
+          await send(`${url}/${entryId}`, 'PUT', {
+            ...update,
+            payload: { ...update.payload, confirmUnusualValue: true },
+          })
+        ).status,
+      ).toBe(200);
+      const updated = await read();
+      expect(updated).toMatchObject({
+        version: 2,
+        data: { values: fixture.edited },
+        note: 'Synthetic changed note',
+        occurredAt: entry.occurredAt,
+        originalTimezone: entry.originalTimezone,
+      });
+      const corrected = {
+        ...update,
+        mutationId: randomUUID(),
+        baseVersion: 2,
+        payload: {
+          ...update.payload,
+          confirmUnusualValue: true,
+          measurementTime: { measuredAtLocal: '2026-10-24T09:15:07', timeZone: 'Europe/Vienna' },
+        },
+      };
+      expect((await send(`${url}/${entryId}`, 'PUT', corrected)).status).toBe(200);
+      expect(await read()).toMatchObject({
+        version: 3,
+        occurredAt: '2026-10-24T07:15:07.000Z',
+        originalTimezone: 'Europe/Vienna',
+        originalUtcOffsetMinutes: 120,
+      });
+      const archivePayload = {
+        name: configuration.name,
+        unit: configuration.unit,
+        displayPrecision: configuration.displayPrecision,
+        inputMin: configuration.inputMin,
+        inputMax: configuration.inputMax,
+        archived: true,
+      };
+      expect(
+        (
+          await send(`/api/v1/trackers/${id}`, 'PATCH', {
+            mutationId: randomUUID(),
+            entityId: id,
+            operation: 'update',
+            baseVersion: 1,
+            payload: archivePayload,
+          })
+        ).status,
+      ).toBe(200);
+      const listed = GenericEntryListResponseSchema.parse(
+        await (
+          await request(`/api/v1/entries?timeZone=UTC&trackerId=${id}`, { cookie: session.cookie })
+        ).json(),
+      );
+      expect(listed.entries.map((item) => item.id)).toEqual([entryId]);
+      const deletion = {
+        mutationId: randomUUID(),
+        entityId: entryId,
+        operation: 'delete',
+        baseVersion: 3,
+        payload: null,
+      };
+      expect((await send(`${url}/${entryId}`, 'DELETE', deletion)).status).toBe(404);
+      expect(
+        (
+          await send(`${url}/${entryId}`, 'PUT', {
+            ...corrected,
+            mutationId: randomUUID(),
+            baseVersion: 3,
+          })
+        ).status,
+      ).toBe(404);
+      expect(
+        (
+          await send(`/api/v1/trackers/${id}`, 'PATCH', {
+            mutationId: randomUUID(),
+            entityId: id,
+            operation: 'update',
+            baseVersion: 2,
+            payload: { ...archivePayload, archived: false },
+          })
+        ).status,
+      ).toBe(200);
+      expect((await send(`${url}/${entryId}`, 'DELETE', deletion)).status).toBe(200);
+      expect((await request(`${url}/${entryId}`, { cookie: session.cookie })).status).toBe(404);
+    },
+  );
+
   it('replays equivalent validated requests despite key order and omitted optional values', async () => {
     const mutationId = randomUUID();
     const entityId = randomUUID();

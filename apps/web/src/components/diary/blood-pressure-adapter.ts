@@ -8,7 +8,7 @@ import {
 } from '@ownhealth/contracts';
 import { formatLocalDateTime } from '@ownhealth/domain';
 
-import type { KindAdapter, KindMessages } from './diary-machine';
+import type { KindAdapter, KindMessages } from './kind-adapter';
 
 export interface EntryFormValues {
   readonly measuredAtLocal: string;

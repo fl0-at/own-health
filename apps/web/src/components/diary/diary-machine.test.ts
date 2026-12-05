@@ -8,6 +8,7 @@ import { formatLocalDateTime } from '@ownhealth/domain';
 import { describe, expect, it } from 'vitest';
 
 import { BLOOD_PRESSURE_MESSAGES, bloodPressureAdapter } from './blood-pressure-adapter';
+import { countAdapter as realCountAdapter } from './scalar-adapter';
 import {
   DiaryMachine,
   type DiaryConfirmRequest,
@@ -112,7 +113,7 @@ function harness(trackers: readonly GenericTracker[] = [bpTracker], options = BP
           if (control.failList) throw new TypeError('offline');
           const trackerId = new URL(url, 'https://ownhealth.test').searchParams.get('trackerId');
           return json({
-            entries: listed.filter((entry) => entry.trackerId === trackerId),
+            entries: listed.filter((entry) => trackerId === null || entry.trackerId === trackerId),
             nextCursor: null,
           });
         }
@@ -147,6 +148,93 @@ function fillReading(machine: DiaryMachine, systolic = '121'): void {
 }
 
 const networkDown: Responder = () => Promise.reject(new TypeError('offline'));
+
+describe('cross-tracker history and scalar bounds', () => {
+  it('opens a single active tracker directly and offers the chooser only for multiple active trackers', async () => {
+    const single = await ready();
+    single.machine.openSheet();
+    expect(single.machine.getSnapshot()).toMatchObject({ sheetOpen: true, chooserOpen: false });
+    const mixed = await ready([bpTracker, countTracker], MIXED_OPTIONS);
+    mixed.machine.openSheet();
+    expect(mixed.machine.getSnapshot()).toMatchObject({ sheetOpen: false, chooserOpen: true });
+    await mixed.machine.chooseTracker(COUNT_TRACKER);
+    expect(mixed.machine.getSnapshot()).toMatchObject({
+      sheetOpen: true,
+      chooserOpen: false,
+      draftTrackerId: COUNT_TRACKER,
+    });
+    const custom = await ready([{ ...bpTracker, archivedAt: STAMP }, countTracker], MIXED_OPTIONS);
+    custom.machine.openSheet();
+    expect(custom.machine.getSnapshot()).toMatchObject({
+      sheetOpen: true,
+      chooserOpen: false,
+      draftTrackerId: COUNT_TRACKER,
+      form: { count: '' },
+    });
+  });
+
+  it('lists all trackers and filters independently of the draft, with a fresh cursor', async () => {
+    const h = await ready([bpTracker, countTracker], MIXED_OPTIONS);
+    h.listed.push(bpEntry(SAVED_ID), countEntry(COUNT_ENTRY));
+    await h.machine.loadEntries();
+    expect(h.machine.getSnapshot().entries).toHaveLength(2);
+    const all = new URL(h.calls.at(-1)?.url ?? '', 'https://ownhealth.test');
+    expect(all.searchParams.has('trackerId')).toBe(false);
+    await h.machine.filterHistory(COUNT_TRACKER);
+    const state = h.machine.getSnapshot();
+    expect(state.entries.map((entry) => entry.id)).toEqual([COUNT_ENTRY]);
+    expect(state.draftTrackerId).toBe(BP_TRACKER);
+    const filtered = new URL(h.calls.at(-1)?.url ?? '', 'https://ownhealth.test');
+    expect(filtered.searchParams.get('trackerId')).toBe(COUNT_TRACKER);
+    expect(filtered.searchParams.get('fromDate')).toBe(RANGE.fromDate);
+    expect(filtered.searchParams.get('timeZone')).toBe(TIME_ZONE);
+    expect(filtered.searchParams.has('cursor')).toBe(false);
+    await h.machine.filterHistory(null);
+    expect(h.machine.getSnapshot().entries).toHaveLength(2);
+  });
+
+  it('keeps archived entries visible and blocks their mutations in the machine', async () => {
+    const archived = { ...countTracker, archivedAt: STAMP };
+    const h = await ready([bpTracker, archived], MIXED_OPTIONS);
+    h.listed.push(countEntry(COUNT_ENTRY));
+    await h.machine.filterHistory(COUNT_TRACKER);
+    expect(h.machine.getSnapshot().entries).toHaveLength(1);
+    await h.machine.beginEdit(countEntry(COUNT_ENTRY));
+    expect(await h.machine.deleteEntry(countEntry(COUNT_ENTRY))).toBe(false);
+    expect(h.confirms).toHaveLength(0);
+    expect(h.mutations()).toHaveLength(0);
+    expect(h.machine.getSnapshot().notice?.message).toContain('read-only');
+    const allArchived = await ready([{ ...bpTracker, archivedAt: STAMP }, archived], MIXED_OPTIONS);
+    allArchived.listed.push(countEntry(COUNT_ENTRY));
+    await allArchived.machine.loadEntries();
+    expect(allArchived.machine.getSnapshot()).toMatchObject({
+      trackerReady: false,
+      directoryReady: true,
+    });
+    expect(allArchived.machine.getSnapshot().entries).toHaveLength(1);
+  });
+
+  it('sends the existing confirmation flag only after confirmation, resetting it on value changes', async () => {
+    const bounded = { ...countTracker, inputMax: '3' };
+    const h = await ready([bpTracker, bounded], {
+      ...BP_OPTIONS,
+      adapters: { ...BP_OPTIONS.adapters, count: realCountAdapter },
+    });
+    await h.machine.selectTracker(COUNT_TRACKER);
+    h.machine.updateForm('value', '4');
+    h.answers.push(false);
+    await h.machine.submit();
+    expect(h.mutations()).toHaveLength(0);
+    h.queue.push(() => result('90000000-0000-4000-8000-000000000001', 'created'));
+    await h.machine.submit();
+    expect(h.mutations()[0]?.body?.payload?.confirmUnusualValue).toBe(true);
+    h.machine.updateForm('value', '2');
+    expect(h.machine.getSnapshot().confirmedBoundary).toBeNull();
+    h.queue.push(() => result('90000000-0000-4000-8000-000000000003', 'created'));
+    await h.machine.submit();
+    expect(h.mutations()[1]?.body?.payload?.confirmUnusualValue).toBe(false);
+  });
+});
 
 describe('diary machine: blood-pressure behaviour', () => {
   it('loads the directory, selects the built-in tracker and starts the draft at now', async () => {
@@ -574,12 +662,15 @@ describe('diary machine: kind adapters', () => {
     });
   });
 
-  it('keeps the directory, including other kinds, and lists only the selected tracker', async () => {
+  it('keeps the directory, including other kinds, and lists all trackers by default', async () => {
     const h = await ready([bpTracker, countTracker, durationTracker], MIXED_OPTIONS);
     h.listed.push(bpEntry(SAVED_ID), countEntry(COUNT_ENTRY));
     await h.machine.loadEntries();
     expect(h.machine.getSnapshot().trackers).toHaveLength(3);
-    expect(h.machine.getSnapshot().entries.map((entry) => entry.id)).toEqual([SAVED_ID]);
+    expect(h.machine.getSnapshot().entries.map((entry) => entry.id)).toEqual([
+      SAVED_ID,
+      COUNT_ENTRY,
+    ]);
   });
 });
 
@@ -692,6 +783,7 @@ describe('diary machine: per-envelope locks and the single draft', () => {
   it('switches tracker only through the discard confirmation', async () => {
     const h = await ready([bpTracker, countTracker, durationTracker], MIXED_OPTIONS);
     h.listed.push(bpEntry(SAVED_ID), countEntry(COUNT_ENTRY));
+    await h.machine.loadEntries();
     fillReading(h.machine, '127');
 
     h.answers.push(false);
@@ -710,7 +802,7 @@ describe('diary machine: per-envelope locks and the single draft', () => {
       draftTrackerId: COUNT_TRACKER,
       form: { count: '', measuredAtLocal: '2026-03-01T10:30:00' },
     });
-    expect(state.entries.map((entry) => entry.id)).toEqual([COUNT_ENTRY]);
+    expect(state.entries.map((entry) => entry.id)).toEqual([SAVED_ID, COUNT_ENTRY]);
 
     expect(await h.machine.selectTracker(BP_TRACKER)).toBe(true);
     expect(h.confirms).toHaveLength(2);

@@ -1,20 +1,29 @@
 'use client';
 
 import { formatLocalDateTime } from '@ownhealth/domain';
+import type { ReactNode } from 'react';
 
 import { entryDateTime, isSessionExpiredMessage, useDiary } from './diary-provider';
+import { entrySummary } from './entry-summary';
 
 /** The blood-pressure entry form. Behaviour lives in DiaryProvider. */
-export function EntryForm() {
+export function EntryForm({
+  measurementFields,
+  scalar = false,
+}: {
+  readonly measurementFields?: ReactNode;
+  readonly scalar?: boolean;
+}) {
   const {
     timeZone,
     form,
-    editing,
+    genericEditing: editing,
     editingTime,
-    conflictCurrent,
+    genericConflictCurrent: conflictCurrent,
     operationId,
     createConflict,
-    reconciliation,
+    genericReconciliation: reconciliation,
+    draftTracker,
     saving,
     reconciling,
     formLocked,
@@ -33,60 +42,63 @@ export function EntryForm() {
 
   return (
     <form className="entry-form" onSubmit={(event) => void submit(event)} noValidate>
-      <fieldset className="measurement-grid">
-        <legend className="visually-hidden">Measurement</legend>
-        <div className="field">
-          <label htmlFor="systolic">Systolic (mmHg)</label>
-          <input
-            id="systolic"
-            name="systolicMmhg"
-            data-autofocus
-            className="input input-measurement"
-            type="number"
-            inputMode="numeric"
-            min="1"
-            max="999"
-            step="1"
-            required
-            value={form.systolicMmhg}
-            disabled={formLocked}
-            onChange={(event) => updateForm('systolicMmhg', event.target.value)}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="diastolic">Diastolic (mmHg)</label>
-          <input
-            id="diastolic"
-            name="diastolicMmhg"
-            className="input input-measurement"
-            type="number"
-            inputMode="numeric"
-            min="1"
-            max="999"
-            step="1"
-            required
-            value={form.diastolicMmhg}
-            disabled={formLocked}
-            onChange={(event) => updateForm('diastolicMmhg', event.target.value)}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="pulse">Pulse (bpm, optional)</label>
-          <input
-            id="pulse"
-            name="pulseBpm"
-            className="input input-measurement"
-            type="number"
-            inputMode="numeric"
-            min="1"
-            max="999"
-            step="1"
-            value={form.pulseBpm}
-            disabled={formLocked}
-            onChange={(event) => updateForm('pulseBpm', event.target.value)}
-          />
-        </div>
-      </fieldset>
+      {measurementFields ??
+        ('systolicMmhg' in form ? (
+          <fieldset className="measurement-grid">
+            <legend className="visually-hidden">Measurement</legend>
+            <div className="field">
+              <label htmlFor="systolic">Systolic (mmHg)</label>
+              <input
+                id="systolic"
+                name="systolicMmhg"
+                data-autofocus
+                className="input input-measurement"
+                type="number"
+                inputMode="numeric"
+                min="1"
+                max="999"
+                step="1"
+                required
+                value={form.systolicMmhg}
+                disabled={formLocked}
+                onChange={(event) => updateForm('systolicMmhg', event.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="diastolic">Diastolic (mmHg)</label>
+              <input
+                id="diastolic"
+                name="diastolicMmhg"
+                className="input input-measurement"
+                type="number"
+                inputMode="numeric"
+                min="1"
+                max="999"
+                step="1"
+                required
+                value={form.diastolicMmhg}
+                disabled={formLocked}
+                onChange={(event) => updateForm('diastolicMmhg', event.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="pulse">Pulse (bpm, optional)</label>
+              <input
+                id="pulse"
+                name="pulseBpm"
+                className="input input-measurement"
+                type="number"
+                inputMode="numeric"
+                min="1"
+                max="999"
+                step="1"
+                value={form.pulseBpm}
+                disabled={formLocked}
+                onChange={(event) => updateForm('pulseBpm', event.target.value)}
+              />
+            </div>
+          </fieldset>
+        ) : null)}
 
       {editing ? (
         <label className="checkbox-field" htmlFor="correct-measurement-time">
@@ -126,37 +138,39 @@ export function EntryForm() {
         </span>
       </div>
 
-      <div className="field-row">
-        <div className="field">
-          <label htmlFor="arm">Arm (optional)</label>
-          <select
-            id="arm"
-            className="select"
-            value={form.arm}
-            disabled={formLocked}
-            onChange={(event) => updateForm('arm', event.target.value)}
-          >
-            <option value="">Not recorded</option>
-            <option value="left">Left</option>
-            <option value="right">Right</option>
-          </select>
+      {!scalar && 'arm' in form ? (
+        <div className="field-row">
+          <div className="field">
+            <label htmlFor="arm">Arm (optional)</label>
+            <select
+              id="arm"
+              className="select"
+              value={form.arm}
+              disabled={formLocked}
+              onChange={(event) => updateForm('arm', event.target.value)}
+            >
+              <option value="">Not recorded</option>
+              <option value="left">Left</option>
+              <option value="right">Right</option>
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="posture">Posture (optional)</label>
+            <select
+              id="posture"
+              className="select"
+              value={form.posture}
+              disabled={formLocked}
+              onChange={(event) => updateForm('posture', event.target.value)}
+            >
+              <option value="">Not recorded</option>
+              <option value="sitting">Sitting</option>
+              <option value="standing">Standing</option>
+              <option value="lying">Lying</option>
+            </select>
+          </div>
         </div>
-        <div className="field">
-          <label htmlFor="posture">Posture (optional)</label>
-          <select
-            id="posture"
-            className="select"
-            value={form.posture}
-            disabled={formLocked}
-            onChange={(event) => updateForm('posture', event.target.value)}
-          >
-            <option value="">Not recorded</option>
-            <option value="sitting">Sitting</option>
-            <option value="standing">Standing</option>
-            <option value="lying">Lying</option>
-          </select>
-        </div>
-      </div>
+      ) : null}
 
       <div className="field">
         <label htmlFor="note">Note (optional)</label>
@@ -185,9 +199,12 @@ export function EntryForm() {
               <p>
                 Current saved value:{' '}
                 <span className="numeric">
-                  {conflictCurrent.systolicMmhg}/{conflictCurrent.diastolicMmhg}
+                  {conflictCurrent.data.kind === 'blood_pressure'
+                    ? `${String(conflictCurrent.data.values.systolicMmhg)}/${String(conflictCurrent.data.values.diastolicMmhg)}`
+                    : entrySummary(conflictCurrent, draftTracker ?? undefined)}
                 </span>{' '}
-                mmHg, version {conflictCurrent.version}.
+                {conflictCurrent.data.kind === 'blood_pressure' ? 'mmHg, ' : ', '}version{' '}
+                {conflictCurrent.version}.
               </p>
               <button
                 className="button button-secondary"
@@ -224,17 +241,24 @@ export function EntryForm() {
               {reconciliation.kind === 'saved' ? (
                 <>
                   <p>
-                    Saved reading: {reconciliation.entry.systolicMmhg}/
-                    {reconciliation.entry.diastolicMmhg} mmHg, version{' '}
-                    {reconciliation.entry.version}.
+                    Saved reading:{' '}
+                    {reconciliation.entry.data.kind === 'blood_pressure'
+                      ? `${String(reconciliation.entry.data.values.systolicMmhg)}/${String(reconciliation.entry.data.values.diastolicMmhg)} mmHg`
+                      : entrySummary(reconciliation.entry, draftTracker ?? undefined)}
+                    , version {reconciliation.entry.version}.
                   </p>
                   <p>
                     {timeZone ? entryDateTime(reconciliation.entry, timeZone) : ''}; recorded in{' '}
                     {reconciliation.entry.originalTimezone} (UTC offset{' '}
-                    {reconciliation.entry.originalUtcOffsetMinutes} min). Pulse:{' '}
-                    {reconciliation.entry.pulseBpm ?? 'not recorded'}; arm:{' '}
-                    {reconciliation.entry.arm ?? 'not recorded'}; posture:{' '}
-                    {reconciliation.entry.posture ?? 'not recorded'}.
+                    {reconciliation.entry.originalUtcOffsetMinutes} min).
+                    {reconciliation.entry.data.kind === 'blood_pressure' ? (
+                      <>
+                        {' '}
+                        Pulse: {reconciliation.entry.data.values.pulseBpm ?? 'not recorded'}; arm:{' '}
+                        {reconciliation.entry.data.values.arm ?? 'not recorded'}; posture:{' '}
+                        {reconciliation.entry.data.values.posture ?? 'not recorded'}.
+                      </>
+                    ) : null}
                   </p>
                   <p>Saved note: {reconciliation.entry.note ?? 'None'}</p>
                   <button

@@ -111,6 +111,8 @@ export async function listTrackers(db: PrismaClient, ownerId: string): Promise<G
     where: { ownerId },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   });
+  // The query already orders each group by creation time and identifier.
+  rows.sort((a, b) => Number(b.builtinKey !== null) - Number(a.builtinKey !== null));
   return rows.map(trackerDto);
 }
 

@@ -4,8 +4,7 @@ import { Sheet } from '../ui/sheet';
 import { useDiary } from './diary-provider';
 import { TrackerStatus } from './tracker-status';
 import { TRACKER_WEB_REGISTRY } from './tracker-registry';
-
-const BloodPressureForm = TRACKER_WEB_REGISTRY.blood_pressure.form;
+import { TrackerChooser } from './tracker-chooser';
 
 /**
  * The entry form hosted in a Sheet (slide-over on desktop, bottom sheet on phones).
@@ -13,16 +12,52 @@ const BloodPressureForm = TRACKER_WEB_REGISTRY.blood_pressure.form;
  * renders no setup panel, because the page already shows one.
  */
 export function EntrySheet() {
-  const { sheetOpen, closeSheet, editing, trackerReady } = useDiary();
+  const {
+    sheetOpen,
+    closeSheet,
+    genericEditing: editing,
+    trackerReady,
+    draftTracker,
+    trackers,
+    formLocked,
+    openSheet,
+  } = useDiary();
+  const Form = TRACKER_WEB_REGISTRY[draftTracker?.kind ?? 'blood_pressure'].form;
   return (
-    <Sheet
-      open={sheetOpen}
-      onClose={closeSheet}
-      titleId="entry-heading"
-      title={editing ? 'Edit reading' : 'Add a blood-pressure reading'}
-      description="Measurements are saved exactly as entered."
-    >
-      {trackerReady ? <BloodPressureForm /> : sheetOpen ? <TrackerStatus /> : null}
-    </Sheet>
+    <>
+      <TrackerChooser />
+      <Sheet
+        open={sheetOpen}
+        onClose={closeSheet}
+        titleId="entry-heading"
+        title={
+          editing
+            ? 'Edit reading'
+            : draftTracker && draftTracker.kind !== 'blood_pressure'
+              ? `Add ${draftTracker.name}`
+              : 'Add a blood-pressure reading'
+        }
+        description="Measurements are saved exactly as entered."
+      >
+        {trackerReady ? (
+          <>
+            {draftTracker &&
+            trackers.filter((tracker) => tracker.archivedAt === null).length > 1 ? (
+              <button
+                className="button button-secondary"
+                type="button"
+                disabled={formLocked}
+                onClick={openSheet}
+              >
+                Change tracker
+              </button>
+            ) : null}
+            <Form />
+          </>
+        ) : sheetOpen ? (
+          <TrackerStatus />
+        ) : null}
+      </Sheet>
+    </>
   );
 }

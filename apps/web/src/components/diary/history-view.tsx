@@ -1,28 +1,13 @@
 'use client';
 
-import type { BloodPressureEntry } from '@ownhealth/contracts';
+import type { GenericEntry } from '@ownhealth/contracts';
 import { useRef } from 'react';
 
 import { StatePanel } from '../ui/state-panel';
 import { AlertIcon, EmptyIcon, LockIcon } from '../ui/icons';
 import { useDiary } from './diary-provider';
 import styles from './history-view.module.css';
-import { DeleteReadingButton, EditReadingButton, ReadingRow } from './reading-row';
-
-function ReadingDetails({ entry }: { readonly entry: BloodPressureEntry }) {
-  const offset = entry.originalUtcOffsetMinutes;
-  return (
-    <>
-      <p>
-        Recorded in {entry.originalTimezone} (UTC offset {offset >= 0 ? '+' : ''}
-        {offset} min)
-        {entry.arm ? ` · ${entry.arm} arm` : ''}
-        {entry.posture ? ` · ${entry.posture}` : ''}
-      </p>
-      {entry.note ? <p className={styles.note}>{entry.note}</p> : null}
-    </>
-  );
-}
+import { GenericEntryRow } from './generic-entry-row';
 
 function LoadingRows() {
   return (
@@ -44,20 +29,23 @@ function LoadingRows() {
 export function HistoryView() {
   const {
     timeZone,
-    trackerReady,
-    entries,
+    directoryReady: trackerReady,
+    genericEntries: entries,
+    trackers,
+    historyTrackerId,
+    filterHistory,
     nextCursor,
     loadingEntries,
     historyError,
     formLocked,
     loadEntries,
     retryHistory,
-    beginEdit,
-    deleteEntry,
+    beginGenericEdit: beginEdit,
+    deleteGenericEntry: deleteEntry,
   } = useDiary();
   const headingRef = useRef<HTMLHeadingElement>(null);
 
-  async function remove(entry: BloodPressureEntry) {
+  async function remove(entry: GenericEntry) {
     if (await deleteEntry(entry)) {
       // The row and its button are gone; keep focus in the history instead of the page start.
       headingRef.current?.focus();
@@ -137,34 +125,50 @@ export function HistoryView() {
         </button>
       </div>
 
+      <div className={styles.filter}>
+        <label htmlFor="history-tracker">Tracker</label>
+        <select
+          id="history-tracker"
+          className="select"
+          value={historyTrackerId ?? ''}
+          disabled={!trackerReady}
+          onChange={(event) => void filterHistory(event.target.value || null)}
+        >
+          <option value="">All trackers</option>
+          {trackers.map((tracker) => (
+            <option key={tracker.id} value={tracker.id}>
+              {tracker.name}
+              {tracker.archivedAt ? ' · Archived' : ''}
+            </option>
+          ))}
+        </select>
+      </div>
       {status}
       {entries.length > 0 ? (
         <ol className={styles.list}>
-          {entries.map((entry) => (
-            <li className={styles.item} key={entry.id}>
-              <ReadingRow
-                entry={entry}
-                timeZone={timeZone}
-                details={<ReadingDetails entry={entry} />}
-                actions={
-                  <>
-                    <EditReadingButton
-                      entry={entry}
-                      timeZone={timeZone}
-                      disabled={formLocked}
-                      onClick={() => void beginEdit(entry)}
-                    />
-                    <DeleteReadingButton
-                      entry={entry}
-                      timeZone={timeZone}
-                      disabled={formLocked}
-                      onClick={() => void remove(entry)}
-                    />
-                  </>
-                }
-              />
-            </li>
-          ))}
+          {entries.map((entry) => {
+            const tracker = trackers.find((item) => item.id === entry.trackerId);
+            if (!tracker)
+              return (
+                <li key={entry.id}>
+                  <StatePanel tone="error" title="Tracker unavailable">
+                    <p>This entry cannot be displayed. Refresh tracker setup.</p>
+                  </StatePanel>
+                </li>
+              );
+            return (
+              <li className={styles.item} key={entry.id}>
+                <GenericEntryRow
+                  entry={entry}
+                  tracker={tracker}
+                  timeZone={timeZone}
+                  disabled={formLocked}
+                  onEdit={() => void beginEdit(entry)}
+                  onDelete={() => void remove(entry)}
+                />
+              </li>
+            );
+          })}
         </ol>
       ) : null}
       {nextCursor ? (

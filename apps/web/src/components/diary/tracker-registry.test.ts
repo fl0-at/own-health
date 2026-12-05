@@ -18,7 +18,7 @@ describe('web tracker registry', () => {
       expect(definition.exposed).toBe(kind in KIND_ADAPTERS);
       if (definition.exposed) {
         expect(definition.adapter.kind).toBe(kind);
-        expect(definition.adapter).toBe(KIND_ADAPTERS[kind as keyof typeof KIND_ADAPTERS]);
+        expect(definition.adapter).toBe(KIND_ADAPTERS[kind]);
       }
     }
   });

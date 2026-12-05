@@ -11,6 +11,7 @@ interface SheetProps {
   readonly title: ReactNode;
   readonly description?: ReactNode;
   readonly children: ReactNode;
+  readonly className?: string | undefined;
 }
 
 /**
@@ -21,7 +22,15 @@ interface SheetProps {
  *
  * Closing a sheet never discards what it contains; the owner decides that.
  */
-export function Sheet({ open, onClose, titleId, title, description, children }: SheetProps) {
+export function Sheet({
+  open,
+  onClose,
+  titleId,
+  title,
+  description,
+  children,
+  className,
+}: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -41,9 +50,12 @@ export function Sheet({ open, onClose, titleId, title, description, children }: 
   return (
     <dialog
       ref={ref}
-      className="sheet"
+      className={className ? `sheet ${className}` : 'sheet'}
       aria-labelledby={titleId}
-      onClose={onClose}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
       onClick={(event) => {
         // A click on the backdrop targets the dialog element itself.
         if (event.target === event.currentTarget) {

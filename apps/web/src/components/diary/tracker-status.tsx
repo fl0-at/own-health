@@ -9,7 +9,15 @@ import { isSessionExpiredMessage, useDiary } from './diary-provider';
  * page copy steps aside while the entry sheet (which shows its own) is open.
  */
 export function TrackerStatus({ inPage = false }: { readonly inPage?: boolean }) {
-  const { initializing, trackerReady, error, initializeTracker, sheetOpen } = useDiary();
+  const {
+    initializing,
+    trackerReady,
+    directoryReady,
+    trackers,
+    error,
+    initializeTracker,
+    sheetOpen,
+  } = useDiary();
   if (trackerReady || (inPage && sheetOpen)) {
     return null;
   }
@@ -18,6 +26,16 @@ export function TrackerStatus({ inPage = false }: { readonly inPage?: boolean })
       <p className="callout" role="status">
         Preparing your blood-pressure tracker…
       </p>
+    );
+  }
+  if (directoryReady && trackers.every((tracker) => tracker.archivedAt !== null)) {
+    return (
+      <StatePanel testId="no-active-trackers" title="No active trackers">
+        <p>
+          Archived entries remain available in History. Restore a tracker through the API before
+          adding readings.
+        </p>
+      </StatePanel>
     );
   }
   const expired = error !== null && isSessionExpiredMessage(error);

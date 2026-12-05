@@ -1,9 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useId } from 'react';
+import { useEffect, useId, useState } from 'react';
+import { API_V1_PATHS, type BloodPressureEntry } from '@ownhealth/contracts';
 
 import { useDiary } from '../diary/diary-provider';
+import { bloodPressureEntry } from '../diary/blood-pressure-adapter';
+import { DIARY_MESSAGES } from '../diary/diary-messages';
+import { HistoryLoadError, readEntryPage } from '../diary/read-entry-page';
+import { useDisplay } from '../shell/display-provider';
 import { ReadingRow } from '../diary/reading-row';
 import { AlertIcon, ArrowRightIcon, LockIcon } from '../ui/icons';
 import { StatePanel } from '../ui/state-panel';
@@ -16,8 +21,69 @@ const RECENT_LIMIT = 5;
  * live on the history page this card links to.
  */
 export function RecentReadingsCard({ className }: { readonly className?: string | undefined }) {
-  const { timeZone, trackerReady, entries, loadingEntries, historyError, retryHistory } =
-    useDiary();
+  const diary = useDiary();
+  const { range } = useDisplay();
+  const { timeZone, trackerReady, dashboardRefreshVersion, trackers } = diary;
+  const bpId = trackers.find((tracker) => tracker.builtinKey === 'blood_pressure')?.id;
+  // Keep the BP dashboard independent of the cross-tracker history filter and pagination.
+  const separate = trackers.length > 1;
+  const [page, setPage] = useState<{
+    readonly entries: readonly BloodPressureEntry[];
+    readonly loading: boolean;
+    readonly error: { readonly message: string; readonly sessionExpired: boolean } | null;
+  }>({ entries: [], loading: true, error: null });
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!separate || !bpId || !timeZone || !range || !trackerReady) return;
+    const controller = new AbortController();
+    const frame = window.requestAnimationFrame(() => {
+      setPage({ entries: [], loading: true, error: null });
+      void (async () => {
+        try {
+          const query = new URLSearchParams({
+            trackerId: bpId,
+            timeZone,
+            fromDate: range.fromDate,
+            throughDate: range.throughDate,
+            limit: String(RECENT_LIMIT),
+          });
+          const response = await fetch(`${API_V1_PATHS.entries}?${query.toString()}`, {
+            credentials: 'same-origin',
+            cache: 'no-store',
+            signal: controller.signal,
+          });
+          const result = await readEntryPage(response);
+          if (!controller.signal.aborted)
+            setPage({
+              entries: result.entries.map(bloodPressureEntry),
+              loading: false,
+              error: null,
+            });
+        } catch (error) {
+          if (!controller.signal.aborted)
+            setPage({
+              entries: [],
+              loading: false,
+              error: {
+                message:
+                  error instanceof HistoryLoadError
+                    ? error.message
+                    : DIARY_MESSAGES.historyUnreachable,
+                sessionExpired: error instanceof HistoryLoadError && error.sessionExpired,
+              },
+            });
+        }
+      })();
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      controller.abort();
+    };
+  }, [attempt, bpId, dashboardRefreshVersion, range, separate, timeZone, trackerReady]);
+  const entries = separate ? page.entries : diary.entries;
+  const loadingEntries = separate ? page.loading : diary.loadingEntries;
+  const historyError = separate ? page.error : diary.historyError;
+  const retryHistory = separate ? () => setAttempt((value) => value + 1) : diary.retryHistory;
   const titleId = useId();
   const recent = entries.slice(0, RECENT_LIMIT);
 

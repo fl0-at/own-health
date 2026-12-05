@@ -8,6 +8,7 @@ import {
   type BrowserAccount,
 } from './support/accounts';
 import { seed, utcDaysAgo } from './support/seed';
+import { walkTrackerViews } from './support/trackers';
 import {
   choosePreset,
   elementsBeyondViewport,
@@ -215,9 +216,12 @@ async function walkEveryState(
   await goTo(page, 'History');
   await expect(page.getByTestId('history-error')).toContainText('Session expired');
   await visit('history with an expired session');
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await walkTrackerViews(page, visit);
 }
 
 test.describe('every page and state', () => {
+  test.setTimeout(120_000);
   test('reflows at 320 px without horizontal scrolling', async ({ browser }) => {
     const account = await createBrowserAccount('a11y-reflow');
     const context = await newIsolatedContext(browser, { viewport: NARROW, timeZone: 'UTC' });
@@ -273,6 +277,7 @@ test.describe('every page and state', () => {
 test('with reduced motion nothing animates: sheet, dialogs, panels, placeholders', async ({
   browser,
 }) => {
+  test.setTimeout(90_000);
   const account = await createBrowserAccount('a11y-motion');
   const context = await newIsolatedContext(browser, {
     viewport: PHONE,
@@ -358,6 +363,9 @@ test('with reduced motion nothing animates: sheet, dialogs, panels, placeholders
     expect(await animations()).toEqual([]);
     release();
     await expect(page.getByTestId('history-empty')).toBeVisible();
+    await walkTrackerViews(page, async () => {
+      expect(await animations()).toEqual([]);
+    });
   } finally {
     await context.close();
   }
@@ -370,6 +378,7 @@ for (const viewport of [
   test(`in forced colours, focus, the current page and chart series stay distinguishable (${viewport.name})`, async ({
     browser,
   }) => {
+    test.setTimeout(90_000);
     const account = await createBrowserAccount(`a11y-forced-${viewport.name}`);
     const context = await newIsolatedContext(browser, {
       viewport: viewport.size,
@@ -450,6 +459,28 @@ for (const viewport of [
         ),
       );
       expect(new Set(dashes).size).toBe(2);
+      await walkTrackerViews(page, async () => {
+        const modal = page.locator('dialog[open]').last();
+        const target = (await modal.count())
+          ? modal.getByRole('button').first()
+          : page.getByLabel('Tracker', { exact: true });
+        await target.focus();
+        await page.keyboard.press('Shift+Tab');
+        await page.keyboard.press('Tab');
+        await expect(target).toBeFocused();
+        const outline = await target.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return {
+            style: style.outlineStyle,
+            width: style.outlineWidth,
+            color: style.outlineColor,
+            background: style.backgroundColor,
+          };
+        });
+        expect(outline.style).toBe('solid');
+        expect(Number.parseFloat(outline.width)).toBeGreaterThanOrEqual(2);
+        expect(outline.color).not.toBe(outline.background);
+      });
     } finally {
       await context.close();
     }

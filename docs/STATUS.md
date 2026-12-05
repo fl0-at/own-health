@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-05, during milestone 2b checkpoint 1.
+Last updated: 2026-12-05, during milestone 2b checkpoint 2.
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
@@ -392,6 +392,66 @@ regression and accessibility suites. Production-build screenshots are in
 phone dashboard and desktop entry sheet show no layout or text change. Only dates and the
 seeded reading count differ because the synthetic seed follows the run date. Compose and
 restore gates are scheduled after checkpoint 4 of milestone 2b and were not run here.
+
+### Milestone 2b checkpoint 2: implemented and verified (2026-12-05)
+
+- The adapter contract and shared diary messages have been split out without changing
+  BP behavior (27 targeted tests passed immediately after the split).
+- Numeric, count and duration adapters and forms are exposed in the registry, using
+  tracker names, units, display precision and optional bounds. Decimals remain exact
+  strings; counts and durations are integers. Duration fields are Hours and Minutes
+  (0–59), with Seconds (0–59) when editing a stored seconds remainder. No value is
+  rounded or clamped. Out-of-bounds saves use ConfirmDialog and `confirmUnusualValue`.
+  Notes, backdating, edit/delete, safe retry and conflict controls use the same machine.
+- History uses the cross-tracker entries API and an independent tracker filter.
+  Changing the filter or date range starts a fresh page; the API binds the cursor to
+  filter, range and time zone. Rows identify the tracker with its name and local icon,
+  exact kind-specific summary and measurement date/time. Archived rows stay visible,
+  labelled and read-only, with an explanation; the machine rejects their actions too.
+  History remains readable when every tracker is archived, and Add shows a no-active-
+  trackers StatePanel rather than an unusable form.
+- Add opens the form directly for one active tracker, or a phone sheet/desktop dialog
+  chooser for multiple active trackers. Built-ins precede custom trackers, then creation
+  time and identifier. Archived trackers are excluded; switching trackers confirms
+  discard. Uncertain/in-flight drafts reopen directly and retain their envelopes.
+  No tracker-creation UI or placeholder navigation was added.
+- The BP recent-readings card remains independent of mixed history and its filter.
+  With multiple trackers it uses a bounded BP-only request.
+- API-seeded numeric/count/duration browser and HTTP fixtures cover the new flows.
+  The existing accessibility walk is extended to the new history, filter, chooser,
+  forms, confirmations and archived states for axe, 320 px reflow, reduced motion and
+  forced colours. Production screenshots are opt-in through the existing harness.
+
+Targeted verification: 34 diary/adapter/registry tests passed; four selected PostgreSQL
+HTTP tests passed (eight unrelated cases skipped by the selector). Lint, formatting,
+typechecking and a production build passed during implementation. An initial HTTP
+fixture lacked the numeric unit; it was corrected and all four selected tests rerun.
+
+Final `pnpm verify` passed (exit 0): 317 unit tests (web 93, domain 81, contracts 36,
+tokens 107), 18 bootstrap, 62 database, 102 HTTP and 58 Chromium tests; the three
+opt-in screenshot specs were skipped as designed. Generation, lint, formatting, types,
+boundaries, production build, bundle scan, seeded upgrade and schema-drift checks passed.
+`pnpm test:integration` was then rerun on the same build with
+`OWNHEALTH_SCREENSHOTS=milestone-2b-b`: 18 bootstrap, 62 database, 102 HTTP and all
+61 Chromium tests passed, nothing skipped.
+The unchanged BP browser regressions passed, including shared range/request counts,
+retry, reconciliation, preserved measurement time and keyboard/focus behavior.
+The expanded axe walk passed in both themes on desktop and phone; 320 px reflow,
+reduced motion and forced colours passed, including the all-archived states.
+
+Initial browser iterations exposed a programmatic chooser-close event closing the new
+form, a test helper trying to sign in an already authenticated session, and a single-BP
+history subtitle change. These were corrected before the final pass. The expanded axe
+walk takes about 32 seconds per theme/viewport, so its timeout was increased; assertions
+were not relaxed.
+
+Production-build screenshots: `apps/web/screenshots/milestone-2b-b/history-add`, 24 PNGs:
+all-trackers history, filtered history, chooser and one form per scalar kind, each on
+desktop and phone in dark and light themes. All 24 variants were checked for presence;
+five representative images were visually reviewed. The existing BP screenshot suite
+also ran into the new milestone folder. No commit or deployment was performed.
+Compose and restore remain scheduled after checkpoint 4 of milestone 2b and were not
+run at this checkpoint.
 
 ### Open decisions (SPEC §17.7)
 

@@ -1,7 +1,6 @@
 import {
   API_V1_PATHS,
   EntryMutationSchema,
-  GenericEntryListResponseSchema,
   GenericEntrySchema,
   GenericVersionConflictSchema,
   MutationResultSchema,
@@ -14,104 +13,12 @@ import {
 import { formatLocalDateTime, type TrackerKind } from '@ownhealth/domain';
 
 import { MutationLockedError, PendingMutations } from './pending-mutations';
+import { DIARY_MESSAGES } from './diary-messages';
+import type { DraftForm, KindAdapter, KindAdapters, KindMessages } from './kind-adapter';
+import { HistoryLoadError, readEntryPage } from './read-entry-page';
 
-/** Form values of the single entry draft. Every kind's form has a local measurement time. */
-export interface DraftForm {
-  readonly measuredAtLocal: string;
-}
-
-/** Complete sentences for one kind; flows never concatenate fragments of these. */
-export interface KindMessages {
-  readonly notReady: string;
-  readonly trackerNotInitialized: string;
-  readonly setupFailed: string;
-  readonly setupUnreachable: string;
-  readonly invalidValues: string;
-  readonly locked: string;
-  readonly versionConflictProblem: string;
-  readonly needsReview: string;
-  readonly saved: string;
-  readonly createSessionExpired: string;
-  readonly createFailed: string;
-  readonly createUncertain: string;
-  readonly createUncertainNetwork: string;
-  readonly updated: string;
-  readonly updateConflict: string;
-  readonly updateSessionExpired: string;
-  readonly updateFailed: string;
-  readonly updateUnverified: string;
-  readonly updateUncertain: string;
-  readonly noPendingSave: string;
-  readonly checkFailed: string;
-  readonly checkUnverified: string;
-  readonly checkUnreachable: string;
-  readonly reconciledEdit: string;
-  readonly reconciledNew: string;
-  readonly deleted: string;
-  readonly deleteConflict: string;
-  readonly deleteFailed: string;
-  readonly deleteUncertain: string;
-}
-
-/**
- * Converts between one tracker kind's form, its typed payload and its stored
- * entries. The diary machine stays kind-independent; renderers live elsewhere.
- */
-export interface KindAdapter<F extends DraftForm = DraftForm> {
-  readonly kind: TrackerKind;
-  readonly messages: KindMessages;
-  emptyForm(): F;
-  formForEntry(entry: GenericEntry, timeZone: string): F;
-  isDirty(
-    form: F,
-    editing: GenericEntry | null,
-    editingTime: boolean,
-    timeZone: string | null,
-  ): boolean;
-  /** A signature of values that need an explicit storage-limit confirmation, if any. */
-  boundarySignature(form: F): string | null;
-  resetsBoundaryConfirmation(field: string): boolean;
-  createMutation(
-    form: F,
-    entityId: string,
-    mutationId: string,
-    timeZone: string,
-  ): EntryMutation | null;
-  updateMutation(
-    form: F,
-    editing: GenericEntry,
-    editingTime: boolean,
-    timeZone: string,
-    measurementSessionId: string | null,
-    mutationId: string,
-  ): EntryMutation | null;
-  /** Exact stored values as one display phrase, e.g. for the delete confirmation. */
-  valuesText(entry: GenericEntry): string;
-}
-
-export type KindAdapters = Partial<Record<TrackerKind, KindAdapter>>;
-
-/**
- * Tracker-independent user-visible diary text. Kind-specific wording lives in
- * each kind adapter's `messages`, so flow logic never assembles sentences.
- */
-export const DIARY_MESSAGES = {
-  ambiguousLocalTime: 'That local time occurs twice when clocks change. Choose a different time.',
-  nonexistentLocalTime:
-    'That local time did not occur when clocks changed. Choose a different time.',
-  invalidTimeZone: 'The browser time zone could not be used. Please try again.',
-  unauthenticated:
-    'Your session expired. The entered values are still here; sign in again and retry.',
-  dateRangeTooLarge: 'The selected date range is too large.',
-  historySessionExpired: 'Your session expired. Sign in again in a new tab, then retry.',
-  historyFailed: 'History could not be loaded. Retry.',
-  historyInvalid: 'History could not be read because the server returned an invalid response.',
-  historyUnreachable: 'The server could not be reached. History is not shown as empty.',
-} as const;
-
-export function isSessionExpiredMessage(message: string): boolean {
-  return message.startsWith('Your session expired');
-}
+export { isSessionExpiredMessage } from './diary-messages';
+export type { DraftForm, KindAdapter, KindAdapters, KindMessages } from './kind-adapter';
 
 export type Reconciliation =
   { readonly kind: 'saved'; readonly entry: GenericEntry } | { readonly kind: 'unavailable' };
@@ -142,7 +49,7 @@ export type DiscardReason = 'edit' | 'cancel-edit' | 'load-current' | 'switch-tr
 
 /** Confirmations as data; the React layer renders them with `ConfirmDialog`. */
 export type DiaryConfirmRequest =
-  | { readonly kind: 'storage-boundary' }
+  | { readonly kind: 'storage-boundary'; readonly tracker?: GenericTracker }
   | {
       readonly kind: 'discard';
       readonly reason: DiscardReason;
@@ -173,9 +80,11 @@ export interface DiaryState {
   readonly trackers: readonly GenericTracker[];
   /** The tracker whose entries are listed. */
   readonly selectedTrackerId: string | null;
+  readonly historyTrackerId: string | null;
   /** The tracker of the single draft; differs from the listed one while editing elsewhere. */
   readonly draftTrackerId: string | null;
   readonly trackerReady: boolean;
+  readonly directoryReady: boolean;
   readonly initializing: boolean;
   readonly dashboardRefreshVersion: number;
 
@@ -204,6 +113,7 @@ export interface DiaryState {
   readonly historyError: HistoryError | null;
 
   readonly sheetOpen: boolean;
+  readonly chooserOpen: boolean;
   readonly notice: DiaryNotice | null;
 }
 
@@ -257,8 +167,10 @@ export class DiaryMachine {
       timeZone: null,
       trackers: [],
       selectedTrackerId: null,
+      historyTrackerId: null,
       draftTrackerId: null,
       trackerReady: false,
+      directoryReady: false,
       initializing: true,
       dashboardRefreshVersion: 0,
       form: defaultAdapter.emptyForm(),
@@ -282,6 +194,7 @@ export class DiaryMachine {
       loadingEntries: false,
       historyError: null,
       sheetOpen: false,
+      chooserOpen: false,
       notice: null,
     });
   }
@@ -408,16 +321,32 @@ export class DiaryMachine {
         this.set({ error: this.messages.setupFailed });
         return;
       }
-      this.set({ trackers: result.data.trackers });
+      this.set({ trackers: result.data.trackers, directoryReady: true });
       const { kind, builtinKey } = this.options.defaultTracker;
-      const tracker = result.data.trackers.find(
-        (item) => item.kind === kind && item.builtinKey === builtinKey && item.archivedAt === null,
-      );
+      const tracker =
+        result.data.trackers.find(
+          (item) =>
+            item.kind === kind && item.builtinKey === builtinKey && item.archivedAt === null,
+        ) ??
+        result.data.trackers.find(
+          (item) => item.archivedAt === null && this.options.adapters[item.kind],
+        );
       if (!tracker) {
         this.set({ error: this.messages.setupFailed });
         return;
       }
-      this.set({ selectedTrackerId: tracker.id, draftTrackerId: tracker.id, trackerReady: true });
+      const adapter = this.options.adapters[tracker.kind];
+      if (!adapter) {
+        this.set({ error: this.messages.setupFailed });
+        return;
+      }
+      this.set({
+        selectedTrackerId: tracker.id,
+        draftTrackerId: tracker.id,
+        trackerReady: true,
+        ...(tracker.kind !== this.defaultAdapter.kind ? { form: adapter.emptyForm() } : {}),
+      });
+      this.fillDefaultTime();
     } catch {
       this.set({ error: this.messages.setupUnreachable });
     } finally {
@@ -435,9 +364,9 @@ export class DiaryMachine {
   }
 
   async loadEntries(cursor: string | null = null, replace = true): Promise<void> {
-    const { timeZone, selectedTrackerId } = this.state;
+    const { timeZone, directoryReady, historyTrackerId } = this.state;
     const range = this.range;
-    if (!timeZone || !range || !selectedTrackerId) {
+    if (!timeZone || !range || !directoryReady) {
       return;
     }
     // Only the newest request may change the list (the range can change mid-flight).
@@ -459,8 +388,8 @@ export class DiaryMachine {
       fromDate: range.fromDate,
       throughDate: range.throughDate,
       limit: '20',
-      trackerId: selectedTrackerId,
     });
+    if (historyTrackerId) query.set('trackerId', historyTrackerId);
     if (cursor) {
       query.set('cursor', cursor);
     }
@@ -469,40 +398,24 @@ export class DiaryMachine {
       if (!isCurrent()) {
         return;
       }
-      if (!response.ok) {
-        const body: unknown = await response.json().catch(() => null);
-        const problem = ProblemSchema.safeParse(body);
-        if (
-          response.status === 401 ||
-          (problem.success && problem.data.code === 'unauthenticated')
-        ) {
-          failHistory({ message: DIARY_MESSAGES.historySessionExpired, sessionExpired: true });
-          return;
-        }
-        failHistory({
-          message: this.problemMessage(body) ?? DIARY_MESSAGES.historyFailed,
-          sessionExpired: false,
-        });
-        return;
-      }
-      const result = GenericEntryListResponseSchema.safeParse(await response.json());
+      const result = await readEntryPage(response);
       if (!isCurrent()) {
         return;
       }
-      if (!result.success) {
-        failHistory({ message: DIARY_MESSAGES.historyInvalid, sessionExpired: false });
-        return;
-      }
-      for (const entry of result.data.entries) {
+      for (const entry of result.entries) {
         this.sessionIds.set(entry.id, entry.measurementSessionId);
       }
       this.set({
-        entries: replace ? result.data.entries : [...this.state.entries, ...result.data.entries],
-        nextCursor: result.data.nextCursor,
+        entries: replace ? result.entries : [...this.state.entries, ...result.entries],
+        nextCursor: result.nextCursor,
       });
-    } catch {
+    } catch (error) {
       if (isCurrent()) {
-        failHistory({ message: DIARY_MESSAGES.historyUnreachable, sessionExpired: false });
+        failHistory({
+          message:
+            error instanceof HistoryLoadError ? error.message : DIARY_MESSAGES.historyUnreachable,
+          sessionExpired: error instanceof HistoryLoadError && error.sessionExpired,
+        });
       }
     } finally {
       if (isCurrent()) {
@@ -525,11 +438,24 @@ export class DiaryMachine {
   }
 
   openSheet(): void {
-    this.set({ notice: null, sheetOpen: true });
+    const active = this.state.trackers.filter(
+      (tracker) => tracker.archivedAt === null && this.options.adapters[tracker.kind],
+    );
+    this.set({
+      notice: null,
+      chooserOpen: active.length > 1 && !this.draftHeld,
+      sheetOpen: active.length <= 1 || this.draftHeld,
+    });
   }
 
   closeSheet(): void {
-    this.set({ sheetOpen: false });
+    this.set({ sheetOpen: false, chooserOpen: false });
+  }
+
+  async chooseTracker(trackerId: string): Promise<void> {
+    if (await this.selectTracker(trackerId)) {
+      this.set({ chooserOpen: false, sheetOpen: true });
+    }
   }
 
   dismissNotice(): void {
@@ -557,9 +483,15 @@ export class DiaryMachine {
       return;
     }
 
-    const boundarySignature = this.adapter.boundarySignature(this.state.form);
+    const tracker = this.state.trackers.find((item) => item.id === trackerId);
+    const boundarySignature = this.adapter.boundarySignature(this.state.form, tracker);
     if (boundarySignature !== null && this.state.confirmedBoundary !== boundarySignature) {
-      if (!(await this.ports.confirm({ kind: 'storage-boundary' }))) {
+      if (
+        !(await this.ports.confirm({
+          kind: 'storage-boundary',
+          ...(tracker && tracker.kind !== 'blood_pressure' ? { tracker } : {}),
+        }))
+      ) {
         return;
       }
       this.set({ confirmedBoundary: boundarySignature });
@@ -582,6 +514,14 @@ export class DiaryMachine {
     }
   }
 
+  private confirmedMutation(mutation: EntryMutation): EntryMutation {
+    if (mutation.operation === 'delete') return mutation;
+    return EntryMutationSchema.parse({
+      ...mutation,
+      payload: { ...mutation.payload, confirmUnusualValue: this.state.confirmedBoundary !== null },
+    });
+  }
+
   private async submitUpdate(
     trackerId: string,
     editing: GenericEntry,
@@ -599,7 +539,8 @@ export class DiaryMachine {
       this.set({ error: this.messages.invalidValues });
       return;
     }
-    const mutation = this.pending.get(trackerId, editing.id, 'update') ?? proposed;
+    const mutation =
+      this.pending.get(trackerId, editing.id, 'update') ?? this.confirmedMutation(proposed);
     this.set({ draftSaving: true });
     const release = this.acquire(trackerId, mutation);
     if (!release) {
@@ -657,6 +598,7 @@ export class DiaryMachine {
         editing: null,
         editingTime: false,
         conflictCurrent: null,
+        confirmedBoundary: null,
         form: { ...this.adapter.emptyForm(), measuredAtLocal: this.nowLocal(timeZone) },
       });
       await this.loadEntries();
@@ -681,7 +623,7 @@ export class DiaryMachine {
       this.set({ error: this.messages.invalidValues });
       return;
     }
-    const mutation = this.pending.get(trackerId, id, 'create') ?? proposed;
+    const mutation = this.pending.get(trackerId, id, 'create') ?? this.confirmedMutation(proposed);
     this.set({ draftSaving: true });
     const release = this.acquire(trackerId, mutation);
     if (!release) {
@@ -746,6 +688,7 @@ export class DiaryMachine {
         operationId: null,
         createConflict: false,
         reconciliation: null,
+        confirmedBoundary: null,
         form: { ...this.adapter.emptyForm(), measuredAtLocal: this.nowLocal(timeZone) },
       });
       this.refreshDashboard();
@@ -843,6 +786,7 @@ export class DiaryMachine {
    * that discards unsaved values. A draft with an uncertain save keeps its tracker.
    */
   async beginEdit(entry: GenericEntry): Promise<void> {
+    if (!this.canMutate(entry.trackerId)) return;
     const { timeZone } = this.state;
     const adapter = this.draftAdapterFor(entry);
     if (!timeZone || !adapter) {
@@ -856,6 +800,7 @@ export class DiaryMachine {
       editing: entry,
       editingTime: false,
       conflictCurrent: null,
+      confirmedBoundary: null,
       form: adapter.formForEntry(entry, timeZone),
       error: null,
       success: null,
@@ -874,6 +819,7 @@ export class DiaryMachine {
       editingTime: false,
       conflictCurrent: null,
       form: this.freshForm(),
+      confirmedBoundary: null,
       error: null,
     });
     return true;
@@ -881,6 +827,7 @@ export class DiaryMachine {
 
   /** Deletes after confirmation. Locks only this entry's envelope, never the draft's. */
   async deleteEntry(entry: GenericEntry): Promise<boolean> {
+    if (!this.canMutate(entry.trackerId)) return false;
     const trackerId = this.state.trackers.find((item) => item.id === entry.trackerId)?.id;
     const messages = this.adapterFor(entry.trackerId)?.messages ?? this.messages;
     if (!trackerId) {
@@ -1025,9 +972,37 @@ export class DiaryMachine {
       });
     }
     this.set({ selectedTrackerId: trackerId });
+    return true;
+  }
+
+  private canMutate(trackerId: string): boolean {
+    const tracker = this.state.trackers.find((item) => item.id === trackerId);
+    if (!tracker || tracker.archivedAt !== null) {
+      this.set({
+        notice: {
+          tone: 'error',
+          message:
+            'Archived tracker entries are read-only. Restore the tracker before editing or deleting its entries.',
+        },
+      });
+      return false;
+    }
+    return true;
+  }
+
+  async filterHistory(trackerId: string | null): Promise<void> {
+    if (trackerId !== null && !this.state.trackers.some((tracker) => tracker.id === trackerId)) {
+      this.set({
+        historyError: {
+          message: 'That tracker is not available. Refresh tracker setup.',
+          sessionExpired: false,
+        },
+      });
+      return;
+    }
+    this.set({ historyTrackerId: trackerId });
     this.resetEntries();
     await this.loadEntries();
-    return true;
   }
 
   /**
