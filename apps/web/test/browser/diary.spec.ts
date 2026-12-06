@@ -18,7 +18,7 @@ import {
   uniqueBrowserClientIp,
   type BrowserAccount,
 } from './support/accounts';
-import { choosePreset, hasHorizontalOverflow, setRange } from './support/ui';
+import { choosePreset, hasHorizontalOverflow, setRange, openBloodPressure } from './support/ui';
 
 test.afterAll(async () => {
   await closeBrowserTestDb();
@@ -38,6 +38,7 @@ async function signIn(page: Page, account: BrowserAccount): Promise<void> {
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByTestId('signed-in-email')).toHaveText(account.email);
   await expect(page.getByRole('button', { name: 'Add reading' })).toBeVisible();
+  await openBloodPressure(page);
   // The tracker is provisioned after sign-in; the dashboard figures appear once it is ready
   // and the first range has loaded.
   await expect(page.getByTestId('dashboard-reading-count')).toBeVisible();

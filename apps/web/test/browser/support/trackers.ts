@@ -10,6 +10,7 @@ import { expect, type Page } from '@playwright/test';
 import { formatLocalDateTime } from '@ownhealth/domain';
 
 import { utcDaysAgo } from './seed';
+import { walkAggregationViews } from './aggregation';
 
 export const SCALAR_FIXTURES = [
   {
@@ -139,15 +140,20 @@ export async function walkTrackerViews(
 ): Promise<void> {
   const trackers = await seedTrackers(page);
   await page.reload();
+  await walkAggregationViews(page, trackers, visit);
   await page
     .getByRole('navigation', { name: 'Main' })
     .getByRole('link', { name: 'History' })
     .click();
-  await expect(page.getByText('12.345678 units', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('12.345678 units', { exact: true }).filter({ visible: true }),
+  ).toBeVisible();
   await visit('all-trackers history');
   for (const fixture of SCALAR_FIXTURES) {
     await page.getByLabel('Tracker', { exact: true }).selectOption({ label: fixture.name });
-    await expect(page.getByText(fixture.summary, { exact: true })).toBeVisible();
+    await expect(
+      page.getByText(fixture.summary, { exact: true }).filter({ visible: true }),
+    ).toBeVisible();
     await visit(`${fixture.kind} history filter`);
     await page.getByRole('button', { name: /^Delete reading/ }).click();
     await expect(page.getByRole('alertdialog', { name: 'Delete this reading?' })).toBeVisible();
@@ -213,11 +219,19 @@ export async function walkTrackerViews(
     await archiveTracker(page, tracker);
   }
   await page.reload();
-  await expect(page.getByText('12.345678 units', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('12.345678 units', { exact: true }).filter({ visible: true }),
+  ).toBeVisible();
   await expect(page.getByTestId('no-active-trackers')).toBeVisible();
   await visit('history with every tracker archived');
   await page.getByRole('button', { name: 'Add reading', exact: true }).click();
   await expect(page.getByRole('dialog').getByTestId('no-active-trackers')).toBeVisible();
   await visit('add without active trackers');
   await page.keyboard.press('Escape');
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Dashboard' })
+    .click();
+  await expect(page.getByTestId('overview-empty')).toBeVisible();
+  await visit('overview without active trackers');
 }

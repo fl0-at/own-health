@@ -288,14 +288,15 @@ function LoadingState() {
  * charts, recent readings and the accessible data table. A failed load is
  * shown as an error with a retry, never as an empty diary.
  */
-export function Dashboard() {
+export function Dashboard({ trackerId }: { readonly trackerId?: string }) {
   const { timeZone, range } = useDisplay();
-  const { trackerReady, dashboardRefreshVersion } = useDiary();
+  const { trackerReady, directoryReady, dashboardRefreshVersion } = useDiary();
   const { dashboard, loading, error, sessionExpired, retry } = useDashboard(
     timeZone,
     range,
-    trackerReady,
+    trackerId ? directoryReady : trackerReady,
     dashboardRefreshVersion,
+    trackerId,
   );
   const ready = dashboard !== null && !loading && !error;
 

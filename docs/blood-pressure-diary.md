@@ -42,6 +42,10 @@ retry; values entered in the form remain.
 
 ## Dashboard and charts
 
+The Dashboard navigation opens an overview of all active trackers. Select **View Blood
+pressure** on its summary card to open the blood-pressure dashboard. History remains the
+cross-tracker log; the date range is shared by the overview, detail pages and History.
+
 The dashboard uses inclusive local calendar dates in the browser's time zone. Open the date
 range control in the top bar to choose a start and end date or one of the 7-, 30-, 90- or
 365-day presets. A custom range can span at most 365 days. The dashboard, its charts and the

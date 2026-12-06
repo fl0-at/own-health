@@ -154,6 +154,7 @@ test('chooser count, archived entries, discard on tracker switch, and filtered p
       .getByRole('navigation', { name: 'Main' })
       .getByRole('link', { name: 'Dashboard' })
       .click();
+    await page.getByRole('link', { name: 'View Blood pressure', exact: true }).click();
     await expect(
       page
         .getByRole('region', { name: 'Charts and recent readings' })

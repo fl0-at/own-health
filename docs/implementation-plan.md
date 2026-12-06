@@ -56,7 +56,7 @@ documentation.
   1. Generalise the registry and provider without a visible BP change.
   2. Add cross-tracker history and the add flow.
   3. Add the batched overview API, generic aggregation and tracker detail pages.
-  4. Add generic charts/KPIs, accessibility coverage and documentation.
+  4. Add generic charts and finish accessibility coverage and documentation.
 - **Checkpoint 1 status:** Done. Shared kind rules, the exhaustive web registry, a
   framework-independent diary machine parameterised by kind adapters (BP only), the
   tracker directory and selection state, per-envelope locks and cross-tracker discard
@@ -73,7 +73,19 @@ documentation.
   tests (three opt-in screenshot specs skipped); with screenshot capture enabled all 61
   browser tests passed. The 24 requested production screenshot variants are in
   `apps/web/screenshots/milestone-2b-b/history-add`. Results are recorded in STATUS.
-  Overview, detail pages and generic charts/KPIs remain for checkpoints 3 and 4.
+  Overview and detail pages are implemented in checkpoint 3; generic charts remain
+  for checkpoint 4.
+- **Checkpoint 3 status:** Done and verified. Exact shared summaries and explicit observed/missing
+  daily points; one owner-scoped snapshot per overview/detail request; contracts and
+  OpenAPI; root summary cards and tracker detail pages. BP keeps its dashboard UI and
+  compatible endpoint. Generic detail has KPIs and an accessible table, not charts.
+  Focused domain, contract and PostgreSQL HTTP tests pass, including the numeric
+  1,000/1,001 boundary, exact sums, observed zero, BP parity and concurrent snapshot
+  reads. Browser tests prove overview batching and visible-only refetching after visiting
+  several details; axe in both themes, 320 px, reduced motion and forced colours pass.
+  The production screenshot matrix contains 60 full-page and 30 phone viewport images.
+  Full `pnpm verify` passed with screenshots enabled and nothing skipped; actual counts
+  are in [STATUS](STATUS.md). No tracker-management UI or new navigation destination was added.
 - **Exit criteria:** Each checkpoint has focused verification and production-build
   screenshots. Tests cover multiple detail pages and verify that changing the range
   refetches only the visible page. After checkpoint 4, `pnpm verify`, `pnpm test:compose`

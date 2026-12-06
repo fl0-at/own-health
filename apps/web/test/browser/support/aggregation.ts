@@ -1,0 +1,118 @@
+import { expect, type Page } from '@playwright/test';
+import { TrackerListResponseSchema, type GenericTracker } from '@ownhealth/contracts';
+
+import { choosePreset, setRange } from './ui';
+
+export async function openOverview(page: Page) {
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Dashboard', exact: true })
+    .click();
+  await expect(page.getByTestId('tracker-overview')).toBeVisible();
+}
+
+export async function walkAggregationViews(
+  page: Page,
+  trackers: readonly GenericTracker[],
+  visit: (state: string) => Promise<void>,
+) {
+  await openOverview(page);
+  await choosePreset(page, 30);
+  await expect(page.getByTestId('tracker-overview')).toBeVisible();
+  await visit('tracker overview');
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let continued!: () => void;
+  const completed = new Promise<void>((resolve) => {
+    continued = resolve;
+  });
+  await page.route('**/api/v1/dashboard/overview?**', async (route) => {
+    await held;
+    try {
+      await route.continue();
+    } finally {
+      continued();
+    }
+  });
+  const requested = page.waitForRequest(
+    (request) => new URL(request.url()).pathname === '/api/v1/dashboard/overview',
+  );
+  try {
+    await choosePreset(page, 7);
+    await requested;
+    await expect(page.getByTestId('tracker-view-loading').filter({ visible: true })).toBeVisible();
+    await visit('overview loading');
+  } finally {
+    release();
+    await completed;
+    await page.unroute('**/api/v1/dashboard/overview?**');
+  }
+  await expect(page.getByTestId('tracker-overview')).toBeVisible();
+  await choosePreset(page, 30);
+  const directory = TrackerListResponseSchema.parse(
+    await (await page.request.get('/api/v1/trackers')).json(),
+  );
+  const bp = directory.trackers.find((tracker) => tracker.builtinKey === 'blood_pressure');
+  for (const tracker of [...(bp ? [bp] : []), ...trackers]) {
+    await page.getByRole('link', { name: `View ${tracker.name}`, exact: true }).click();
+    if (tracker.kind === 'blood_pressure')
+      await expect(page.getByTestId('dashboard-reading-count')).toBeVisible();
+    else {
+      await expect(page.getByTestId('tracker-detail').filter({ visible: true })).toBeVisible();
+      await page.getByText('View data table', { exact: true }).filter({ visible: true }).click();
+    }
+    await visit(`${tracker.kind} detail`);
+    if (tracker.kind !== 'blood_pressure') {
+      await setRange(page, '2020-01-01', '2020-01-02');
+      await expect(page.getByTestId('detail-empty').filter({ visible: true })).toBeVisible();
+      await visit(`${tracker.kind} detail empty`);
+      await choosePreset(page, 30);
+      const route = '**/api/v1/trackers/*/dashboard?**';
+      await page.route(route, (r) =>
+        r.fulfill({ status: 503, contentType: 'application/json', body: '{}' }),
+      );
+      await choosePreset(page, 7);
+      await expect(page.getByTestId('tracker-view-error').filter({ visible: true })).toBeVisible();
+      await visit(`${tracker.kind} detail error`);
+      await page.unroute(route);
+      await page.getByRole('button', { name: 'Retry diary' }).click();
+      await expect(page.getByTestId('tracker-detail').filter({ visible: true })).toBeVisible();
+      await page.route(route, (r) =>
+        r.fulfill({ status: 401, contentType: 'application/json', body: '{}' }),
+      );
+      await choosePreset(page, 90);
+      await expect(page.getByTestId('tracker-view-error').filter({ visible: true })).toContainText(
+        'Session expired',
+      );
+      await visit(`${tracker.kind} detail expired session`);
+      await page.unroute(route);
+      await page.getByRole('button', { name: 'Retry diary' }).click();
+      await expect(page.getByTestId('tracker-detail').filter({ visible: true })).toBeVisible();
+      await choosePreset(page, 30);
+    }
+    await openOverview(page);
+  }
+  await page.route('**/api/v1/dashboard/overview?**', (route) =>
+    route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }),
+  );
+  await choosePreset(page, 7);
+  await expect(page.getByTestId('tracker-view-error').filter({ visible: true })).toBeVisible();
+  await visit('overview error');
+  await page.unroute('**/api/v1/dashboard/overview?**');
+  await page.getByRole('button', { name: 'Retry diary' }).click();
+  await expect(page.getByTestId('tracker-overview')).toBeVisible();
+  await page.route('**/api/v1/dashboard/overview?**', (route) =>
+    route.fulfill({ status: 401, contentType: 'application/json', body: '{}' }),
+  );
+  await choosePreset(page, 90);
+  await expect(page.getByTestId('tracker-view-error').filter({ visible: true })).toContainText(
+    'Session expired',
+  );
+  await visit('overview expired session');
+  await page.unroute('**/api/v1/dashboard/overview?**');
+  await page.getByRole('button', { name: 'Retry diary' }).click();
+  await expect(page.getByTestId('tracker-overview')).toBeVisible();
+  await choosePreset(page, 30);
+}

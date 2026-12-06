@@ -2,7 +2,7 @@
 
 Status: draft; milestone 2b is in progress.
 
-Implementation status (milestone 2b checkpoints 1 and 2 done and verified):
+Implementation status (milestone 2b checkpoints 1, 2 and 3 verified):
 
 - Shared kind metadata, validation and aggregation exist.
 - The exhaustive web registry exists.
@@ -13,8 +13,9 @@ Implementation status (milestone 2b checkpoints 1 and 2 done and verified):
   cross-tracker editing go through discard confirmation. Fake-adapter unit tests verify
   this.
 - Cross-tracker history, its tracker filter, generic rows and the add chooser are
-  implemented. Overview, detail pages and generic charts remain deferred to checkpoints
-  3 and 4. Checkpoint 2's final verification is recorded in STATUS.
+  implemented. The batched overview, generic aggregation API and detail pages are
+  implemented and verified in checkpoint 3. Generic charts remain deferred to checkpoint 4.
+  Verification results and production screenshots are recorded in [STATUS](../STATUS.md).
 
 ## Context
 
@@ -46,6 +47,40 @@ Keep one form draft. An uncertain mutation retains its original envelope and
 locks the relevant tracker and entry, not unrelated entries or trackers. This
 allows a future one-tap event to proceed while another save is uncertain.
 The existing BP endpoint remains compatible.
+
+`GET /api/v1/dashboard/overview` returns active tracker configuration and summaries,
+never chart points. `GET /api/v1/trackers/{trackerId}/dashboard` returns a scalar
+summary and chart/table points; BP returns its existing dashboard shape under
+`dashboard`. Each request materializes its result in one PostgreSQL repeatable-read
+transaction. Overview statistics and latest values are batched across the active
+directory, rather than queried separately for each tracker. Every tracker and entry query includes the owner; deleted entries
+are excluded. The overview orders built-ins first, then creation time and identifier.
+Detail reads also permit archived trackers. Both routes validate their inputs and
+outputs and use the standard private/no-store response and method-not-allowed helpers.
+
+Exact numeric summaries contain latest, count, decimal sum/sample-count mean,
+minimum and maximum. Count and duration summaries contain exact string totals and
+entry counts (duration totals are seconds). PostgreSQL computes exact sums and
+extrema without loading an unbounded raw history; the shared domain statistics
+adapter applies the same summary rules as the in-memory aggregation functions.
+Numeric detail returns raw points up to 1,000 observations, otherwise daily points.
+Count and duration always return daily points. Daily points enumerate the local
+range and carry `observed`, `sampleCount` and a nullable summary: an observed zero
+has a nonzero sample count, while no observation has no summary. No missing-day
+drawing decision is made here. BP retains its existing raw/daily threshold and shape.
+
+The root page is a summary-card overview; `/trackers/[trackerId]` is the detail
+destination. BP reuses its existing dashboard components and receives the compatible
+dashboard from the generic detail response. The old BP HTTP endpoint remains available.
+Scalar detail renders KPIs and an accessible table from one response, without charts.
+Individual values remain exact; numeric means alone use explicitly labelled display
+rounding (configured precision, or one decimal place when it is unset).
+The Dashboard navigation item remains active on detail pages. Range-driven overview,
+detail and recent-reading effects are gated by the visible route; the shared history
+list only loads for History or the single-BP detail that consumes it.
+HTTP tests prove raw/daily parity between the generic BP detail and legacy endpoint.
+Browser tests prove that changing the range after visiting several details refetches
+only the visible page; the overview issues one batched summary request.
 
 History uses `GET /api/v1/entries` with an optional tracker filter, independent of
 the single form draft. Its existing cursor is bound to the filter, inclusive local-date

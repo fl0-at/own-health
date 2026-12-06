@@ -31,8 +31,14 @@ export async function signIn(page: Page, account: BrowserAccount): Promise<void>
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByTestId('signed-in-email')).toHaveText(account.email);
   await expect(page.getByRole('button', { name: 'Add reading' })).toBeVisible();
+  await openBloodPressure(page);
   // The tracker is provisioned after sign-in; the dashboard figures appear once it is ready
   // and the first range has loaded.
+  await expect(page.getByTestId('dashboard-reading-count')).toBeVisible();
+}
+
+export async function openBloodPressure(page: Page): Promise<void> {
+  await page.getByRole('link', { name: 'View Blood pressure', exact: true }).click();
   await expect(page.getByTestId('dashboard-reading-count')).toBeVisible();
 }
 

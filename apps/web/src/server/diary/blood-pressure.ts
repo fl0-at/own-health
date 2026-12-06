@@ -114,6 +114,8 @@ export async function getBloodPressureDashboard(
   db: PrismaClient,
   ownerId: string,
   query: DashboardQuery,
+  snapshot?: Prisma.TransactionClient,
+  trackerId?: string,
 ): Promise<DashboardResponse> {
   if (!isSupportedTimeZone(query.timeZone)) {
     throw new DiaryServiceError('invalid_time_zone', 400);
@@ -132,19 +134,21 @@ export async function getBloodPressureDashboard(
     throw error;
   }
 
-  return db.$transaction(
-    async (tx) => {
-      const tracker = await findActiveBloodPressureTracker(tx, ownerId);
-      const startInclusive = new Date(range.startInclusive);
-      const endExclusive = new Date(range.endExclusive);
-      const where: Prisma.EntryWhereInput = {
-        ownerId,
-        trackerId: tracker.id,
-        kind: 'blood_pressure',
-        deletedAt: null,
-        occurredAt: { gte: startInclusive, lt: endExclusive },
-      };
-      const [aggregate] = await tx.$queryRaw<DashboardAggregateRow[]>(Prisma.sql`
+  const read = async (tx: Prisma.TransactionClient): Promise<DashboardResponse> => {
+    const tracker = trackerId
+      ? await tx.tracker.findFirst({ where: { id: trackerId, ownerId, kind: 'blood_pressure' } })
+      : await findActiveBloodPressureTracker(tx, ownerId);
+    if (!tracker) throw new DiaryServiceError('not_found', 404);
+    const startInclusive = new Date(range.startInclusive);
+    const endExclusive = new Date(range.endExclusive);
+    const where: Prisma.EntryWhereInput = {
+      ownerId,
+      trackerId: tracker.id,
+      kind: 'blood_pressure',
+      deletedAt: null,
+      occurredAt: { gte: startInclusive, lt: endExclusive },
+    };
+    const [aggregate] = await tx.$queryRaw<DashboardAggregateRow[]>(Prisma.sql`
         SELECT
           COUNT(*)::text AS "readingCount",
           COUNT(DISTINCT (e.occurred_at AT TIME ZONE ${query.timeZone})::date)::text AS "daysWithReadings",
@@ -160,58 +164,58 @@ export async function getBloodPressureDashboard(
           AND e.occurred_at >= ${startInclusive}
           AND e.occurred_at < ${endExclusive}
       `);
-      if (!aggregate) {
-        throw new Error('Dashboard aggregate query returned no result.');
-      }
+    if (!aggregate) {
+      throw new Error('Dashboard aggregate query returned no result.');
+    }
 
-      const readingCount = safeCount(aggregate.readingCount);
-      const daysWithReadings = safeCount(aggregate.daysWithReadings);
-      const pulseCount = safeCount(aggregate.pulseCount);
-      const latestRow = await tx.entry.findFirst({
+    const readingCount = safeCount(aggregate.readingCount);
+    const daysWithReadings = safeCount(aggregate.daysWithReadings);
+    const pulseCount = safeCount(aggregate.pulseCount);
+    const latestRow = await tx.entry.findFirst({
+      where,
+      orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+    });
+    const summary = {
+      readingCount,
+      daysWithReadings,
+      latest: latestRow ? entryDto(latestRow) : null,
+      systolicMean: exactMean(aggregate.systolicSum, readingCount),
+      diastolicMean: exactMean(aggregate.diastolicSum, readingCount),
+      pulseMean: exactMean(aggregate.pulseSum, pulseCount),
+    };
+    const responseBase = {
+      fromDate: range.fromDate,
+      throughDate: range.throughDate,
+      timeZone: query.timeZone,
+      todayIsIncomplete: query.throughDate === getPresetDateRange(1, query.timeZone).throughDate,
+      summary,
+    };
+
+    if (readingCount <= 1000) {
+      const rows = await tx.entry.findMany({
         where,
-        orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+        orderBy: [{ occurredAt: 'asc' }, { id: 'asc' }],
       });
-      const summary = {
-        readingCount,
-        daysWithReadings,
-        latest: latestRow ? entryDto(latestRow) : null,
-        systolicMean: exactMean(aggregate.systolicSum, readingCount),
-        diastolicMean: exactMean(aggregate.diastolicSum, readingCount),
-        pulseMean: exactMean(aggregate.pulseSum, pulseCount),
+      return {
+        ...responseBase,
+        chart: {
+          mode: 'raw',
+          points: rows.map((row) => {
+            const entry = entryDto(row);
+            return {
+              kind: 'reading',
+              id: entry.id,
+              occurredAt: entry.occurredAt,
+              systolicMmhg: entry.systolicMmhg,
+              diastolicMmhg: entry.diastolicMmhg,
+              pulseBpm: entry.pulseBpm,
+            };
+          }),
+        },
       };
-      const responseBase = {
-        fromDate: range.fromDate,
-        throughDate: range.throughDate,
-        timeZone: query.timeZone,
-        todayIsIncomplete: query.throughDate === getPresetDateRange(1, query.timeZone).throughDate,
-        summary,
-      };
+    }
 
-      if (readingCount <= 1000) {
-        const rows = await tx.entry.findMany({
-          where,
-          orderBy: [{ occurredAt: 'asc' }, { id: 'asc' }],
-        });
-        return {
-          ...responseBase,
-          chart: {
-            mode: 'raw',
-            points: rows.map((row) => {
-              const entry = entryDto(row);
-              return {
-                kind: 'reading',
-                id: entry.id,
-                occurredAt: entry.occurredAt,
-                systolicMmhg: entry.systolicMmhg,
-                diastolicMmhg: entry.diastolicMmhg,
-                pulseBpm: entry.pulseBpm,
-              };
-            }),
-          },
-        };
-      }
-
-      const dailyRows = await tx.$queryRaw<DailyAggregateRow[]>(Prisma.sql`
+    const dailyRows = await tx.$queryRaw<DailyAggregateRow[]>(Prisma.sql`
         SELECT
           (e.occurred_at AT TIME ZONE ${query.timeZone})::date::text AS "localDate",
           SUM(e.systolic_mmhg)::text AS "systolicSum",
@@ -229,20 +233,21 @@ export async function getBloodPressureDashboard(
         GROUP BY 1
         ORDER BY 1
       `);
-      return {
-        ...responseBase,
-        chart: {
-          mode: 'daily_average',
-          points: dailyRows.map((row) => ({
-            kind: 'daily_average',
-            localDate: row.localDate,
-            systolicMean: { sum: row.systolicSum, sampleCount: safeCount(row.sampleCount) },
-            diastolicMean: { sum: row.diastolicSum, sampleCount: safeCount(row.sampleCount) },
-            pulseMean: exactMean(row.pulseSum, safeCount(row.pulseCount)),
-          })),
-        },
-      };
-    },
-    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
-  );
+    return {
+      ...responseBase,
+      chart: {
+        mode: 'daily_average',
+        points: dailyRows.map((row) => ({
+          kind: 'daily_average',
+          localDate: row.localDate,
+          systolicMean: { sum: row.systolicSum, sampleCount: safeCount(row.sampleCount) },
+          diastolicMean: { sum: row.diastolicSum, sampleCount: safeCount(row.sampleCount) },
+          pulseMean: exactMean(row.pulseSum, safeCount(row.pulseCount)),
+        })),
+      },
+    };
+  };
+  return snapshot
+    ? read(snapshot)
+    : db.$transaction(read, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
 }

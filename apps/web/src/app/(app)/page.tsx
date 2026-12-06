@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-import { Dashboard } from '@/components/dashboard/dashboard';
+import { TrackerOverview } from '@/components/dashboard/tracker-views';
 import { ActiveRangeText } from '@/components/shell/active-range-text';
 import { requireSession } from '@/server/auth/current-session';
 
@@ -14,9 +14,9 @@ export default async function DashboardPage() {
     <>
       <header className="page-header">
         <h1 className="page-title">Dashboard</h1>
-        <ActiveRangeText prefix="Blood-pressure readings from" />
+        <ActiveRangeText prefix="Tracker summaries from" />
       </header>
-      <Dashboard />
+      <TrackerOverview />
     </>
   );
 }

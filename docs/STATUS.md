@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-05, during milestone 2b checkpoint 2.
+Last updated: after milestone 2b checkpoint 3 (c).
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
@@ -45,7 +45,10 @@ specification do not imply that a feature exists.
 - Opaque server-side sessions, Argon2id passwords, Origin checks, sign-in rate limiting,
   nonce-based Content Security Policy, security headers, allow-listed logging.
 - OpenAPI 3.1 document generated from the contracts for implemented auth, health, generic
-  tracker and entry, and BP dashboard endpoints.
+  tracker and entry, overview and tracker dashboard endpoints, including the legacy BP API.
+- The root dashboard batches summary cards for all active trackers. Tracker detail pages
+  reuse the BP dashboard or show exact scalar KPIs and an accessible table from one
+  snapshot response. Generic charts remain deferred to milestone 2b checkpoint 4.
 - Playwright browser-test foundation for login/logout, expired and revoked sessions,
   protected-route access, post-logout browser history and isolation between contexts.
 - Narrow-screen layout, keyboard focus visibility, semantic quick-range controls and the
@@ -452,6 +455,65 @@ five representative images were visually reviewed. The existing BP screenshot su
 also ran into the new milestone folder. No commit or deployment was performed.
 Compose and restore remain scheduled after checkpoint 4 of milestone 2b and were not
 run at this checkpoint.
+
+### Milestone 2b checkpoint 3: implemented and verified
+
+- Shared domain aggregation supplies exact numeric latest/count/mean/minimum/maximum,
+  count and duration totals/entry counts, bounded numeric raw points and timezone-aware
+  daily points. Every daily point distinguishes observed zero from no observation.
+  Missing-day drawing remains undecided.
+- Owner-scoped, validated, private/no-store overview and detail APIs are documented in
+  OpenAPI. The overview is summary-only and excludes archived trackers; each request
+  uses one repeatable-read snapshot. Detail summaries and chart/table points share that
+  snapshot. The old BP dashboard API remains compatible.
+- `/` shows one summary card per active tracker. `/trackers/[trackerId]` shows the
+  existing BP dashboard or scalar KPIs and an accessible data table. No generic charts,
+  tracker-management UI or placeholder navigation were added. Dashboard stays active
+  on detail pages. Overview and scalar loading/error/expired/empty states use StatePanel.
+- Range-driven reads are gated by the visible route, including previously visited detail
+  pages and BP recent readings. The cross-tracker history list is not fetched for the
+  overview or generic details.
+- BP browser setup/navigation and API interception targets were updated, as approved,
+  for its new detail destination; its behavior assertions and legacy HTTP tests remain.
+
+Targeted checks: 24 domain aggregation/formatting tests and two aggregation
+contract tests passed; five PostgreSQL HTTP
+tests passed, covering exact per-kind responses, observed zero, raw/daily thresholds,
+ties, BP raw/daily parity, concurrent overview/detail reads, ownership, input validation,
+empty ranges, archives and method/cache policy. Production builds passed.
+Targeted production browser reruns verified batched requests, visible-only range
+refetching, loading/error/real expiry, the extended 320 px walk and reduced-motion/
+forced-colour scalar states. The six selected cases passed across the final two targeted
+runs (five passed with one desktop reflow failure, then that case passed after its fix).
+Initial browser iterations exposed hidden retained-page locators, focus setup and held
+route cleanup issues. The new walk also exposed intrinsic scalar-grid overflow and
+clipped desktop account text; those layouts now reflow without weakening fixtures or
+overflow assertions. An earlier verification attempt stopped at a malformed import;
+that was corrected before the final run.
+
+Final `pnpm verify` passed (exit 0) with
+`OWNHEALTH_SCREENSHOTS=milestone-2b-c` and no browser selector: 322 unit tests
+(tokens 107, domain 84, contracts 38, web 93), 18 bootstrap, 62 PostgreSQL database,
+107 HTTP and all 66 Chromium tests; nothing skipped. Generation, lint, formatting,
+types, boundaries, production build, bundle scan, seeded upgrade and schema-drift
+checks passed. BP behavior regressions and raw/daily HTTP parity passed. The new
+overview/detail state walk passed axe in both themes on desktop and phone, 320 px
+reflow, reduced motion and forced colours. The range-request test passed after visiting
+several details: only the visible page refetched.
+
+Production-build screenshots are in
+[apps/web/screenshots/milestone-2b-c/aggregation](../apps/web/screenshots/milestone-2b-c/aggregation):
+60 full-page PNGs (overview, each kind's detail, empty and error states, desktop/phone,
+dark/light) plus 30 phone viewport captures. All 90 expected names were checked and
+their timestamps verified against the final run; six representative final images were
+visually reviewed. Existing BP and history/add screenshot suites also captured into
+the new milestone folder.
+
+For focused browser runs through `pnpm test:integration`, the optional
+`OWNHEALTH_BROWSER_GREP` regular expression selects browser test titles; database and
+HTTP suites still run in full. Leaving it unset runs every browser test.
+Compose and restore remain scheduled after checkpoint 4 and were not run here.
+No commit or deployment was performed.
 
 ### Open decisions (SPEC §17.7)
 

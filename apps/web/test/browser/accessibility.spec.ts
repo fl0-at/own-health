@@ -16,6 +16,7 @@ import {
   hasHorizontalOverflow,
   newIsolatedContext,
   signIn,
+  openBloodPressure,
 } from './support/ui';
 
 const DESKTOP = { width: 1440, height: 900 } as const;
@@ -41,6 +42,7 @@ function row(page: Page, values: string): Locator {
 
 async function goTo(page: Page, destination: 'Dashboard' | 'History'): Promise<void> {
   await mainNav(page).getByRole('link', { name: destination }).click();
+  if (destination === 'Dashboard') await openBloodPressure(page);
   await expect(mainNav(page).getByRole('link', { name: destination })).toHaveAttribute(
     'aria-current',
     'page',
@@ -87,6 +89,7 @@ async function walkEveryState(
   await expect(entrySheet(page)).toBeHidden();
   await page.unroute('**/api/v1/trackers');
   await setupFailure.getByRole('button', { name: 'Retry setup' }).click();
+  await openBloodPressure(page);
   await expect(page.getByTestId('dashboard-reading-count')).toHaveText('0');
   await visit('empty dashboard');
 
@@ -95,6 +98,7 @@ async function walkEveryState(
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
   await visit('not found');
   await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await openBloodPressure(page);
   await expect(page.getByTestId('dashboard-reading-count')).toHaveText('0');
 
   // The entry sheet, the storage-limit confirmation and a save that may not have arrived.
@@ -187,7 +191,7 @@ async function walkEveryState(
   // Load failures are errors with Retry, never empty states.
   const failing = (route: Parameters<Parameters<Page['route']>[1]>[0]) =>
     route.fulfill({ status: 503, contentType: 'application/json', body: '{}' });
-  await page.route('**/api/v1/dashboard/blood-pressure?**', failing);
+  await page.route('**/api/v1/trackers/*/dashboard?**', failing);
   await page.route('**/api/v1/entries?**', failing);
   await choosePreset(page, 7);
   await expect(page.getByTestId('dashboard-error')).toBeVisible();
@@ -196,7 +200,7 @@ async function walkEveryState(
   await goTo(page, 'History');
   await expect(page.getByTestId('history-error')).toContainText('History unavailable');
   await visit('history failed');
-  await page.unroute('**/api/v1/dashboard/blood-pressure?**');
+  await page.unroute('**/api/v1/trackers/*/dashboard?**');
   await page.unroute('**/api/v1/entries?**');
   await page.getByRole('button', { name: 'Retry history' }).click();
   await expect(page.getByTestId('history-error')).toHaveCount(0);
@@ -344,7 +348,7 @@ test('with reduced motion nothing animates: sheet, dialogs, panels, placeholders
     const held = new Promise<void>((resolve) => {
       release = resolve;
     });
-    await page.route('**/api/v1/dashboard/blood-pressure?**', async (route) => {
+    await page.route('**/api/v1/trackers/*/dashboard?**', async (route) => {
       await held;
       await route.continue();
     });
@@ -461,9 +465,12 @@ for (const viewport of [
       expect(new Set(dashes).size).toBe(2);
       await walkTrackerViews(page, async () => {
         const modal = page.locator('dialog[open]').last();
+        const filter = page.getByLabel('Tracker', { exact: true }).filter({ visible: true });
         const target = (await modal.count())
           ? modal.getByRole('button').first()
-          : page.getByLabel('Tracker', { exact: true });
+          : (await filter.count())
+            ? filter
+            : mainNav(page).getByRole('link', { name: 'Dashboard' });
         await target.focus();
         await page.keyboard.press('Shift+Tab');
         await page.keyboard.press('Tab');

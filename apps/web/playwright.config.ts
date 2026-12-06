@@ -23,6 +23,9 @@ export default defineConfig({
   testDir: './test/browser',
   fullyParallel: false,
   workers: 1,
+  ...(process.env['OWNHEALTH_BROWSER_GREP']
+    ? { grep: new RegExp(process.env['OWNHEALTH_BROWSER_GREP']) }
+    : {}),
   reporter: 'list',
   use: {
     baseURL,

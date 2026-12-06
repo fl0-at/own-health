@@ -26,7 +26,11 @@ export function SideNav() {
             <Link
               className="nav-link"
               href={href}
-              aria-current={pathname === href ? 'page' : undefined}
+              aria-current={
+                pathname === href || (href === '/' && pathname.startsWith('/trackers/'))
+                  ? 'page'
+                  : undefined
+              }
             >
               <Icon />
               <span className="nav-label">{label}</span>
@@ -50,7 +54,9 @@ export function BottomNav() {
           <Link
             className="bottom-nav-link"
             href={dashboard.href}
-            aria-current={pathname === dashboard.href ? 'page' : undefined}
+            aria-current={
+              pathname === dashboard.href || pathname.startsWith('/trackers/') ? 'page' : undefined
+            }
           >
             <dashboard.Icon />
             <span>{dashboard.label}</span>

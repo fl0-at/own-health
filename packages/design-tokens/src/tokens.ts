@@ -199,6 +199,7 @@ export const layout = {
   bottomNavHeight: 64,
   sheetWidth: 448,
   contentMaxWidth: 1280,
+  kpiMinWidth: 224,
   /** Minimum touch target edge. */
   minTarget: 44,
 } as const;

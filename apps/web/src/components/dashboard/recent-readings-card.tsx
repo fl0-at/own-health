@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useEffect, useId, useState } from 'react';
 import { API_V1_PATHS, type BloodPressureEntry } from '@ownhealth/contracts';
 
@@ -21,10 +22,12 @@ const RECENT_LIMIT = 5;
  * live on the history page this card links to.
  */
 export function RecentReadingsCard({ className }: { readonly className?: string | undefined }) {
+  const pathname = usePathname();
   const diary = useDiary();
   const { range } = useDisplay();
-  const { timeZone, trackerReady, dashboardRefreshVersion, trackers } = diary;
+  const { timeZone, directoryReady, dashboardRefreshVersion, trackers } = diary;
   const bpId = trackers.find((tracker) => tracker.builtinKey === 'blood_pressure')?.id;
+  const visible = pathname === `/trackers/${bpId ?? ''}`;
   // Keep the BP dashboard independent of the cross-tracker history filter and pagination.
   const separate = trackers.length > 1;
   const [page, setPage] = useState<{
@@ -34,7 +37,7 @@ export function RecentReadingsCard({ className }: { readonly className?: string 
   }>({ entries: [], loading: true, error: null });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (!separate || !bpId || !timeZone || !range || !trackerReady) return;
+    if (!visible || !separate || !bpId || !timeZone || !range || !directoryReady) return;
     const controller = new AbortController();
     const frame = window.requestAnimationFrame(() => {
       setPage({ entries: [], loading: true, error: null });
@@ -79,7 +82,7 @@ export function RecentReadingsCard({ className }: { readonly className?: string 
       window.cancelAnimationFrame(frame);
       controller.abort();
     };
-  }, [attempt, bpId, dashboardRefreshVersion, range, separate, timeZone, trackerReady]);
+  }, [attempt, bpId, dashboardRefreshVersion, range, separate, timeZone, directoryReady, visible]);
   const entries = separate ? page.entries : diary.entries;
   const loadingEntries = separate ? page.loading : diary.loadingEntries;
   const historyError = separate ? page.error : diary.historyError;
@@ -119,7 +122,7 @@ export function RecentReadingsCard({ className }: { readonly className?: string 
         <p>No readings are shown because loading failed; this does not mean your diary is empty.</p>
       </StatePanel>
     );
-  } else if (!trackerReady || (loadingEntries && entries.length === 0)) {
+  } else if (!directoryReady || (loadingEntries && entries.length === 0)) {
     body = (
       <p className={styles.placeholder} role="status">
         Loading recent readings…

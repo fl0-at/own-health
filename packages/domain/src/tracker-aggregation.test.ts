@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { TRACKER_VALUE_FIXTURES } from './fixtures';
-import { aggregateTrackerDays, aggregateTrackerValues } from './tracker-aggregation';
+import {
+  aggregateTrackerDays,
+  aggregateTrackerValues,
+  aggregateTrackerRange,
+  formatExactDecimalMean,
+  formatDurationSeconds,
+} from './tracker-aggregation';
 import { isTrackerValues } from './tracker-values';
 
 describe('tracker value validation', () => {
@@ -25,6 +31,82 @@ describe('tracker value validation', () => {
 });
 
 describe('exact tracker aggregation', () => {
+  it('uses 23-hour and 25-hour inclusive local days rather than fixed UTC days', () => {
+    for (const [date, start, beforeEnd, end] of [
+      ['2026-03-29', '2026-03-28T23:00:00Z', '2026-03-29T21:59:59Z', '2026-03-29T22:00:00Z'],
+      ['2026-10-25', '2026-10-24T22:00:00Z', '2026-10-25T22:59:59Z', '2026-10-25T23:00:00Z'],
+    ] as const) {
+      const result = aggregateTrackerRange(
+        'duration',
+        [start, beforeEnd, end].map((occurredAt, index) => ({
+          id: String(index),
+          occurredAt,
+          data: TRACKER_VALUE_FIXTURES.duration[0],
+        })),
+        { fromDate: date, throughDate: date, timeZone: 'Europe/Vienna' },
+      );
+      expect(result.summary).toMatchObject({ count: 2, total: '4294967294' });
+    }
+    expect(() =>
+      aggregateTrackerRange(
+        'count',
+        [{ id: 'a', occurredAt: 'invalid', data: TRACKER_VALUE_FIXTURES.count[0] }],
+        { fromDate: '2026-03-29', throughDate: '2026-03-29', timeZone: 'UTC' },
+      ),
+    ).toThrow(TypeError);
+  });
+  it('selects local DST boundaries, ties, observed zero and missing days', () => {
+    for (const date of ['2026-03-29', '2026-10-25']) {
+      const result = aggregateTrackerRange(
+        'count',
+        [
+          { id: 'b', occurredAt: `${date}T01:30:00Z`, data: TRACKER_VALUE_FIXTURES.count[0] },
+          { id: 'a', occurredAt: `${date}T00:30:00Z`, data: TRACKER_VALUE_FIXTURES.count[0] },
+        ],
+        {
+          fromDate: date,
+          throughDate: date.slice(0, -2) + (date.endsWith('29') ? '30' : '26'),
+          timeZone: 'Europe/Vienna',
+        },
+      );
+      expect(result.chart.points).toMatchObject([
+        { observed: true, sampleCount: 2, summary: { total: '0' } },
+        { observed: false, sampleCount: 0, summary: null },
+      ]);
+    }
+    const result = aggregateTrackerRange(
+      'numeric',
+      [
+        { id: 'b', occurredAt: '2026-03-29T01:30:00Z', data: TRACKER_VALUE_FIXTURES.numeric[0] },
+        { id: 'a', occurredAt: '2026-03-29T01:30:00Z', data: TRACKER_VALUE_FIXTURES.numeric[1] },
+      ],
+      { fromDate: '2026-03-29', throughDate: '2026-03-29', timeZone: 'Europe/Vienna' },
+    );
+    expect(result.summary).toMatchObject({ latest: TRACKER_VALUE_FIXTURES.numeric[0] });
+    expect(
+      aggregateTrackerRange('duration', [], {
+        fromDate: '2026-03-29',
+        throughDate: '2026-03-29',
+        timeZone: 'UTC',
+      }).chart.points,
+    ).toEqual([{ localDate: '2026-03-29', observed: false, sampleCount: 0, summary: null }]);
+  });
+
+  it('uses raw numeric points at 1000 and daily at 1001; large fractional sums stay exact', () => {
+    const rows = Array.from({ length: 1001 }, (_, index) => ({
+      id: String(index).padStart(4, '0'),
+      occurredAt: '2026-03-29T08:00:00Z',
+      data: TRACKER_VALUE_FIXTURES.numeric[1],
+    }));
+    const query = { fromDate: '2026-03-29', throughDate: '2026-03-29', timeZone: 'UTC' };
+    expect(aggregateTrackerRange('numeric', rows.slice(0, 1000), query).chart.mode).toBe('raw');
+    expect(aggregateTrackerRange('numeric', rows, query)).toMatchObject({
+      summary: { mean: { sum: '1000999999999999.998999', sampleCount: 1001 } },
+      chart: { mode: 'daily', points: [{ observed: true, sampleCount: 1001 }] },
+    });
+    expect(formatExactDecimalMean({ sum: '-0.000003', sampleCount: 2 }, 6)).toBe('-0.000002');
+    expect(formatDurationSeconds('9007199254740993')).toBe('2501999792983 h 36 min 33 s');
+  });
   it('keeps BP pulse counts distinct and preserves latest', () => {
     const values = TRACKER_VALUE_FIXTURES.blood_pressure;
     expect(aggregateTrackerValues('blood_pressure', values)).toEqual({

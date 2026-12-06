@@ -2,10 +2,12 @@
 
 **Your health. Your data.**
 
-OwnHealth is a private, self-hosted personal health diary. The current release provides a
-blood-pressure diary and dashboard in the web UI. Other trackers, an offline Android app and
-GP reports remain planned. OwnHealth runs on your own machine with Docker Compose. No
-subscription, no analytics, no third-party services.
+OwnHealth is a private, self-hosted personal health diary. The web UI provides a
+blood-pressure diary/dashboard, cross-tracker history and an overview with numeric, count
+and duration detail summaries. Additional trackers are created through the API; tracker
+management UI, purpose-specific trackers, an offline Android app and GP reports remain
+planned. OwnHealth runs on your own machine with Docker Compose. No subscription, no
+analytics, no third-party services.
 
 It is a diary, not a medical device: it records what you enter and never diagnoses.
 

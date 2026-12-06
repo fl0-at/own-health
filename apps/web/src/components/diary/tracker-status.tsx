@@ -1,5 +1,6 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { StatePanel } from '../ui/state-panel';
 import { AlertIcon, LockIcon } from '../ui/icons';
 import { isSessionExpiredMessage, useDiary } from './diary-provider';
@@ -9,6 +10,7 @@ import { isSessionExpiredMessage, useDiary } from './diary-provider';
  * page copy steps aside while the entry sheet (which shows its own) is open.
  */
 export function TrackerStatus({ inPage = false }: { readonly inPage?: boolean }) {
+  const pathname = usePathname();
   const {
     initializing,
     trackerReady,
@@ -29,6 +31,7 @@ export function TrackerStatus({ inPage = false }: { readonly inPage?: boolean })
     );
   }
   if (directoryReady && trackers.every((tracker) => tracker.archivedAt !== null)) {
+    if (inPage && pathname === '/') return null;
     return (
       <StatePanel testId="no-active-trackers" title="No active trackers">
         <p>

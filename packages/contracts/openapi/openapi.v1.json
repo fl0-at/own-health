@@ -20,6 +20,222 @@
     }
   ],
   "paths": {
+    "/api/v1/dashboard/overview": {
+      "get": {
+        "tags": [
+          "diary"
+        ],
+        "operationId": "trackerOverview",
+        "summary": "All active tracker summaries in one snapshot",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "fromDate",
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "throughDate",
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "timeZone",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owner-scoped summary-only overview.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackerOverviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid range or time zone.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trackers/{trackerId}/dashboard": {
+      "get": {
+        "tags": [
+          "diary"
+        ],
+        "operationId": "trackerDetail",
+        "summary": "Tracker summary and points in one snapshot",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trackerId",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "fromDate",
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "throughDate",
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "timeZone",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owner-scoped detail; decimals and sums are exact strings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackerDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid identifier, range or time zone.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tracker missing or not owned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "tags": [
@@ -2050,140 +2266,52 @@
         ],
         "additionalProperties": false
       },
-      "LoginResponse": {
+      "TrackerOverviewResponse": {
         "type": "object",
         "properties": {
-          "user": {
-            "$ref": "#/components/schemas/SessionUser"
-          }
-        },
-        "required": [
-          "user"
-        ],
-        "additionalProperties": false,
-        "description": "The session identifier is delivered only as an HttpOnly cookie, never in the body."
-      },
-      "SessionUser": {
-        "type": "object",
-        "properties": {
-          "id": {
+          "fromDate": {
             "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
           },
-          "email": {
+          "throughDate": {
             "type": "string",
-            "format": "email",
-            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
           },
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "email",
-          "name"
-        ],
-        "additionalProperties": false
-      },
-      "Problem": {
-        "type": "object",
-        "properties": {
-          "code": {
+          "timeZone": {
             "type": "string",
-            "enum": [
-              "invalid_request",
-              "unsupported_media_type",
-              "payload_too_large",
-              "unauthenticated",
-              "invalid_credentials",
-              "forbidden_origin",
-              "rate_limited",
-              "not_found",
-              "tracker_not_initialized",
-              "version_conflict",
-              "entry_id_conflict",
-              "mutation_id_conflict",
-              "tracker_id_conflict",
-              "unusual_value_confirmation_required",
-              "ambiguous_local_time",
-              "nonexistent_local_time",
-              "invalid_time_zone",
-              "date_range_too_large",
-              "internal_error",
-              "service_unavailable"
-            ]
+            "minLength": 1,
+            "maxLength": 64
           },
-          "message": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "message"
-        ],
-        "additionalProperties": false,
-        "description": "Error response. Never contains credentials, session identifiers or health data."
-      },
-      "SessionResponse": {
-        "type": "object",
-        "properties": {
-          "user": {
-            "$ref": "#/components/schemas/SessionUser"
-          },
-          "session": {
-            "type": "object",
-            "properties": {
-              "expiresAt": {
-                "type": "string",
-                "format": "date-time",
-                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-              }
-            },
-            "required": [
-              "expiresAt"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "required": [
-          "user",
-          "session"
-        ],
-        "additionalProperties": false
-      },
-      "HealthResponse": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "type": "string",
-            "enum": [
-              "ok",
-              "unavailable"
-            ]
-          }
-        },
-        "required": [
-          "status"
-        ],
-        "additionalProperties": false,
-        "description": "Deliberately carries no version, dependency or error detail."
-      },
-      "TrackerListResponse": {
-        "type": "object",
-        "properties": {
           "trackers": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Tracker"
+              "type": "object",
+              "properties": {
+                "tracker": {
+                  "$ref": "#/components/schemas/Tracker"
+                },
+                "summary": {
+                  "$ref": "#/components/schemas/TrackerSummary"
+                }
+              },
+              "required": [
+                "tracker",
+                "summary"
+              ],
+              "additionalProperties": false
             }
           }
         },
         "required": [
+          "fromDate",
+          "throughDate",
+          "timeZone",
           "trackers"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Summary-only active trackers from one owner-scoped repeatable-read snapshot."
       },
       "Tracker": {
         "type": "object",
@@ -2308,54 +2436,600 @@
         ],
         "additionalProperties": false
       },
-      "TrackerMutationResult": {
+      "TrackerSummary": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "blood_pressure"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "latest": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "blood_pressure"
+                      },
+                      "schemaVersion": {
+                        "type": "number",
+                        "const": 1
+                      },
+                      "values": {
+                        "type": "object",
+                        "properties": {
+                          "systolicMmhg": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 999
+                          },
+                          "diastolicMmhg": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 999
+                          },
+                          "pulseBpm": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 999
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "arm": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "left",
+                                  "right"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "posture": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "sitting",
+                                  "standing",
+                                  "lying"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "systolicMmhg",
+                          "diastolicMmhg",
+                          "pulseBpm",
+                          "arm",
+                          "posture"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "schemaVersion",
+                      "values"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "systolicMean": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ExactMean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "diastolicMean": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ExactMean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "pulseMean": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ExactMean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "count",
+              "latest",
+              "systolicMean",
+              "diastolicMean",
+              "pulseMean"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "numeric"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "latest": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "numeric"
+                      },
+                      "schemaVersion": {
+                        "type": "number",
+                        "const": 1
+                      },
+                      "values": {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "type": "string",
+                            "pattern": "^(?!-0$)-?(?:0|[1-9]\\d{0,11})(?:\\.\\d{0,5}[1-9])?$"
+                          }
+                        },
+                        "required": [
+                          "value"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "schemaVersion",
+                      "values"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "mean": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "sum": {
+                        "type": "string",
+                        "pattern": "^(?!-0$)-?(?:0|[1-9]\\d*)(?:\\.\\d{0,5}[1-9])?$"
+                      },
+                      "sampleCount": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "sum",
+                      "sampleCount"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "minimum": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^(?!-0$)-?(?:0|[1-9]\\d*)(?:\\.\\d{0,5}[1-9])?$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "maximum": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^(?!-0$)-?(?:0|[1-9]\\d*)(?:\\.\\d{0,5}[1-9])?$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "count",
+              "latest",
+              "mean",
+              "minimum",
+              "maximum"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "count"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "total": {
+                "type": "string",
+                "pattern": "^\\d+$"
+              }
+            },
+            "required": [
+              "kind",
+              "count",
+              "total"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "duration"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "total": {
+                "type": "string",
+                "pattern": "^\\d+$"
+              }
+            },
+            "required": [
+              "kind",
+              "count",
+              "total"
+            ],
+            "additionalProperties": false
+          }
+        ],
+        "type": "object"
+      },
+      "ExactMean": {
         "type": "object",
         "properties": {
-          "trackerId": {
+          "sum": {
             "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            "pattern": "^-?\\d+$"
           },
-          "resultingVersion": {
+          "sampleCount": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 2147483647
-          },
-          "outcome": {
-            "type": "string",
-            "enum": [
-              "created",
-              "updated"
-            ]
+            "maximum": 9007199254740991
           }
         },
         "required": [
-          "trackerId",
-          "resultingVersion",
-          "outcome"
+          "sum",
+          "sampleCount"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Exact integer sum and sample count; only the UI display string is rounded."
       },
-      "TrackerVersionConflict": {
+      "Problem": {
         "type": "object",
         "properties": {
           "code": {
             "type": "string",
-            "const": "version_conflict"
+            "enum": [
+              "invalid_request",
+              "unsupported_media_type",
+              "payload_too_large",
+              "unauthenticated",
+              "invalid_credentials",
+              "forbidden_origin",
+              "rate_limited",
+              "not_found",
+              "tracker_not_initialized",
+              "version_conflict",
+              "entry_id_conflict",
+              "mutation_id_conflict",
+              "tracker_id_conflict",
+              "unusual_value_confirmation_required",
+              "ambiguous_local_time",
+              "nonexistent_local_time",
+              "invalid_time_zone",
+              "date_range_too_large",
+              "internal_error",
+              "service_unavailable"
+            ]
           },
           "message": {
             "type": "string"
-          },
-          "current": {
-            "$ref": "#/components/schemas/Tracker"
           }
         },
         "required": [
           "code",
-          "message",
-          "current"
+          "message"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Error response. Never contains credentials, session identifiers or health data."
+      },
+      "TrackerDetailResponse": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "fromDate": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "throughDate": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "timeZone": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "tracker": {
+                "$ref": "#/components/schemas/Tracker"
+              },
+              "summary": {
+                "$ref": "#/components/schemas/TrackerSummary"
+              },
+              "chart": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "const": "raw"
+                      },
+                      "points": {
+                        "maxItems": 1000,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "occurredAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "data": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "numeric"
+                                },
+                                "schemaVersion": {
+                                  "type": "number",
+                                  "const": 1
+                                },
+                                "values": {
+                                  "type": "object",
+                                  "properties": {
+                                    "value": {
+                                      "type": "string",
+                                      "pattern": "^(?!-0$)-?(?:0|[1-9]\\d{0,11})(?:\\.\\d{0,5}[1-9])?$"
+                                    }
+                                  },
+                                  "required": [
+                                    "value"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "schemaVersion",
+                                "values"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "occurredAt",
+                            "data"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "mode",
+                      "points"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "const": "daily"
+                      },
+                      "points": {
+                        "maxItems": 365,
+                        "type": "array",
+                        "items": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "localDate": {
+                                  "type": "string",
+                                  "format": "date",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                },
+                                "observed": {
+                                  "type": "boolean",
+                                  "const": false
+                                },
+                                "sampleCount": {
+                                  "type": "number",
+                                  "const": 0
+                                },
+                                "summary": {
+                                  "type": "null"
+                                }
+                              },
+                              "required": [
+                                "localDate",
+                                "observed",
+                                "sampleCount",
+                                "summary"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "localDate": {
+                                  "type": "string",
+                                  "format": "date",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                },
+                                "observed": {
+                                  "type": "boolean",
+                                  "const": true
+                                },
+                                "sampleCount": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                },
+                                "summary": {
+                                  "$ref": "#/components/schemas/TrackerSummary"
+                                }
+                              },
+                              "required": [
+                                "localDate",
+                                "observed",
+                                "sampleCount",
+                                "summary"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ],
+                          "type": "object"
+                        }
+                      }
+                    },
+                    "required": [
+                      "mode",
+                      "points"
+                    ],
+                    "additionalProperties": false
+                  }
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "fromDate",
+              "throughDate",
+              "timeZone",
+              "tracker",
+              "summary",
+              "chart"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "fromDate": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "throughDate": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "timeZone": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "tracker": {
+                "$ref": "#/components/schemas/Tracker"
+              },
+              "dashboard": {
+                "$ref": "#/components/schemas/DashboardResponse"
+              }
+            },
+            "required": [
+              "fromDate",
+              "throughDate",
+              "timeZone",
+              "tracker",
+              "dashboard"
+            ],
+            "additionalProperties": false
+          }
+        ],
+        "description": "Summary and chart/table points from the same repeatable-read snapshot. BP retains its compatible dashboard shape."
       },
       "DashboardResponse": {
         "type": "object",
@@ -2621,26 +3295,6 @@
         ],
         "additionalProperties": false
       },
-      "ExactMean": {
-        "type": "object",
-        "properties": {
-          "sum": {
-            "type": "string",
-            "pattern": "^-?\\d+$"
-          },
-          "sampleCount": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          }
-        },
-        "required": [
-          "sum",
-          "sampleCount"
-        ],
-        "additionalProperties": false,
-        "description": "Exact integer sum and sample count; only the UI display string is rounded."
-      },
       "RawBloodPressureChartPoint": {
         "type": "object",
         "properties": {
@@ -2726,6 +3380,151 @@
           "systolicMean",
           "diastolicMean",
           "pulseMean"
+        ],
+        "additionalProperties": false
+      },
+      "LoginResponse": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/SessionUser"
+          }
+        },
+        "required": [
+          "user"
+        ],
+        "additionalProperties": false,
+        "description": "The session identifier is delivered only as an HttpOnly cookie, never in the body."
+      },
+      "SessionUser": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "SessionResponse": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/SessionUser"
+          },
+          "session": {
+            "type": "object",
+            "properties": {
+              "expiresAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              }
+            },
+            "required": [
+              "expiresAt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "user",
+          "session"
+        ],
+        "additionalProperties": false
+      },
+      "HealthResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "unavailable"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "additionalProperties": false,
+        "description": "Deliberately carries no version, dependency or error detail."
+      },
+      "TrackerListResponse": {
+        "type": "object",
+        "properties": {
+          "trackers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Tracker"
+            }
+          }
+        },
+        "required": [
+          "trackers"
+        ],
+        "additionalProperties": false
+      },
+      "TrackerMutationResult": {
+        "type": "object",
+        "properties": {
+          "trackerId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "resultingVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated"
+            ]
+          }
+        },
+        "required": [
+          "trackerId",
+          "resultingVersion",
+          "outcome"
+        ],
+        "additionalProperties": false
+      },
+      "TrackerVersionConflict": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "const": "version_conflict"
+          },
+          "message": {
+            "type": "string"
+          },
+          "current": {
+            "$ref": "#/components/schemas/Tracker"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "current"
         ],
         "additionalProperties": false
       },

@@ -62,6 +62,7 @@ function staticDeclarations(): string {
     ['bottom-nav-height', rem(layout.bottomNavHeight)],
     ['sheet-width', rem(layout.sheetWidth)],
     ['content-max-width', rem(layout.contentMaxWidth)],
+    ['kpi-min-width', rem(layout.kpiMinWidth)],
     ['min-target', rem(layout.minTarget)],
   ];
   return declarations(entries, '  ');

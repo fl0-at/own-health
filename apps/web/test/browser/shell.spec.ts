@@ -144,6 +144,9 @@ test.describe('app shell', () => {
     const page = await context.newPage();
     try {
       await signIn(page, account);
+      // The sign-in helper now clicks through the overview; start a fresh document for Tab order.
+      await page.reload();
+      await expect(page.getByTestId('dashboard-reading-count')).toBeVisible();
 
       await page.keyboard.press('Tab');
       const skip = page.getByRole('link', { name: 'Skip to content' });

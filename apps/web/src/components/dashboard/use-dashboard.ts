@@ -3,12 +3,15 @@
 import {
   API_V1_PATHS,
   DashboardResponseSchema,
+  TrackerDetailResponseSchema,
   ProblemSchema,
   type DashboardResponse,
 } from '@ownhealth/contracts';
 import { useCallback, useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 
 import type { DisplayRange } from '../shell/display-provider';
+import { useDiary } from '../diary/diary-provider';
 
 export interface DashboardState {
   readonly dashboard: DashboardResponse | null;
@@ -46,14 +49,19 @@ export function useDashboard(
   range: DisplayRange | null,
   trackerReady: boolean,
   refreshVersion: number,
+  trackerId?: string,
 ): DashboardState {
+  const pathname = usePathname();
+  const { trackers } = useDiary();
+  const bpId = trackers.find((tracker) => tracker.builtinKey === 'blood_pressure')?.id;
+  const visible = pathname === `/trackers/${trackerId ?? bpId ?? ''}`;
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (!timeZone || !trackerReady || !range) {
+    if (!visible || !timeZone || !trackerReady || !range) {
       return;
     }
     const controller = new AbortController();
@@ -69,7 +77,7 @@ export function useDashboard(
         });
         try {
           const response = await fetch(
-            `${API_V1_PATHS.bloodPressureDashboard}?${query.toString()}`,
+            `${trackerId ? API_V1_PATHS.trackerDetail.replace('{trackerId}', trackerId) : API_V1_PATHS.bloodPressureDashboard}?${query.toString()}`,
             { credentials: 'same-origin', cache: 'no-store', signal: controller.signal },
           );
           if (!response.ok) {
@@ -82,7 +90,11 @@ export function useDashboard(
             );
             return;
           }
-          const parsed = DashboardResponseSchema.safeParse(await response.json());
+          const body: unknown = await response.json();
+          const detail = trackerId ? TrackerDetailResponseSchema.safeParse(body) : null;
+          const parsed = DashboardResponseSchema.safeParse(
+            detail?.success && 'dashboard' in detail.data ? detail.data.dashboard : body,
+          );
           if (!parsed.success) {
             setError('The dashboard response could not be verified. Retry.');
             return;
@@ -103,7 +115,7 @@ export function useDashboard(
       window.cancelAnimationFrame(frame);
       controller.abort();
     };
-  }, [attempt, range, refreshVersion, timeZone, trackerReady]);
+  }, [attempt, range, refreshVersion, timeZone, trackerReady, trackerId, visible]);
 
   const retry = useCallback(() => setAttempt((current) => current + 1), []);
 

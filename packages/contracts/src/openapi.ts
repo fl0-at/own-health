@@ -18,6 +18,7 @@ import {
 import { HealthResponseSchema } from './health';
 import { API_V1_PATHS, NO_STORE_CACHE_CONTROL } from './paths';
 import { ProblemSchema } from './problem';
+import { TrackerOverviewResponseSchema, TrackerDetailResponseSchema } from './tracker-dashboard';
 import * as z from 'zod';
 
 const SESSION_COOKIE_SECURITY = 'sessionCookie';
@@ -64,6 +65,48 @@ export function buildOpenApiDocument(): ReturnType<typeof createDocument> {
       },
     },
     paths: {
+      [API_V1_PATHS.trackerOverview]: {
+        get: {
+          tags: ['diary'],
+          operationId: 'trackerOverview',
+          summary: 'All active tracker summaries in one snapshot',
+          security: [{ [SESSION_COOKIE_SECURITY]: [] }],
+          requestParams: { query: DashboardQuerySchema },
+          responses: {
+            '200': {
+              description: 'Owner-scoped summary-only overview.',
+              content: { 'application/json': { schema: TrackerOverviewResponseSchema } },
+            },
+            '400': problem('Invalid range or time zone.'),
+            '401': problem('No valid session.'),
+            '405': problem('Method not allowed.'),
+            '500': problem('Unexpected server error.'),
+          },
+        },
+      },
+      [API_V1_PATHS.trackerDetail]: {
+        get: {
+          tags: ['diary'],
+          operationId: 'trackerDetail',
+          summary: 'Tracker summary and points in one snapshot',
+          security: [{ [SESSION_COOKIE_SECURITY]: [] }],
+          requestParams: {
+            path: z.strictObject({ trackerId: z.uuid() }),
+            query: DashboardQuerySchema,
+          },
+          responses: {
+            '200': {
+              description: 'Owner-scoped detail; decimals and sums are exact strings.',
+              content: { 'application/json': { schema: TrackerDetailResponseSchema } },
+            },
+            '400': problem('Invalid identifier, range or time zone.'),
+            '401': problem('No valid session.'),
+            '404': problem('Tracker missing or not owned.'),
+            '405': problem('Method not allowed.'),
+            '500': problem('Unexpected server error.'),
+          },
+        },
+      },
       [API_V1_PATHS.authLogin]: {
         post: {
           tags: ['auth'],

@@ -29,16 +29,16 @@ code is the reference implementation:
 `packages/design-tokens/src/tokens.ts` is the single source of truth. All lengths are
 unitless numbers in CSS pixels, which equal density-independent pixels (dp) on Android.
 
-| Group      | Tokens                                                                                                                                     |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Colour     | 23 roles per theme: surfaces, borders, text, accent, focus ring, action outcomes (danger, success), three data series, chart grid and axis |
-| Spacing    | 4 px grid: `0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64`                                                                                       |
-| Radius     | `sm 6`, `md 10`, `lg 16`, `xl 24`, `pill`                                                                                                  |
-| Type scale | `caption 12/16`, `bodySm 14/20`, `body 16/24`, `titleSm 18/24`, `title 22/28`, `display 32/40`, `kpi 40/44` (size/line height)             |
-| Font       | System stack; measurements use `tabular-nums`                                                                                              |
-| Elevation  | Levels 0–3, each with a web `box-shadow` and native `elevation`/shadow values                                                              |
-| Motion     | `durationFast 120 ms`, `durationBase 200 ms`, standard easing; both become 0 under reduced motion                                          |
-| Layout     | Breakpoints `tablet 640`, `desktop 1024`; sidebar 248, rail 88, top bar 64, bottom bar 64, sheet 448, content max 1280; touch target 44    |
+| Group      | Tokens                                                                                                                                                   |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Colour     | 23 roles per theme: surfaces, borders, text, accent, focus ring, action outcomes (danger, success), three data series, chart grid and axis               |
+| Spacing    | 4 px grid: `0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64`                                                                                                     |
+| Radius     | `sm 6`, `md 10`, `lg 16`, `xl 24`, `pill`                                                                                                                |
+| Type scale | `caption 12/16`, `bodySm 14/20`, `body 16/24`, `titleSm 18/24`, `title 22/28`, `display 32/40`, `kpi 40/44` (size/line height)                           |
+| Font       | System stack; measurements use `tabular-nums`                                                                                                            |
+| Elevation  | Levels 0–3, each with a web `box-shadow` and native `elevation`/shadow values                                                                            |
+| Motion     | `durationFast 120 ms`, `durationBase 200 ms`, standard easing; both become 0 under reduced motion                                                        |
+| Layout     | Breakpoints `tablet 640`, `desktop 1024`; sidebar 248, rail 88, top bar 64, bottom bar 64, sheet 448, content max 1280; KPI minimum 224; touch target 44 |
 
 ### Web
 
@@ -115,6 +115,8 @@ Focus is always visible: a 2 px `--color-focus-ring` outline with an offset, nev
   any element past the viewport edge, even when an ancestor clips it. Exceptions are
   listed with their reason in `INTENTIONAL_OVERFLOW` (`test/browser/support/ui.ts`): the
   data table and the text inside the visually hidden account e-mail.
+  On desktop, account identity text wraps instead of being clipped; scalar detail grids
+  use a zero-minimum track so exact values cannot force the page wider.
 - **Text alternatives:**
   - Charts have an accessible name and a full data table.
   - Sparklines are `aria-hidden`, with a visually hidden sentence.
@@ -131,6 +133,15 @@ Focus is always visible: a 2 px `--color-focus-ring` outline with an offset, nev
 
 - Navigation lists only features that exist: Dashboard and History. Add reading is an
   action that opens the entry sheet, not a page.
+- Dashboard opens a summary-only overview with one card per active tracker and links to
+  `/trackers/[trackerId]`. Dashboard remains the current navigation item on detail pages.
+  BP detail retains its charts, KPIs, recent readings and table. Scalar detail uses KPIs
+  and an expandable accessible table from one response; generic charts are deferred.
+  Numeric raw points are used through 1,000 observations, otherwise daily means with
+  sample counts. Count and duration tables are always daily totals with entry counts.
+  No-observation days are labelled in text, distinct from an observed zero; this does
+  not decide how future charts draw missing days. Duration totals show exact hours,
+  minutes and nonzero seconds. Numeric aggregate means use labelled display rounding.
 - No placeholder items. A new destination is added only together with the feature.
 - With multiple active trackers, Add reading first opens a tracker chooser (bottom
   sheet on phones, centred dialog on desktop). One active tracker opens its form

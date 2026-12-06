@@ -386,7 +386,8 @@
     /* The only part of the bar that gives way: the range, zone and actions never shrink. */
     flex: 0 1 auto;
     overflow: hidden;
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
     text-overflow: ellipsis;
   }
 
@@ -427,6 +428,7 @@
     height: auto;
     overflow: visible;
     clip-path: none;
+    white-space: normal;
   }
 
   .app-content {

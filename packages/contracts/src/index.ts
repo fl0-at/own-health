@@ -4,3 +4,4 @@ export * from './entries';
 export * from './health';
 export * from './paths';
 export * from './problem';
+export * from './tracker-dashboard';

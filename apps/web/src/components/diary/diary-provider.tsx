@@ -6,11 +6,13 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type FormEvent,
   type ReactNode,
 } from 'react';
+import { usePathname } from 'next/navigation';
 
 import { useDisplay } from '../shell/display-provider';
 import { useConfirm, type ConfirmOptions } from '../ui/confirm-dialog';
@@ -215,6 +217,7 @@ function confirmOptions(request: DiaryConfirmRequest, timeZone: string | null): 
  * active date range of `DisplayProvider`.
  */
 export function DiaryProvider({ children }: { readonly children: ReactNode }) {
+  const pathname = usePathname();
   const { timeZone, range } = useDisplay();
   const confirm = useConfirm();
   // `useConfirm()` is stable for the lifetime of `ConfirmProvider`.
@@ -256,16 +259,24 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
   // A new range replaces the list: readings of the previous range never show under it.
   // History is still readable when every tracker is archived.
   const { directoryReady } = state;
+  const bpId = state.trackers.find((tracker) => tracker.builtinKey === 'blood_pressure')?.id;
+  const listVisible =
+    pathname === '/history' ||
+    (pathname === `/trackers/${bpId ?? ''}` && state.trackers.length === 1);
+  const loadedRange = useRef<string | null>(null);
   useEffect(() => {
-    if (!directoryReady || !range) {
+    if (!listVisible || !directoryReady || !range) {
       return;
     }
+    const key = JSON.stringify({ range, timeZone });
+    if (loadedRange.current === key) return;
     const frame = window.requestAnimationFrame(() => {
+      loadedRange.current = key;
       machine.resetEntries();
       void machine.loadEntries();
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [directoryReady, machine, range, timeZone]);
+  }, [directoryReady, listVisible, machine, range, timeZone]);
 
   const entries = useMemo(
     () => state.entries.flatMap((entry) => asBloodPressure(entry) ?? []),

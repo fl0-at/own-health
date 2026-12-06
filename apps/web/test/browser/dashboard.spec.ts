@@ -10,7 +10,7 @@ import {
   type BrowserAccount,
 } from './support/accounts';
 import { seed, utcDaysAgo, type SeedReading } from './support/seed';
-import { choosePreset, newIsolatedContext, signIn } from './support/ui';
+import { choosePreset, newIsolatedContext, signIn, openBloodPressure } from './support/ui';
 
 const DESKTOP = { width: 1440, height: 900 } as const;
 const PHONE = { width: 390, height: 844 } as const;
@@ -241,6 +241,7 @@ test('dashboard and history share one range and time zone', async ({ browser }) 
     await choosePreset(page, 90);
     await expect(page.getByRole('listitem').filter({ hasText: '141/88 mmHg' })).toBeVisible();
     await nav.getByRole('link', { name: 'Dashboard' }).click();
+    await openBloodPressure(page);
     await expect(page.getByTestId('dashboard-reading-count')).toHaveText('2');
     await page.getByRole('button', { name: /^Date range:/ }).click();
     await expect(
@@ -305,7 +306,7 @@ test('navigation and range changes fetch each resource once, for the current ran
     ),
   ];
   const dashboardRequests = (sent: readonly string[]) =>
-    sent.filter((request) => request.startsWith('GET /api/v1/dashboard/'));
+    sent.filter((request) => /^GET \/api\/v1\/trackers\/[^/]+\/dashboard\?/.test(request));
   const entryListRequests = (sent: readonly string[]) =>
     sent.filter((request) => request.startsWith('GET /api/v1/entries?'));
   const nav = page.getByRole('navigation', { name: 'Main' });
@@ -345,11 +346,15 @@ test('navigation and range changes fetch each resource once, for the current ran
 
     phase = 'history to dashboard';
     await nav.getByRole('link', { name: 'Dashboard' }).click();
+    await openBloodPressure(page);
     await expect(page.getByTestId('dashboard-reading-count')).toHaveText('1');
     const toDashboard = await settle();
     // The dashboard catches up once, for the range chosen while it was hidden.
     expect(dashboardRequests(toDashboard)).toHaveLength(1);
-    expect(toDashboard).toHaveLength(1);
+    expect(
+      toDashboard.filter((request) => request.startsWith('GET /api/v1/dashboard/overview')),
+    ).toHaveLength(1);
+    expect(toDashboard).toHaveLength(2);
     expect(fromDates(toDashboard)).toEqual([widerFrom]);
 
     phase = 'dashboard: last 7 days';
@@ -376,7 +381,7 @@ test('a failed load is reported as an error, never as an empty diary', async ({ 
     await signInWith(page, account, [
       { occurredAt: utcDaysAgo(2, 8), systolic: 120, diastolic: 80, pulse: 60 },
     ]);
-    await page.route('**/api/v1/dashboard/blood-pressure?**', (route) =>
+    await page.route('**/api/v1/trackers/*/dashboard?**', (route) =>
       route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }),
     );
     await choosePreset(page, 7);
@@ -386,7 +391,7 @@ test('a failed load is reported as an error, never as an empty diary', async ({ 
     await expect(page.getByTestId('dashboard-reading-count')).toHaveCount(0);
     await expect(page.getByText('No blood-pressure readings in this range.')).toHaveCount(0);
 
-    await page.unroute('**/api/v1/dashboard/blood-pressure?**');
+    await page.unroute('**/api/v1/trackers/*/dashboard?**');
     await alert.getByRole('button', { name: 'Retry dashboard' }).click();
     await expect(page.getByTestId('dashboard-reading-count')).toHaveText('1');
     await expect(alert).toHaveCount(0);

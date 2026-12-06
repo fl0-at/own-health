@@ -1,5 +1,10 @@
 import { EntryMutationSchema, type GenericEntry, type GenericTracker } from '@ownhealth/contracts';
-import { formatLocalDateTime, isOutsideInputBounds, parseDecimal } from '@ownhealth/domain';
+import {
+  formatLocalDateTime,
+  isOutsideInputBounds,
+  parseDecimal,
+  formatDurationSeconds,
+} from '@ownhealth/domain';
 
 import { BLOOD_PRESSURE_MESSAGES } from './blood-pressure-adapter';
 import type { KindAdapter } from './kind-adapter';
@@ -51,7 +56,7 @@ export function scalarValuesText(entry: GenericEntry, unit: string | null = null
       return `${String(entry.data.values.count)}${suffix || ' count'}`;
     case 'duration': {
       const seconds = entry.data.values.seconds;
-      return `${String(Math.floor(seconds / 3600))} h ${String(Math.floor((seconds % 3600) / 60))} min${seconds % 60 ? ` ${String(seconds % 60)} s` : ''}`;
+      return formatDurationSeconds(seconds);
     }
     case 'blood_pressure':
       throw new Error('Expected a scalar entry.');

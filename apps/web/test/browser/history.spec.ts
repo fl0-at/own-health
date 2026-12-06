@@ -337,7 +337,7 @@ test('a failed tracker setup is reported with Retry setup', async ({ browser }) 
     await page.unroute('**/api/v1/trackers');
     await failure.getByRole('button', { name: 'Retry setup' }).click();
     await expect(failure).toHaveCount(0);
-    await expect(page.getByTestId('dashboard-reading-count')).toHaveText('0');
+    await expect(page.getByTestId('tracker-overview')).toBeVisible();
   } finally {
     await context.close();
   }
