@@ -123,12 +123,19 @@ their Android mirror, layout, chart conventions and accessibility rules.
   (first run, local HTTPS, database roles and migrations, backup and recovery), `.env.example`,
   agent instructions.
 - GitHub Actions workflow definition (`.github/workflows/ci.yml`) includes a disposable
-  encrypted backup/restore drill.
+  encrypted backup/restore drill. Its historical roles script is a committed, SHA-256-pinned
+  fixture, so the drill does not require git history. CI cancels superseded pull-request
+  runs, not main-branch runs.
 
 ## Verified
 
 `pnpm verify` excludes both `test:compose` and `test:restore`; those deployment checks
 must be run separately.
+
+Fixture-based restore drill on 2026-12-06 (Windows, Docker Desktop Linux amd64):
+`pnpm test:restore` passed. The fixture matched the original git blob byte for byte;
+an altered copy was rejected by the SHA-256 check before Docker startup. Lint,
+formatting of changed files and package boundaries passed.
 
 Existing-volume corrective checks on 2026-11-26 (Windows, Docker Desktop/Linux amd64):
 
@@ -308,7 +315,7 @@ New coverage and results:
 
 | What                                              | Why                                                                                                                                                                      |
 | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| The CI workflow                                   | No GitHub Actions run was observed for these local changes; nothing was pushed.                                                                                          |
+| The fixture-based CI workflow                     | The previous CI run passed verification but failed the deployment restore drill on the shallow git checkout; the fixture-based run has not yet been observed.            |
 | Backup tooling on Linux arm64                     | The Docker-backed corrective runs exercised Linux amd64 only.                                                                                                            |
 | Lint and the integration suites on Node 24        | Run locally on Node 26.12 only. On Node 24, unit tests and the type check ran in the tools image, and the build and the deployment ran in the container images.          |
 | Browser tests through deployed Caddy              | Playwright targets the production build (`next start`) behind a local TLS forwarder, not Caddy. Caddy is tested separately by the Compose smoke suite, not by a browser. |

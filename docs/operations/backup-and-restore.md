@@ -280,8 +280,11 @@ data, runs a real encrypted backup and restore, and removes only its own project
 and uniquely tagged images. It tests API/dashboard equivalence, exact decimal and repeated
 DST-hour preservation, session invalidation, wrong/missing keys, corrupt archives and
 non-empty-target refusal. It requires a working Docker Engine and never uses the operator's
-live project or credentials. The source starts with the pre-milestone roles script from
-git commit `c43b356`, applies the existing migrations, checks missing/empty upgrade
+live project or credentials. The source starts with the byte-for-byte pre-milestone roles
+script from git commit `c43b356`, committed as
+[`infra/postgres/test-fixtures/c43b356-10-ownhealth-roles.sh`](../../infra/postgres/test-fixtures/c43b356-10-ownhealth-roles.sh).
+The drill checks its pinned SHA-256 before creating resources; it does not require git
+history, so a shallow checkout works. It applies the existing migrations, checks missing/empty upgrade
 passwords fail without changes, then runs the documented upgrade twice. It verifies
 existing-table reads and denied writes/DDL, takes a real backup, applies a disposable
 later migration as `ownhealth_migrator`, and verifies read-only table/sequence access.

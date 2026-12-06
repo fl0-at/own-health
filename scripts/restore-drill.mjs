@@ -24,6 +24,15 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const composeFile = path.join(root, 'infra', 'compose.yaml');
 const backupComposeFile = path.join(root, 'infra', 'compose.backup.yaml');
 const restoreComposeFile = path.join(root, 'infra', 'compose.restore.yaml');
+// Exact infra/postgres/initdb/10-ownhealth-roles.sh from commit c43b356beacf3728dc3deb50232aa021898af339.
+const historicalRolesFixture = path.join(
+  root,
+  'infra',
+  'postgres',
+  'test-fixtures',
+  'c43b356-10-ownhealth-roles.sh',
+);
+const historicalRolesSha256 = '99db7eb4cbef38d8e8e902cb9659f057a2b808d111be82f77b4b9140ae21d4c2';
 const sessionCookieName = '__Secure-ownhealth.session_token';
 const uid = typeof process.getuid === 'function' ? process.getuid() : 1000;
 const gid = typeof process.getgid === 'function' ? process.getgid() : 1000;
@@ -426,6 +435,11 @@ function assertDatabaseNotPublished(result) {
 }
 
 async function main() {
+  const historicalRoles = readFileSync(historicalRolesFixture);
+  if (createHash('sha256').update(historicalRoles).digest('hex') !== historicalRolesSha256) {
+    throw new Error('Historical roles fixture SHA-256 does not match the pinned original.');
+  }
+
   const docker = await run('docker', ['info', '--format', '{{.ServerVersion}}']);
   if (docker.code !== 0) {
     throw new Error('Docker Engine is unavailable; no restore drill resources were created.');
@@ -559,12 +573,7 @@ async function main() {
   }
 
   try {
-    // Pin the pre-backup script, rather than deriving a fixture from current init SQL.
-    const historicalRoles = assertCommand(
-      await run('git', ['show', 'c43b356:infra/postgres/initdb/10-ownhealth-roles.sh']),
-      'Could not read the pre-milestone roles script from git history.',
-    );
-    writeFileSync(path.join(historicalInitDir, '10-ownhealth-roles.sh'), historicalRoles.stdout, {
+    writeFileSync(path.join(historicalInitDir, '10-ownhealth-roles.sh'), historicalRoles, {
       mode: 0o644,
     });
     writeEnvFile(sourceEnvFile, sourceConfig);

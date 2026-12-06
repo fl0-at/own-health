@@ -72,6 +72,7 @@ export default tseslint.config(
       '**/next-env.d.ts',
       'packages/database/src/generated/**',
       'packages/contracts/openapi/**',
+      'infra/postgres/test-fixtures/**',
     ],
   },
 
