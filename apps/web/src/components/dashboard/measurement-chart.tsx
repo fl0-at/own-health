@@ -11,6 +11,8 @@ import {
   Tooltip,
   XAxis,
   YAxis,
+  useXAxisScale,
+  useYAxisScale,
   type TooltipProps,
 } from 'recharts';
 
@@ -51,6 +53,32 @@ function HollowCircle({ cx, cy }: ShapeProps): ReactElement {
   return <circle className={styles.hollow} cx={cx} cy={cy} r={4.5} />;
 }
 
+function PressureRanges({ data }: { readonly data: readonly ChartDatum[] }) {
+  const xScale = useXAxisScale();
+  const yScale = useYAxisScale();
+  if (!xScale || !yScale) return null;
+
+  return (
+    <g className={styles.range} aria-hidden="true">
+      {data.map((datum, index) => {
+        const x = xScale(datum.x);
+        const systolic = yScale(datum.systolic);
+        const diastolic = yScale(datum.diastolic);
+        return x === undefined || systolic === undefined || diastolic === undefined ? null : (
+          <line
+            key={index}
+            x1={x}
+            x2={x}
+            y1={systolic}
+            y2={diastolic}
+            data-testid="pressure-range"
+          />
+        );
+      })}
+    </g>
+  );
+}
+
 function tooltipFormatter(
   timeZone: string,
   mode: DashboardResponse['chart']['mode'],
@@ -71,9 +99,8 @@ function tooltipFormatter(
 }
 
 /**
- * A scatter chart over the whole selected range. Points are never connected,
- * so gaps between days stay visible and nothing is interpolated. Series are
- * distinguished by marker shape; mean reference lines by dash pattern.
+ * A scatter chart over the whole selected range. BP pairs are connected
+ * vertically, never between observations; mean lines differ by dash pattern.
  */
 export function MeasurementChart({
   data,
@@ -149,6 +176,7 @@ export function MeasurementChart({
               />
             ) : null;
           })}
+          {unit === 'mmHg' ? <PressureRanges data={data} /> : null}
           {series.map((key) => (
             <Scatter
               key={key}

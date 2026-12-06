@@ -41,7 +41,9 @@ specification do not imply that a feature exists.
 - BP value-only edits preserve the stored instant and original timezone/offset; an explicit
   measurement-time correction resolves the entered time in the identified browser timezone.
   Create-identifier conflicts can be reconciled in the form without automatically creating
-  another reading. BP and pulse chart axes span the full selected local-date range.
+  another reading. BP and pulse chart axes span the full selected local-date range. The BP
+  chart connects paired systolic and diastolic markers with vertical bars, including in
+  daily-average mode; pulse remains separate.
 - Opaque server-side sessions, Argon2id passwords, Origin checks, sign-in rate limiting,
   nonce-based Content Security Policy, security headers, allow-listed logging.
 - OpenAPI 3.1 document generated from the contracts for implemented auth, health, generic
@@ -590,6 +592,20 @@ covered against PostgreSQL. Full-page phone captures retain fixed navigation and
 include incidental hover tooltips; viewport captures are also supplied. Generic overview
 sparklines remain unimplemented by the recommendation above. Existing platform and
 deployment limitations in this document still apply.
+
+### BP range-bar visualisation (2026-12-06)
+
+The BP chart now draws a vertical bar between each systolic and diastolic pair. In daily
+mode it joins the two measurement-weighted daily averages, not individual readings.
+Existing markers, mean lines, tooltips, pulse chart and accessible table remain.
+
+Targeted verification passed: web typecheck, production build and six Chromium tests
+covering paired bar geometry (including equal and reversed values), single readings,
+daily mode, the changed description and forced colours on desktop and phone. Another
+six Chromium tests passed for 320 px reflow, full-range chart positioning and axe in
+both themes on desktop and phone. Both integration runs passed 18 bootstrap, 62
+PostgreSQL database and 107 HTTP tests. The browser selectors mean these were not full
+verification gates.
 
 ### Open decisions (SPEC §17.7)
 

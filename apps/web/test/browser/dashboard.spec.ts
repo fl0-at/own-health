@@ -96,7 +96,7 @@ test('KPI cards follow their definitions and sparklines have text equivalents', 
   }
 });
 
-test('charts tell series apart by marker shape and line style, with a text legend', async ({
+test('pressure bars join each paired reading and preserve distinct series and means', async ({
   browser,
 }) => {
   const account = await createBrowserAccount('dash-chart');
@@ -106,6 +106,8 @@ test('charts tell series apart by marker shape and line style, with a text legen
     await signInWith(page, account, [
       { occurredAt: utcDaysAgo(3, 8), systolic: 120, diastolic: 80, pulse: 60 },
       { occurredAt: utcDaysAgo(2, 8), systolic: 130, diastolic: 84, pulse: 64 },
+      { occurredAt: utcDaysAgo(1, 8), systolic: 75, diastolic: 90, pulse: null },
+      { occurredAt: utcDaysAgo(1, 9), systolic: 100, diastolic: 100, pulse: null },
     ]);
 
     const pressure = page.getByRole('region', { name: 'Blood pressure', exact: true });
@@ -113,8 +115,8 @@ test('charts tell series apart by marker shape and line style, with a text legen
     const legend = pressure.getByRole('list', { name: 'Chart legend' });
     await expect(legend).toContainText('Systolic (filled triangles)');
     await expect(legend).toContainText('Diastolic (hollow circles)');
-    await expect(legend).toContainText('Mean 125.0 mmHg (n=2, dashed line)');
-    await expect(legend).toContainText('Mean 82.0 mmHg (n=2, dotted line)');
+    await expect(legend).toContainText('Mean 106.3 mmHg (n=4, dashed line)');
+    await expect(legend).toContainText('Mean 88.5 mmHg (n=4, dotted line)');
 
     const chart = pressure.getByRole('img', {
       name: /Systolic and diastolic blood-pressure readings/,
@@ -122,8 +124,44 @@ test('charts tell series apart by marker shape and line style, with a text legen
     const scatters = chart.locator('.recharts-scatter');
     await expect(scatters).toHaveCount(2);
     // Systolic: filled symbol paths; diastolic: outlined circles.
-    await expect(scatters.nth(0).locator('.recharts-scatter-symbol path')).toHaveCount(2);
-    await expect(scatters.nth(1).locator('.recharts-scatter-symbol circle')).toHaveCount(2);
+    await expect(scatters.nth(0).locator('.recharts-scatter-symbol path')).toHaveCount(4);
+    await expect(scatters.nth(1).locator('.recharts-scatter-symbol circle')).toHaveCount(4);
+    const ranges = chart.getByTestId('pressure-range');
+    await expect(ranges).toHaveCount(4);
+    const positions = await chart.evaluate((element) => {
+      const bars = [...element.querySelectorAll<SVGLineElement>('[data-testid="pressure-range"]')];
+      const groups = element.querySelectorAll('.recharts-scatter');
+      const upper = groups[0]!.querySelectorAll<SVGGraphicsElement>('.recharts-scatter-symbol');
+      const lower = groups[1]!.querySelectorAll<SVGCircleElement>('circle');
+      return bars.map((bar, index) => {
+        const transform = bar.getScreenCTM()!;
+        const x = transform.a * bar.x1.baseVal.value + transform.e;
+        const y1 = transform.d * bar.y1.baseVal.value + transform.f;
+        const y2 = transform.d * bar.y2.baseVal.value + transform.f;
+        const top = upper[index]!.getBoundingClientRect();
+        const bottom = lower[index]!.getBoundingClientRect();
+        return {
+          x,
+          y1,
+          y2,
+          upperX: top.x + top.width / 2,
+          upperMin: top.top,
+          upperMax: top.bottom,
+          lowerX: bottom.x + bottom.width / 2,
+          lowerY: bottom.y + bottom.height / 2,
+        };
+      });
+    });
+    for (const point of positions) {
+      expect(point.x).toBeCloseTo(point.upperX, 1);
+      expect(point.x).toBeCloseTo(point.lowerX, 1);
+      expect(point.y1).toBeGreaterThanOrEqual(point.upperMin);
+      expect(point.y1).toBeLessThanOrEqual(point.upperMax);
+      expect(point.y2).toBeCloseTo(point.lowerY, 1);
+    }
+    expect(positions[0]!.y1).toBeLessThan(positions[0]!.y2);
+    expect(positions[2]!.y1).toBeGreaterThan(positions[2]!.y2);
+    expect(positions[3]!.y1).toBeCloseTo(positions[3]!.y2, 5);
     const diastolicFill = await scatters
       .nth(1)
       .locator('circle')
@@ -150,6 +188,7 @@ test('charts tell series apart by marker shape and line style, with a text legen
       'Pulse (filled diamonds)',
     );
     await expect(pulse.getByRole('img', { name: /Pulse readings/ })).toBeVisible();
+    await expect(pulse.getByTestId('pressure-range')).toHaveCount(0);
   } finally {
     await context.close();
   }
@@ -166,6 +205,7 @@ test('a single reading draws one point without a mean line', async ({ browser })
     const pressure = page.getByRole('region', { name: 'Blood pressure', exact: true });
     const chart = pressure.getByRole('img', { name: /blood-pressure readings/ });
     await expect(chart.locator('.recharts-scatter-symbol')).toHaveCount(2);
+    await expect(chart.getByTestId('pressure-range')).toHaveCount(1);
     await expect(chart.locator('.recharts-reference-line')).toHaveCount(0);
     await expect(pressure.getByRole('list', { name: 'Chart legend' })).not.toContainText('Mean');
     // No pulse recorded: the pulse card explains it instead of drawing an empty chart.

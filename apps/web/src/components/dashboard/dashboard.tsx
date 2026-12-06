@@ -197,6 +197,9 @@ function Charts({ dashboard }: { readonly dashboard: DashboardResponse }) {
   const description = daily
     ? 'Daily averages are placed at the start of each local date. Each day is measurement-weighted; points are not connected.'
     : 'Individual readings. Points are not connected.';
+  const pressureDescription = daily
+    ? 'Each bar connects the daily diastolic and systolic averages at the start of the local date. Daily averages are measurement-weighted; separate days are not connected.'
+    : 'Each bar connects the diastolic and systolic values of one reading. Separate readings are not connected.';
   const chip = <StatusChip>{daily ? 'Daily averages' : 'Individual readings'}</StatusChip>;
   const hasPulse = data.some((datum) => datum.pulse !== null);
   const means = {
@@ -211,7 +214,7 @@ function Charts({ dashboard }: { readonly dashboard: DashboardResponse }) {
         className={styles.pressure}
         title="Blood pressure"
         status={chip}
-        description={data.length > 0 ? description : undefined}
+        description={data.length > 0 ? pressureDescription : undefined}
         legend={
           data.length > 0 ? (
             <ChartLegend entries={legendEntries(dashboard, ['systolic', 'diastolic'])} />

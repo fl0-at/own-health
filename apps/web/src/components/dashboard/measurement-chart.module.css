@@ -42,6 +42,13 @@
   color: var(--color-series-pulse);
 }
 
+.range {
+  stroke: var(--color-series-systolic);
+  stroke-width: 6px;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
 .hollow {
   fill: var(--color-surface);
   stroke: currentColor;
@@ -73,6 +80,10 @@
 /* Forced colours: every series becomes the text colour, so marker shape (filled
    triangle, hollow circle, filled diamond) and dash pattern carry the difference. */
 @media (forced-colors: active) {
+  .range {
+    stroke: CanvasText;
+  }
+
   .systolic,
   .diastolic,
   .pulse {

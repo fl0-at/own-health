@@ -457,6 +457,11 @@ for (const viewport of [
       expect(systolic!.fill).not.toBe(canvas);
       expect(diastolic!.stroke).not.toBe(canvas);
       expect(diastolic!.fill).not.toBe(diastolic!.stroke);
+      const barStroke = await pressure
+        .getByTestId('pressure-range')
+        .first()
+        .evaluate((bar) => getComputedStyle(bar).stroke);
+      expect(barStroke).not.toBe(canvas);
       const dashes = await pressure.evaluate((chart) =>
         [...chart.querySelectorAll('.recharts-reference-line line')].map(
           (line) => getComputedStyle(line).strokeDasharray,

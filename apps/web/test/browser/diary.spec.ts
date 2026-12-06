@@ -494,7 +494,11 @@ test('refreshes summaries after entry changes and applies a local date filter', 
 
   await choosePreset(page, 30);
   await expect(page.getByTestId('dashboard-reading-count')).toHaveText('1');
-  await expect(page.getByText('Individual readings. Points are not connected.')).toBeVisible();
+  await expect(
+    page.getByText(
+      'Each bar connects the diastolic and systolic values of one reading. Separate readings are not connected.',
+    ),
+  ).toBeVisible();
   await context.close();
 });
 
@@ -603,6 +607,16 @@ test('labels aggregate chart points with their local calendar date', async ({ br
     name: /Systolic and diastolic blood-pressure daily averages/,
   });
   await expect(chart.locator('.recharts-scatter-symbol').first()).toBeVisible();
+  await expect(chart.getByTestId('pressure-range')).toHaveCount(1);
+  await expect(
+    page.getByText(/Each bar connects the daily diastolic and systolic averages/),
+  ).toBeVisible();
+  const bar = chart.getByTestId('pressure-range');
+  const y1 = Number(await bar.getAttribute('y1'));
+  const y2 = Number(await bar.getAttribute('y2'));
+  const circleY = Number(await chart.locator('.recharts-scatter circle').getAttribute('cy'));
+  expect(y1).toBeLessThan(y2);
+  expect(y2).toBeCloseTo(circleY, 5);
   const start = Date.parse('2026-09-30T22:00:00.000Z');
   const end = Date.parse('2026-10-30T23:00:00.000Z');
   const dayStart = Date.parse('2026-10-24T22:00:00.000Z');

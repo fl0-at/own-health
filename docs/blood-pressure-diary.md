@@ -55,9 +55,11 @@ range resets to the last 30 days when the page is reloaded.
 The summary cards report the latest reading in range (with pulse and time), exact
 systolic/diastolic/pulse means with their sample counts, the reading count and the days
 with readings out of the days in the range. Small trend graphics in the cards are
-decorative; each has a text equivalent. Missing readings are not treated as zero. Chart
-points are not connected or interpolated. Systolic and diastolic pressure share an mmHg
-chart; pulse is charted separately in bpm. Series differ by marker shape (filled triangles,
+decorative; each has a text equivalent. Missing readings are not treated as zero. Each
+vertical blood-pressure bar connects the diastolic and systolic values of one reading, or
+the two daily averages in daily mode. Separate readings or days are not connected or
+interpolated. Systolic and diastolic pressure share an mmHg chart; pulse is charted
+separately in bpm. Series differ by marker shape (filled triangles,
 hollow circles, filled diamonds) and the period means by line pattern, as described in each
 chart's legend, so colour is never needed to tell them apart. Both horizontal axes cover the
 entire selected local-date range, including dates without readings, using the same
