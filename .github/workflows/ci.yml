@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   NEXT_TELEMETRY_DISABLED: '1'
@@ -93,6 +93,8 @@ jobs:
       - name: Install pnpm
         run: npm install --global "pnpm@${PNPM_VERSION}"
 
+      # The host runners use Node built-ins; the tools image installs dependencies
+      # and generates Prisma Client for the restore drill's database helper.
       - name: Build the stack, exercise it over verified HTTPS, restart it, remove it
         run: pnpm test:compose
 

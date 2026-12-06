@@ -8,3 +8,4 @@ packages/database/prisma/migrations
 packages/contracts/openapi
 packages/design-tokens/generated
 docs/SPEC.md
+infra/postgres/test-fixtures/
