@@ -42,7 +42,11 @@ export async function mutateTracker(
         const receipt = await tx.trackerMutationReceipt.findUnique({
           where: { ownerId_mutationId: { ownerId, mutationId: input.mutationId } },
         });
-        if (!receipt || receipt.requestDigest !== digest) {
+        if (
+          !receipt ||
+          receipt.requestDigest === '0'.repeat(64) ||
+          receipt.requestDigest !== digest
+        ) {
           throw new DiaryServiceError('mutation_id_conflict', 409);
         }
         return {

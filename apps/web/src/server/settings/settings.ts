@@ -1,0 +1,142 @@
+import 'server-only';
+
+import {
+  ProfileSchema,
+  SettingsSchema,
+  type Profile,
+  type ProfilePatch,
+  type Settings,
+  type SettingsPatch,
+} from '@ownhealth/contracts';
+import type { Prisma, PrismaClient } from '@ownhealth/database';
+import { inferDefaultUnits, isOutsideInputBounds, isSupportedTimeZone } from '@ownhealth/domain';
+
+import { DiaryServiceError } from '../diary/errors';
+
+export class SettingsConflict extends Error {
+  constructor(readonly current: Settings | Profile) {
+    super('version_conflict');
+  }
+}
+
+function settingsDto(row: {
+  settingsSchemaVersion: number;
+  version: number;
+  timeZone: string;
+  weightUnit: string;
+  heightUnit: string;
+  unitsSource: string;
+}): Settings {
+  return SettingsSchema.parse({
+    schemaVersion: row.settingsSchemaVersion,
+    version: row.version,
+    timeZone: row.timeZone,
+    weightUnit: row.weightUnit,
+    heightUnit: row.heightUnit,
+    unitsSource: row.unitsSource,
+  });
+}
+
+function profileDto(row: {
+  profileSchemaVersion: number;
+  version: number;
+  heightCm: Prisma.Decimal | null;
+  sex: string | null;
+}): Profile {
+  return ProfileSchema.parse({
+    schemaVersion: row.profileSchemaVersion,
+    version: row.version,
+    heightCm: row.heightCm?.toString() ?? null,
+    sex: row.sex,
+  });
+}
+
+export async function getSettings(db: PrismaClient, ownerId: string): Promise<Settings> {
+  const row = await db.userSettings.findUniqueOrThrow({ where: { ownerId } });
+  return settingsDto(row);
+}
+
+export async function getProfile(db: PrismaClient, ownerId: string): Promise<Profile> {
+  const row = await db.userProfile.findUniqueOrThrow({ where: { ownerId } });
+  return profileDto(row);
+}
+
+export async function inferSettingsOnLogin(
+  db: PrismaClient,
+  ownerId: string,
+  acceptLanguage: string | null,
+): Promise<void> {
+  const languages = (acceptLanguage ?? '')
+    .split(',')
+    .map((item, index) => {
+      const [tag = '', ...parameters] = item.trim().split(';');
+      const quality =
+        parameters.length === 0 ? 1 : Number(parameters[0]?.trim().replace(/^q=/i, ''));
+      return { tag, quality, index };
+    })
+    .filter(({ tag, quality }) => tag !== '*' && tag !== '' && quality > 0 && quality <= 1)
+    .sort((a, b) => b.quality - a.quality || a.index - b.index)
+    .map(({ tag }) => tag);
+  const units = inferDefaultUnits(languages);
+  await db.userSettings.updateMany({
+    where: { ownerId, unitsSource: 'default' },
+    data: { ...units, unitsSource: 'inferred', version: { increment: 1 } },
+  });
+}
+
+export async function patchSettings(
+  db: PrismaClient,
+  ownerId: string,
+  input: SettingsPatch,
+): Promise<Settings> {
+  if (input.mode === 'user' && input.changes.timeZone !== undefined) {
+    const zone = input.changes.timeZone;
+    if (!isSupportedTimeZone(zone)) throw new DiaryServiceError('invalid_time_zone', 400);
+    const found = await db.$queryRaw<{ supported: boolean }[]>`
+      SELECT EXISTS (SELECT 1 FROM pg_timezone_names WHERE name = ${zone}) AS supported
+    `;
+    if (!found[0]?.supported) throw new DiaryServiceError('invalid_time_zone', 400);
+  }
+  const rows = await db.userSettings.updateManyAndReturn({
+    where: {
+      ownerId,
+      version: input.baseVersion,
+      ...(input.mode === 'infer' ? { unitsSource: 'default' } : {}),
+    },
+    data: {
+      ...(input.mode === 'user' && input.changes.timeZone !== undefined
+        ? { timeZone: input.changes.timeZone }
+        : {}),
+      ...(input.changes.weightUnit !== undefined ? { weightUnit: input.changes.weightUnit } : {}),
+      ...(input.changes.heightUnit !== undefined ? { heightUnit: input.changes.heightUnit } : {}),
+      unitsSource: input.mode === 'infer' ? 'inferred' : 'user',
+      version: { increment: 1 },
+    },
+  });
+  if (!rows[0]) throw new SettingsConflict(await getSettings(db, ownerId));
+  return settingsDto(rows[0]);
+}
+
+export async function patchProfile(
+  db: PrismaClient,
+  ownerId: string,
+  input: ProfilePatch,
+): Promise<Profile> {
+  if (
+    input.changes.heightCm &&
+    isOutsideInputBounds(input.changes.heightCm, '50', '250') &&
+    !input.confirmUnusualValue
+  ) {
+    throw new DiaryServiceError('unusual_value_confirmation_required', 400);
+  }
+  const rows = await db.userProfile.updateManyAndReturn({
+    where: { ownerId, version: input.baseVersion },
+    data: {
+      ...(input.changes.heightCm !== undefined ? { heightCm: input.changes.heightCm } : {}),
+      ...(input.changes.sex !== undefined ? { sex: input.changes.sex } : {}),
+      version: { increment: 1 },
+    },
+  });
+  if (!rows[0]) throw new SettingsConflict(await getProfile(db, ownerId));
+  return profileDto(rows[0]);
+}

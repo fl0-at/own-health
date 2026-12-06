@@ -44,8 +44,38 @@ model User {
   mutationReceipts        MutationReceipt[]
   mutationIds             MutationIdentity[]
   trackerMutationReceipts TrackerMutationReceipt[]
+  settings                UserSettings?
+  profile                 UserProfile?
 
   @@map("users")
+}
+
+model UserSettings {
+  ownerId               String   @id @map("owner_id") @db.Uuid
+  settingsSchemaVersion Int      @default(1) @map("settings_schema_version") @db.SmallInt
+  version               Int      @default(1)
+  timeZone              String   @default("Europe/Vienna") @map("time_zone")
+  weightUnit            String   @default("kg") @map("weight_unit")
+  heightUnit            String   @default("cm") @map("height_unit")
+  unitsSource           String   @default("default") @map("units_source")
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  owner                 User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@map("user_settings")
+}
+
+model UserProfile {
+  ownerId              String   @id @map("owner_id") @db.Uuid
+  profileSchemaVersion Int      @default(1) @map("profile_schema_version") @db.SmallInt
+  version              Int      @default(1)
+  heightCm             Decimal? @map("height_cm") @db.Decimal(6, 3)
+  sex                  String?
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  owner                User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@map("user_profiles")
 }
 
 /// Browser sessions. `token` is the opaque server-side session identifier.

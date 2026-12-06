@@ -7,6 +7,7 @@ const valid = {
   DATABASE_URL: 'postgresql://ownhealth_app:unit-test-db-password@db:5432/ownhealth',
   OWNHEALTH_ORIGIN: 'https://health.example.test',
   OWNHEALTH_AUTH_SECRET: 'unit-test-secret-0123456789abcdef0123456789',
+  OWNHEALTH_RECEIPT_HMAC_KEY: 'a'.repeat(64),
 };
 
 function invalidVariables(env: Record<string, string | undefined>): readonly string[] {
@@ -27,6 +28,7 @@ describe('parseServerConfig', () => {
       databaseUrl: valid.DATABASE_URL,
       origin: 'https://health.example.test',
       authSecret: valid.OWNHEALTH_AUTH_SECRET,
+      receiptHmacKey: valid.OWNHEALTH_RECEIPT_HMAC_KEY,
       isProduction: true,
     });
   });
@@ -42,6 +44,7 @@ describe('parseServerConfig', () => {
       'DATABASE_URL',
       'OWNHEALTH_AUTH_SECRET',
       'OWNHEALTH_ORIGIN',
+      'OWNHEALTH_RECEIPT_HMAC_KEY',
     ]);
   });
 
@@ -93,6 +96,15 @@ describe('parseServerConfig', () => {
     ]);
     expect(invalidVariables({ ...valid, DATABASE_URL: 'mysql://user@db/x' })).toEqual([
       'DATABASE_URL',
+    ]);
+  });
+
+  it('requires a separate 32-byte hexadecimal receipt key', () => {
+    expect(invalidVariables({ ...valid, OWNHEALTH_RECEIPT_HMAC_KEY: 'a'.repeat(63) })).toEqual([
+      'OWNHEALTH_RECEIPT_HMAC_KEY',
+    ]);
+    expect(invalidVariables({ ...valid, OWNHEALTH_RECEIPT_HMAC_KEY: 'z'.repeat(64) })).toEqual([
+      'OWNHEALTH_RECEIPT_HMAC_KEY',
     ]);
   });
 });

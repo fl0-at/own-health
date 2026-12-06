@@ -116,6 +116,32 @@
     "ownhealth_app": ["SELECT", "INSERT", "UPDATE", "DELETE"],
     "ownhealth_backup": ["SELECT"]
   },
+  "user_profiles": {
+    "ownhealth_migrator": [
+      "SELECT",
+      "INSERT",
+      "UPDATE",
+      "DELETE",
+      "TRUNCATE",
+      "REFERENCES",
+      "TRIGGER"
+    ],
+    "ownhealth_app": ["SELECT", "INSERT", "UPDATE"],
+    "ownhealth_backup": ["SELECT"]
+  },
+  "user_settings": {
+    "ownhealth_migrator": [
+      "SELECT",
+      "INSERT",
+      "UPDATE",
+      "DELETE",
+      "TRUNCATE",
+      "REFERENCES",
+      "TRIGGER"
+    ],
+    "ownhealth_app": ["SELECT", "INSERT", "UPDATE"],
+    "ownhealth_backup": ["SELECT"]
+  },
   "users": {
     "ownhealth_migrator": [
       "SELECT",

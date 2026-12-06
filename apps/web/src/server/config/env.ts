@@ -12,6 +12,7 @@ export interface ServerConfig {
   /** Public origin of the application, e.g. `https://localhost:8443`. */
   readonly origin: string;
   readonly authSecret: string;
+  readonly receiptHmacKey: string;
   readonly isProduction: boolean;
 }
 
@@ -27,6 +28,7 @@ const EnvSchema = z.object({
   DATABASE_URL: z.string().regex(/^postgres(?:ql)?:\/\/\S+$/),
   OWNHEALTH_ORIGIN: z.string().min(1),
   OWNHEALTH_AUTH_SECRET: z.string().min(32),
+  OWNHEALTH_RECEIPT_HMAC_KEY: z.string().regex(/^[0-9a-f]{64}$/),
 });
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
@@ -80,6 +82,7 @@ export function parseServerConfig(env: Readonly<Record<string, string | undefine
     databaseUrl: parsed.data.DATABASE_URL,
     origin: parsed.data.OWNHEALTH_ORIGIN,
     authSecret: parsed.data.OWNHEALTH_AUTH_SECRET,
+    receiptHmacKey: parsed.data.OWNHEALTH_RECEIPT_HMAC_KEY,
     isProduction,
   };
 }

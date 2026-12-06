@@ -124,6 +124,9 @@ psql --no-psqlrc --set ON_ERROR_STOP=1 \
     IF to_regprocedure('public.ownhealth_ensure_blood_pressure_tracker(uuid)') IS NOT NULL THEN
       PERFORM public.ownhealth_ensure_blood_pressure_tracker(id) FROM public.users;
     END IF;
+    IF to_regprocedure('public.ownhealth_ensure_owner_settings(uuid)') IS NOT NULL THEN
+      PERFORM public.ownhealth_ensure_owner_settings(id) FROM public.users;
+    END IF;
   END \$\$"
 
 remaining_sessions=$(

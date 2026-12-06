@@ -12,6 +12,8 @@ export const API_V1_PATHS = {
   trackerEntries: '/api/v1/trackers/{trackerId}/entries',
   trackerEntry: '/api/v1/trackers/{trackerId}/entries/{id}',
   entries: '/api/v1/entries',
+  settings: '/api/v1/settings',
+  profile: '/api/v1/profile',
 } as const;
 
 /** Cache policy sent with every /api/v1 response. */

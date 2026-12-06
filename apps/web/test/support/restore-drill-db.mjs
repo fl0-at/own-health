@@ -43,6 +43,16 @@ const client = new pg.Client({ connectionString: databaseUrl });
 let connected = false;
 
 async function seed(owner, tracker) {
+  await client.query(
+    `UPDATE user_settings SET time_zone = 'America/New_York', weight_unit = 'lb',
+       height_unit = 'ft_in', units_source = 'user', version = 2 WHERE owner_id = $1::uuid`,
+    [owner],
+  );
+  await client.query(
+    `UPDATE user_profiles SET height_cm = '171.450', sex = 'prefer_not_to_say',
+       version = 2 WHERE owner_id = $1::uuid`,
+    [owner],
+  );
   const dstEntries = [
     {
       id: randomUUID(),
@@ -104,46 +114,57 @@ async function seed(owner, tracker) {
 }
 
 async function snapshot(owner) {
-  const [trackers, entries, sessions, identities, entryReceipts, trackerReceipts] =
-    await Promise.all([
-      client.query(
-        `SELECT id, owner_id, kind, builtin_key, name, unit, display_precision,
+  const [
+    trackers,
+    entries,
+    sessions,
+    identities,
+    entryReceipts,
+    trackerReceipts,
+    settings,
+    profile,
+  ] = await Promise.all([
+    client.query(
+      `SELECT id, owner_id, kind, builtin_key, name, unit, display_precision,
               input_min::text, input_max::text, config_schema_version, archived_at,
               version, created_at, updated_at
          FROM trackers WHERE owner_id = $1::uuid ORDER BY id`,
-        [owner],
-      ),
-      client.query(
-        `SELECT id, owner_id, tracker_id, kind, occurred_at, original_timezone,
+      [owner],
+    ),
+    client.query(
+      `SELECT id, owner_id, tracker_id, kind, occurred_at, original_timezone,
               original_utc_offset_minutes, value_schema_version, systolic_mmhg,
               diastolic_mmhg, pulse_bpm, arm, posture, numeric_value::text,
               count_value, duration_seconds, note, measurement_session_id,
               version, created_at, updated_at, deleted_at
          FROM entries WHERE owner_id = $1::uuid ORDER BY id`,
-        [owner],
-      ),
-      client.query('SELECT count(*)::int AS count FROM browser_sessions WHERE user_id = $1::uuid', [
-        owner,
-      ]),
-      client.query(
-        'SELECT * FROM mutation_identities WHERE owner_id = $1::uuid ORDER BY mutation_id',
-        [owner],
-      ),
-      client.query(
-        'SELECT * FROM mutation_receipts WHERE owner_id = $1::uuid ORDER BY mutation_id',
-        [owner],
-      ),
-      client.query(
-        'SELECT * FROM tracker_mutation_receipts WHERE owner_id = $1::uuid ORDER BY mutation_id',
-        [owner],
-      ),
-    ]);
+      [owner],
+    ),
+    client.query('SELECT count(*)::int AS count FROM browser_sessions WHERE user_id = $1::uuid', [
+      owner,
+    ]),
+    client.query(
+      'SELECT * FROM mutation_identities WHERE owner_id = $1::uuid ORDER BY mutation_id',
+      [owner],
+    ),
+    client.query('SELECT * FROM mutation_receipts WHERE owner_id = $1::uuid ORDER BY mutation_id', [
+      owner,
+    ]),
+    client.query(
+      'SELECT * FROM tracker_mutation_receipts WHERE owner_id = $1::uuid ORDER BY mutation_id',
+      [owner],
+    ),
+    client.query('SELECT * FROM user_settings WHERE owner_id = $1::uuid', [owner]),
+    client.query('SELECT * FROM user_profiles WHERE owner_id = $1::uuid', [owner]),
+  ]);
   return {
     trackers: trackers.rows,
     entries: entries.rows,
     identities: identities.rows,
     entryReceipts: entryReceipts.rows,
     trackerReceipts: trackerReceipts.rows,
+    settings: settings.rows,
+    profile: profile.rows,
     sessionCount: sessions.rows[0].count,
   };
 }

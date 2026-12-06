@@ -114,6 +114,7 @@ function writeEnvFile(file, config) {
     `OWNHEALTH_ORIGIN=https://localhost:${config.port}`,
     'OWNHEALTH_BIND_ADDRESS=127.0.0.1',
     `OWNHEALTH_AUTH_SECRET=${config.authSecret}`,
+    `OWNHEALTH_RECEIPT_HMAC_KEY=${config.receiptSecret}`,
     `OWNHEALTH_DB_SUPERUSER_PASSWORD=${config.superuserPassword}`,
     `OWNHEALTH_DB_MIGRATOR_PASSWORD=${config.migratorPassword}`,
     `OWNHEALTH_DB_APP_PASSWORD=${config.appPassword}`,
@@ -443,6 +444,7 @@ async function main() {
   const placeholderRecipient = 'age1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq';
   const sourceSecrets = {
     authSecret: randomBytes(32).toString('hex'),
+    receiptSecret: randomBytes(32).toString('hex'),
     superuserPassword: randomBytes(32).toString('hex'),
     migratorPassword: randomBytes(32).toString('hex'),
     appPassword: randomBytes(32).toString('hex'),
@@ -524,6 +526,7 @@ async function main() {
   const targetConfig = {
     port: targetPort,
     authSecret: sourceSecrets.authSecret,
+    receiptSecret: sourceSecrets.receiptSecret,
     ...targetSecrets,
     recipient: placeholderRecipient,
     backupDir,
@@ -1444,6 +1447,8 @@ async function main() {
         JSON.stringify(sourceDatabase.entryReceipts) ||
       JSON.stringify(targetDatabase.trackerReceipts) !==
         JSON.stringify(sourceDatabase.trackerReceipts) ||
+      JSON.stringify(targetDatabase.settings) !== JSON.stringify(sourceDatabase.settings) ||
+      JSON.stringify(targetDatabase.profile) !== JSON.stringify(sourceDatabase.profile) ||
       targetDatabase.sessionCount !== 1
     ) {
       throw new Error(

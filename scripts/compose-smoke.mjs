@@ -106,6 +106,7 @@ async function main() {
   const origin = `https://localhost:${port}`;
   const secrets = {
     auth: secret(),
+    receipt: randomBytes(32).toString('hex'),
     superuser: secret(),
     migrator: secret(),
     app: secret(),
@@ -128,6 +129,7 @@ async function main() {
       `OWNHEALTH_ORIGIN=${origin}`,
       'OWNHEALTH_BIND_ADDRESS=127.0.0.1',
       `OWNHEALTH_AUTH_SECRET=${secrets.auth}`,
+      `OWNHEALTH_RECEIPT_HMAC_KEY=${secrets.receipt}`,
       `OWNHEALTH_DB_SUPERUSER_PASSWORD=${secrets.superuser}`,
       `OWNHEALTH_DB_MIGRATOR_PASSWORD=${secrets.migrator}`,
       `OWNHEALTH_DB_APP_PASSWORD=${secrets.app}`,
@@ -557,6 +559,7 @@ async function main() {
     const leaks = [
       ['the account password', account.password],
       ['the auth secret', secrets.auth],
+      ['the receipt HMAC key', secrets.receipt],
       ['the superuser password', secrets.superuser],
       ['the migrator password', secrets.migrator],
       ['the app password', secrets.app],

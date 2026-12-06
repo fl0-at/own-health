@@ -351,6 +351,7 @@ async function main() {
     // plain HTTP to the application directly, exactly like the proxy does.
     OWNHEALTH_ORIGIN: 'https://ownhealth.test',
     OWNHEALTH_AUTH_SECRET: secret(),
+    OWNHEALTH_RECEIPT_HMAC_KEY: randomBytes(32).toString('hex'),
   };
 
   const prisma = path.join(databaseDir, 'node_modules', 'prisma', 'build', 'index.js');

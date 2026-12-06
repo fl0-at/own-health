@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomUUID } from 'node:crypto';
 
 import {
   EntryMutationSchema,
@@ -677,6 +677,24 @@ describe('generic entry mutations', () => {
       where: { ownerId: owner.id, entryId: input.entityId },
     });
     expect(receipts).toHaveLength(3);
+    const createReceipt = receipts.find((receipt) => receipt.mutationId === input.mutationId);
+    const canonical = JSON.stringify(
+      { entityType: 'entry', trackerId, input },
+      (_key, item: unknown) =>
+        item !== null && typeof item === 'object' && !Array.isArray(item)
+          ? Object.fromEntries(
+              Object.entries(item).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+            )
+          : item,
+    );
+    const key = process.env['OWNHEALTH_RECEIPT_HMAC_KEY'];
+    if (!key) throw new Error('Missing receipt HMAC key.');
+    expect(createReceipt?.requestDigest).toBe(
+      createHmac('sha256', Buffer.from(key, 'hex')).update(canonical).digest('hex'),
+    );
+    expect(createReceipt?.requestDigest).not.toBe(
+      createHash('sha256').update(canonical).digest('hex'),
+    );
     expect(Object.keys(receipts[0] ?? {}).sort()).toEqual(
       ['ownerId', 'mutationId', 'entryId', 'resultingVersion', 'outcome', 'requestDigest'].sort(),
     );

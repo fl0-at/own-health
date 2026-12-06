@@ -18,6 +18,14 @@ import {
 import { HealthResponseSchema } from './health';
 import { API_V1_PATHS, NO_STORE_CACHE_CONTROL } from './paths';
 import { ProblemSchema } from './problem';
+import {
+  ProfileConflictSchema,
+  ProfilePatchSchema,
+  ProfileSchema,
+  SettingsConflictSchema,
+  SettingsPatchSchema,
+  SettingsSchema,
+} from './settings';
 import { TrackerOverviewResponseSchema, TrackerDetailResponseSchema } from './tracker-dashboard';
 import * as z from 'zod';
 
@@ -65,6 +73,90 @@ export function buildOpenApiDocument(): ReturnType<typeof createDocument> {
       },
     },
     paths: {
+      [API_V1_PATHS.settings]: {
+        get: {
+          tags: ['auth'],
+          operationId: 'getSettings',
+          summary: 'Read owner settings',
+          security: [{ [SESSION_COOKIE_SECURITY]: [] }],
+          responses: {
+            '200': {
+              description: 'Settings.',
+              content: { 'application/json': { schema: SettingsSchema } },
+            },
+            '401': problem('No valid session.'),
+            '500': problem('Unexpected server error.'),
+          },
+        },
+        patch: {
+          tags: ['auth'],
+          operationId: 'patchSettings',
+          summary: 'Update settings with optimistic concurrency',
+          security: [{ [SESSION_COOKIE_SECURITY]: [] }],
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: SettingsPatchSchema } },
+          },
+          responses: {
+            '200': {
+              description: 'Updated settings.',
+              content: { 'application/json': { schema: SettingsSchema } },
+            },
+            '400': problem('Invalid request or time zone.'),
+            '401': problem('No valid session.'),
+            '403': problem('Untrusted origin.'),
+            '409': {
+              description: 'Settings changed or inference was already applied.',
+              content: { 'application/json': { schema: SettingsConflictSchema } },
+            },
+            '413': problem('Request body too large.'),
+            '415': problem('Content-Type is not application/json.'),
+            '500': problem('Unexpected server error.'),
+          },
+        },
+      },
+      [API_V1_PATHS.profile]: {
+        get: {
+          tags: ['auth'],
+          operationId: 'getProfile',
+          summary: 'Read owner profile',
+          security: [{ [SESSION_COOKIE_SECURITY]: [] }],
+          responses: {
+            '200': {
+              description: 'Profile.',
+              content: { 'application/json': { schema: ProfileSchema } },
+            },
+            '401': problem('No valid session.'),
+            '500': problem('Unexpected server error.'),
+          },
+        },
+        patch: {
+          tags: ['auth'],
+          operationId: 'patchProfile',
+          summary: 'Update profile with optimistic concurrency',
+          security: [{ [SESSION_COOKIE_SECURITY]: [] }],
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: ProfilePatchSchema } },
+          },
+          responses: {
+            '200': {
+              description: 'Updated profile.',
+              content: { 'application/json': { schema: ProfileSchema } },
+            },
+            '400': problem('Invalid request or confirmation required.'),
+            '401': problem('No valid session.'),
+            '403': problem('Untrusted origin.'),
+            '409': {
+              description: 'Profile changed.',
+              content: { 'application/json': { schema: ProfileConflictSchema } },
+            },
+            '413': problem('Request body too large.'),
+            '415': problem('Content-Type is not application/json.'),
+            '500': problem('Unexpected server error.'),
+          },
+        },
+      },
       [API_V1_PATHS.trackerOverview]: {
         get: {
           tags: ['diary'],

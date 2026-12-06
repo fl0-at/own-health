@@ -255,6 +255,7 @@ Provide a first-run guide, local HTTPS guide, update/migration/rollback guidance
 - GET /history/coverage and GET /history for explicitly requested ranges
 - POST /reports/pdf and POST /exports (authenticated streamed response initially)
 - GET/PATCH /settings
+- GET/PATCH /profile
 
 All contracts need explicit error schemas, ownership rules, limits, idempotency semantics where relevant and tests. Choose one mutation implementation shared by web actions and mobile synchronization; do not create inconsistent CRUD and sync logic. Do not put access tokens or sensitive report filters in shareable URLs.
 
@@ -303,9 +304,9 @@ force: self-hosted, no AI interpretation, no diagnosis, no third-party services.
    b. UI generalisation: tracker registry, generic entry rows, add chooser,
       tracker-aware dashboard and history, per-type chart and KPI components.
    c. Settings and profile (17.3).
-   d. German localisation foundation (17.4).
 3. Trackers: cigarettes, weight, mood, coffee, custom trackers (17.2) and
    tracker management.
+2d. German localisation foundation (17.4), after step 3 and before step 4.
 4. Android offline app and synchronisation (original milestones 3 and 4), then
    reports and exports (milestone 5), then hardening and release (milestone 6).
 5. Lab reports: upload, local OCR, confirmed storage (17.5).
@@ -346,8 +347,13 @@ hard-deleted. No arbitrary JSON payloads.
 ### 17.3 Settings and profile
 
 - A settings page with typed, versioned settings per owner: display and report
-  time zone (default Europe/Vienna), language (en, de), weight display unit,
-  height display unit.
+  time zone (default Europe/Vienna), weight display unit, height display unit.
+  Language (en, de) is deferred to step 2d.
+- Unit defaults are metric unless the first explicit region in the browser's
+  Accept-Language header at sign-in is US, LR or MM, in which case pounds and
+  feet/inches are inferred. Existing sessions infer at their next sign-in.
+  Infer only once while the units source is default; never override a user choice.
+  Record whether the units are default, inferred or chosen by the user.
 - Optional profile data: height (stored in centimetres) and sex (an ADR defines
   the allowed values). No date of birth, BMI or other derived metric in v1.
 - Profile values are health data: owner-scoped, excluded from logs, included in
@@ -423,7 +429,6 @@ This replaces the Health Connect non-goal in section 2 for this module only.
 ### 17.7 Open decisions (resolve in the relevant milestone's ADR)
 
 - German form of address: du or Sie.
-- Allowed values for the sex field.
 - Mood scale labels and aggregation.
 - Allocation of cigarette period counts to days.
 - Lab files in the database or on a volume, the OCR engine, and whether lab data

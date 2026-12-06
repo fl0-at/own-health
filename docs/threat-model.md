@@ -9,15 +9,17 @@ stores. That is inherent in server-side diary and dashboard queries (SPEC §11.1
 
 ## Assets
 
-| Asset                             | Where it lives                                  |
-| --------------------------------- | ----------------------------------------------- |
-| Blood-pressure readings and notes | PostgreSQL volume, backups                      |
-| Account password                  | Argon2id hash in `auth_accounts`                |
-| Session tokens                    | `browser_sessions`, browser cookie              |
-| `OWNHEALTH_AUTH_SECRET`           | deployment env file, web and admin containers   |
-| Database credentials (four roles) | deployment env file, the respective containers  |
-| Private CA key of the proxy       | Caddy data volume                               |
-| Age backup identity               | operator-controlled file, separate from backups |
+| Asset                             | Where it lives                                          |
+| --------------------------------- | ------------------------------------------------------- |
+| Blood-pressure readings and notes | PostgreSQL volume, backups                              |
+| Profile height and sex            | PostgreSQL volume, backups                              |
+| Account password                  | Argon2id hash in `auth_accounts`                        |
+| Session tokens                    | `browser_sessions`, browser cookie                      |
+| `OWNHEALTH_AUTH_SECRET`           | deployment env file, web and admin containers           |
+| Receipt HMAC key                  | protected deployment env file, web and admin containers |
+| Database credentials (four roles) | deployment env file, the respective containers          |
+| Private CA key of the proxy       | Caddy data volume                                       |
+| Age backup identity               | operator-controlled file, separate from backups         |
 
 ## Trust boundaries
 
@@ -61,6 +63,8 @@ stores. That is inherent in server-side diary and dashboard queries (SPEC §11.1
   `OWNHEALTH_AUTH_SECRET` they allow session forgery. Password hashes are Argon2id. Backup
   archives are encrypted, but a stolen age identity and its backups expose diary data.
   The encrypted archive contains session rows; the restore process deliberately omits them.
+- **Legacy receipt hashes:** backups and PostgreSQL storage history created before the
+  HMAC migration may still contain unkeyed hashes of low-entropy health payloads.
 - **Health-data access:** PostgreSQL data is not application-level encrypted. Anyone with
   access to the server or an unprotected database backup can read the diary.
 - **Uncertain browser saves:** the server stores minimal mutation receipts, but the browser

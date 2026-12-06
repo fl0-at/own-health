@@ -109,25 +109,25 @@ documentation.
 ### 2c. Settings and profile
 
 - **Dependencies:** Milestones 2a and 2b.
-- **ADRs:** Planned ADR 0011, _Settings and profile data_; it must resolve the allowed
-  values for the sex field before implementation.
+- **ADRs:** ADR 0011, _Settings and profile data_.
+- **Checkpoints 1–3:** The approved documentation, owner-scoped database records,
+  optimistic-versioned settings and profile APIs, exact unit conversions and
+  region inference are implemented. Mutation receipt digests use a server-side HMAC
+  key. Inference occurs at sign-in from `Accept-Language`; existing sessions wait
+  until their next sign-in. See STATUS for verification and operational limitations.
+- **Checkpoint 4:** Settings and profile UI, navigation, accessibility and production
+  screenshots remain separate.
+- **Checkpoint 5:** Start with DST unit tests, then implement the display/capture
+  time-zone split and verify it with production screenshots.
 - **Exit criteria:** Typed, versioned, owner-scoped settings and optional profile values
-  meet SPEC §17.3; profile data is excluded from logs, included in backups and JSON
-  export, and included in a report only with per-report consent; tests verify these
-  boundaries and synchronized settings; final gate passes.
-
-### 2d. German localisation foundation
-
-- **Dependencies:** Milestones 2b and 2c.
-- **ADRs:** Planned ADR 0012, _Locale preference and message catalogs_, including the
-  locale cookie and Android catalog strategy.
-- **Exit criteria:** English and German message catalogs have matching keys/placeholders;
-  locale selection, strict localized decimal parsing, error-code mapping and German
-  browser smoke/accessibility coverage meet SPEC §17.4; final gate passes.
+  meet SPEC §17.3; profile data is excluded from logs and included in backups.
+  JSON export and per-report profile consent are obligations for 4c; synchronized
+  settings are an obligation for 4b. Tests verify the boundaries implemented in 2c;
+  final gate passes.
 
 ## 3. Trackers and tracker management
 
-- **Dependencies:** Milestones 2a–2d.
+- **Dependencies:** Milestones 2a–2c.
 - **ADRs:** Planned ADR 0013, _Cigarette period-count allocation and overlap_; ADR 0014,
   _Mood scale and ordinal aggregation_; ADR 0015, _Custom tracker value and unit
   semantics_.
@@ -136,6 +136,16 @@ documentation.
   visibility; shared domain aggregation fixtures agree across charts, accessible tables,
   reports and exports; tests cover period-count overlap, decimal-safe weight, ordinal
   mood aggregation and immutable tracker type; final gate passes.
+
+### 2d. German localisation foundation
+
+- **Dependencies:** Milestones 2b, 2c and 3.
+- **ADRs:** Planned ADR 0012, _Locale preference and message catalogs_, including the
+  locale cookie and Android catalog strategy.
+- **Exit criteria:** English and German message catalogs have matching keys/placeholders;
+  locale selection, strict localized decimal parsing, error-code mapping and German
+  browser smoke/accessibility coverage meet SPEC §17.4, including milestone 3 tracker
+  screens; final gate passes.
 
 ## 4. Android, synchronisation, reports/exports, hardening and release
 
@@ -167,8 +177,9 @@ entry and final gate.
 - **Dependencies:** Milestones 3, 2c, 2d and 4b.
 - **ADRs:** Planned ADR 0018, _Report and export data handling_.
 - **Exit criteria:** Historical PDF, CSV and versioned JSON exports meet SPEC §10;
-  pending-upload warnings, report consent, locale, precision, injection resistance and
-  layout/security tests pass; final gate passes.
+  JSON export includes profile data, and each report includes profile values only on
+  explicit per-report opt-in. Pending-upload warnings, report consent, locale, precision,
+  injection resistance and layout/security tests pass; final gate passes.
 
 ### 4d. Hardening and release
 

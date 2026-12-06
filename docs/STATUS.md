@@ -1,6 +1,6 @@
 # Status
 
-Last updated: milestone 2b checkpoint 4 (d).
+Last updated: milestone 2c checkpoints 1–3 and receipt security.
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
@@ -319,17 +319,18 @@ New coverage and results:
 
 ## Planned
 
-The order follows SPEC §17.1 and `docs/implementation-plan.md`. The UI redesign review
-fixes and milestone 2a are implemented and verified; the remaining work is not implemented.
+The order follows SPEC §17.1 and `docs/implementation-plan.md`. See the milestone
+entries below for implemented work, verification and outstanding checkpoints.
 
 1. **Review fixes:** close any remaining findings; observe a real CI run, add the update
    and rollback guide (SPEC §12), and add `jsx-a11y` linting when compatible with the
    pinned ESLint version.
-2. **Multi-tracker preparation:** generalise the UI; add settings and optional profile;
-   establish German localisation. The generic typed/versioned entry model and shared
+2. **Multi-tracker preparation:** generalise the UI; add settings and optional profile.
+   The generic typed/versioned entry model and shared
    mutation core are implemented in milestone 2a.
 3. **Trackers:** implement cigarettes, weight, mood, coffee and custom trackers, including
    tracker management and shared aggregation.
+   2d. **German localisation:** deliver after trackers and before Android.
 4. **Android, synchronisation, reports/exports, hardening and release:** deliver the
    Android offline app, then synchronisation/enrolment, then PDF/CSV/JSON, then hardening
    and release readiness. Public deployment remains blocked pending required MFA/passkey
@@ -337,6 +338,37 @@ fixes and milestone 2a are implemented and verified; the remaining work is not i
 5. **Lab reports (post-v1):** local isolated OCR and confirmed lab-report storage.
 6. **Built-in sleep and Health Connect import (post-v1, Android):** until this step,
    sleep is available as a custom duration tracker.
+
+### Milestone 2c checkpoints 1–3
+
+The approved settings and profile design is recorded in ADR 0011; localisation
+is ordered after milestone 3. Owner-scoped, separately versioned settings and
+optional profile records, database constraints and privileges, provisioning,
+upgrade and backup/restore coverage are implemented. GET and PATCH endpoints
+use strict contracts and optimistic versions; region inference and exact unit
+conversions are shared domain functions. Profile export and per-report consent
+remain milestone 4c obligations.
+
+On sign-in, `Accept-Language` supplies region inference only while the unit source
+is default; existing signed-in sessions wait for their next sign-in. Browser or
+proxy language reduction can affect the result. Settings UI and the display/capture
+time-zone split remain separate checkpoints 4 and 5; checkpoint 5 starts with DST
+unit tests. No UI, navigation or time-zone behavior has changed in this pass.
+
+Mutation receipt digests now use HMAC-SHA256 with a separate environment key.
+Legacy receipt digests are scrubbed; their retries, and retries after a key
+change, fail closed and need reconciliation. Earlier backups and PostgreSQL
+storage history can still contain unkeyed hashes. The key must be generated and
+kept separately from database backups as described in the operations guides.
+
+The encrypted restore drill passed, including settings/profile and upgrade
+coverage. `pnpm test:compose` passed 48 of 48 checks, including the key log-leak
+check. Full `pnpm verify` passed: 344 unit, 18 bootstrap, 64 database and 112 HTTP
+tests, plus 65 Chromium tests with four opt-in screenshot tests skipped. After
+adding a profile-update race test, a separate integration run passed 113 HTTP
+tests and one selected browser smoke test. An earlier full verification attempt
+encountered a Playwright trace-artifact collision when browser suites ran
+concurrently; the successful full rerun did not overlap another browser suite.
 
 ### Milestone 2a (2026-11-29, same host)
 
@@ -610,7 +642,6 @@ verification gates.
 ### Open decisions (SPEC §17.7)
 
 - German form of address: du or Sie.
-- Allowed values for the sex field.
 - Mood scale labels and aggregation.
 - Allocation of cigarette period counts to days.
 - Lab files in the database or on a volume, the OCR engine, and whether lab data syncs to

@@ -37,6 +37,7 @@ const MARKERS = [
   ['server environment variable name', 'DATABASE_URL'],
   ['server environment variable name', 'MIGRATION_DATABASE_URL'],
   ['server environment variable name', 'OWNHEALTH_AUTH_SECRET'],
+  ['server environment variable name', 'OWNHEALTH_RECEIPT_HMAC_KEY'],
   ['migration role name', 'ownhealth_migrator'],
   ['runtime role name', 'ownhealth_app'],
   ['backup role name', 'ownhealth_backup'],
@@ -49,6 +50,7 @@ const MARKERS = [
 // Secret values from the build environment, if any were present.
 const SECRET_VARIABLES = [
   'OWNHEALTH_AUTH_SECRET',
+  'OWNHEALTH_RECEIPT_HMAC_KEY',
   'DATABASE_URL',
   'MIGRATION_DATABASE_URL',
   'OWNHEALTH_DB_APP_PASSWORD',

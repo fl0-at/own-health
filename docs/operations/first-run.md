@@ -26,13 +26,18 @@ openssl rand -hex 32
 Without OpenSSL (for example in PowerShell):
 
 ```powershell
--join ((1..32) | ForEach-Object { '{0:x2}' -f (Get-Random -Maximum 256) })
+[Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLowerInvariant()
 ```
 
 Use hex values: the database passwords are embedded in connection URLs. Keep
 `OWNHEALTH_HOSTNAME`, `OWNHEALTH_HTTPS_PORT` and `OWNHEALTH_ORIGIN` consistent
 (`https://localhost:8443` for the defaults). `.env` is ignored by Git and never enters an
 image. The stack refuses to start while a value is missing.
+
+`OWNHEALTH_RECEIPT_HMAC_KEY` must be a separate, randomly generated 32-byte
+hexadecimal key. Keep it in the protected deployment environment file, outside
+the repository and database backups. Back it up separately as protected
+configuration if replay across recovery is required.
 
 ## 2. Start
 
@@ -110,6 +115,9 @@ verification depends on Docker being available.
 - Changing `OWNHEALTH_AUTH_SECRET` signs everyone out. The database role passwords are
   applied only when the database volume is first created; changing them later requires
   `ALTER ROLE` (see [database-roles-and-migrations.md](./database-roles-and-migrations.md)).
+- Changing `OWNHEALTH_RECEIPT_HMAC_KEY` causes retries of previously committed
+  mutations to be rejected; reconcile uncertain saves before rotating it. The
+  identities remain reserved, so a retry is not applied twice.
 
 ## Troubleshooting
 

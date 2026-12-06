@@ -82,3 +82,19 @@ BEGIN
   END LOOP;
 END
 $$;
+
+DO $$
+DECLARE
+  table_name text;
+BEGIN
+  FOREACH table_name IN ARRAY ARRAY['user_settings', 'user_profiles']
+  LOOP
+    IF to_regclass(format('public.%I', table_name)) IS NOT NULL THEN
+      EXECUTE format(
+        'REVOKE DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLE public.%I FROM ownhealth_app',
+        table_name
+      );
+    END IF;
+  END LOOP;
+END
+$$;

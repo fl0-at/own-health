@@ -37,7 +37,8 @@ reserves each owner/mutation UUID across both entity types. All three tables
 are insert/select-only for the app. Receipts are retained indefinitely in this
 milestone.
 
-The digest covers the validated envelope and resource identity in a
+The digest is HMAC-SHA256 using a separate server-side 32-byte key from
+`OWNHEALTH_RECEIPT_HMAC_KEY`, not stored in PostgreSQL or its backups. It covers the validated envelope and resource identity in a
 deterministic key order. Optional nullable fields normalize omitted and null
 to the same meaning before hashing; omitted or null update measurement time
 means preserve the existing time. Restores reapply the app's receipt-table
@@ -66,6 +67,15 @@ The later sync milestone must add device identity, commit-ordered owner
 revisions and change-log events to the same transaction. Before receipt or
 tombstone pruning, it must define retry expiry and reconciliation so that
 old requests cannot recreate deleted data.
+
+The migration replacing unkeyed digests clears their verifiers while retaining
+receipt identities and outcomes. Old retries are rejected, not replayed; they
+require reconciliation. Key rotation has the same effect on receipts made with
+the previous key, regardless of their age. This avoids duplicate application
+but can interrupt an uncertain save. Earlier database backups and PostgreSQL
+storage history can still contain unkeyed hashes. Protect and retain or retire
+those copies under the operator's backup policy. Operations documentation
+describes key generation and recovery.
 
 ## Adding a kind
 

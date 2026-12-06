@@ -66,6 +66,8 @@ const env = {
   BACKUP_DATABASE_URL: `postgresql://ownhealth_backup:${passwords.backup}@127.0.0.1:${port}/ownhealth`,
   OWNHEALTH_ORIGIN: process.env.OWNHEALTH_ORIGIN ?? 'http://localhost:3000',
   OWNHEALTH_AUTH_SECRET: process.env.OWNHEALTH_AUTH_SECRET ?? secret(),
+  OWNHEALTH_RECEIPT_HMAC_KEY:
+    process.env.OWNHEALTH_RECEIPT_HMAC_KEY ?? randomBytes(32).toString('hex'),
 };
 
 let exitCode = 1;

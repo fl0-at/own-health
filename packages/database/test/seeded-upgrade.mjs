@@ -178,6 +178,26 @@ try {
     )
   ).rows.map((row) => row.tracker);
   await migrate('deploy');
+  for (const owner of owners) {
+    const settings = await client.query(
+      'SELECT time_zone, weight_unit, height_unit, units_source, version FROM user_settings WHERE owner_id = $1',
+      [owner],
+    );
+    assert.deepEqual(settings.rows, [
+      {
+        time_zone: 'Europe/Vienna',
+        weight_unit: 'kg',
+        height_unit: 'cm',
+        units_source: 'default',
+        version: 1,
+      },
+    ]);
+    const profile = await client.query(
+      'SELECT height_cm, sex, version FROM user_profiles WHERE owner_id = $1',
+      [owner],
+    );
+    assert.deepEqual(profile.rows, [{ height_cm: null, sex: null, version: 1 }]);
+  }
   const after = await snapshot();
   const expected = before.map((entry) => {
     if (entry.deleted_at === null) return entry;

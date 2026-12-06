@@ -85,6 +85,7 @@ services:
       DATABASE_URL: postgresql://ownhealth_app:${OWNHEALTH_DB_APP_PASSWORD:?set OWNHEALTH_DB_APP_PASSWORD in .env}@db:5432/ownhealth
       OWNHEALTH_ORIGIN: ${OWNHEALTH_ORIGIN:?set OWNHEALTH_ORIGIN in .env}
       OWNHEALTH_AUTH_SECRET: ${OWNHEALTH_AUTH_SECRET:?set OWNHEALTH_AUTH_SECRET in .env}
+      OWNHEALTH_RECEIPT_HMAC_KEY: ${OWNHEALTH_RECEIPT_HMAC_KEY:?set OWNHEALTH_RECEIPT_HMAC_KEY in .env}
     depends_on:
       db:
         condition: service_healthy
@@ -152,6 +153,7 @@ services:
       DATABASE_URL: postgresql://ownhealth_app:${OWNHEALTH_DB_APP_PASSWORD:?set OWNHEALTH_DB_APP_PASSWORD in .env}@db:5432/ownhealth
       OWNHEALTH_ORIGIN: ${OWNHEALTH_ORIGIN:?set OWNHEALTH_ORIGIN in .env}
       OWNHEALTH_AUTH_SECRET: ${OWNHEALTH_AUTH_SECRET:?set OWNHEALTH_AUTH_SECRET in .env}
+      OWNHEALTH_RECEIPT_HMAC_KEY: ${OWNHEALTH_RECEIPT_HMAC_KEY:?set OWNHEALTH_RECEIPT_HMAC_KEY in .env}
     depends_on:
       db:
         condition: service_healthy

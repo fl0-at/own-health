@@ -6,12 +6,14 @@ import {
 } from '@ownhealth/contracts';
 
 import { authContextFromHeaders, signIn } from '@/server/auth/session-service';
+import { getDb } from '@/server/db';
 import { apiRoute } from '@/server/http/api-route';
 import { readJsonBody } from '@/server/http/body';
 import { methodNotAllowed } from '@/server/http/method-not-allowed';
 import { hasTrustedOrigin } from '@/server/http/origin';
 import { jsonResponse, problemResponse } from '@/server/http/responses';
 import { log } from '@/server/logging/logger';
+import { inferSettingsOnLogin } from '@/server/settings/settings';
 
 const ROUTE = API_V1_PATHS.authLogin;
 const ALLOWED_METHODS = ['POST'] as const;
@@ -40,6 +42,7 @@ export const POST = apiRoute(ROUTE, async (request) => {
   const result = await signIn(credentials.data, authContextFromHeaders(request.headers));
   switch (result.kind) {
     case 'signed_in': {
+      await inferSettingsOnLogin(getDb(), result.user.id, request.headers.get('accept-language'));
       log('info', 'auth.login.succeeded', { route: ROUTE });
       const responseBody: LoginResponse = { user: result.user };
       return jsonResponse(responseBody, 200, { setCookies: result.setCookies });

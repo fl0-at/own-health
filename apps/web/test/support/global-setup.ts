@@ -21,6 +21,7 @@ const REQUIRED_ENV = [
   'MIGRATION_DATABASE_URL',
   'OWNHEALTH_ORIGIN',
   'OWNHEALTH_AUTH_SECRET',
+  'OWNHEALTH_RECEIPT_HMAC_KEY',
 ] as const;
 
 function freePort(): Promise<number> {
@@ -122,9 +123,12 @@ export default async function setup(project: TestProject): Promise<() => Promise
       const forbidden: [string, string][] = [
         ['a test password', TEST_PASSWORD_MARKER],
         ['the auth secret', process.env['OWNHEALTH_AUTH_SECRET'] ?? ''],
+        ['the receipt HMAC key', process.env['OWNHEALTH_RECEIPT_HMAC_KEY'] ?? ''],
         ['a session cookie', 'session_token='],
         ['a database URL', 'postgresql://'],
         ['a test e-mail address', '@example.test'],
+        ['a synthetic profile height', '171.45'],
+        ['a synthetic profile sex', 'prefer_not_to_say'],
       ];
       for (const [label, needle] of forbidden) {
         if (needle !== '' && serverLog.includes(needle)) {

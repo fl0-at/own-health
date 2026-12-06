@@ -174,6 +174,8 @@ Use a new, unique project name beginning with `ownhealth-restore-`, for example
 `restore.env` outside the repository with:
 
 - fresh, unique database passwords and a fresh `OWNHEALTH_AUTH_SECRET`;
+- `OWNHEALTH_RECEIPT_HMAC_KEY`, obtained from separately protected configuration
+  if old receipt retries must still match, or a fresh random key if not;
 - the local hostname and an unused HTTPS port/origin;
 - `OWNHEALTH_BACKUP_DIR` pointing to the directory containing the archive;
 - `OWNHEALTH_AGE_IDENTITY_FILE` set to the absolute path of the matching private identity;
@@ -196,6 +198,12 @@ Copy-Item .env 'C:\secure\restore.env'
 Edit that copy with the fresh credentials, target hostname/port, backup directory, identity
 path, project name and confirmation. On Windows, quote the confirmation value in the env
 file, for example `OWNHEALTH_RESTORE_CONFIRMATION='RESTORE ownhealth-restore-20261125a'`.
+
+The receipt key is never part of a database backup. A different key makes old
+receipt retries fail closed and requires reconciliation of uncertain saves.
+Archives taken before the HMAC migration still contain unkeyed receipt hashes:
+protect or retire them according to the backup policy. Migration scrubs the
+live receipt columns, but cannot erase old archives or PostgreSQL storage history.
 
 On Linux, set the backup UID/GID in this file to the owner of the archive and age identity.
 The restored user password hash is preserved, so you can sign in with the existing account

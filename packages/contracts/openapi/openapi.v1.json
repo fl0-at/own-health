@@ -20,6 +20,342 @@
     }
   ],
   "paths": {
+    "/api/v1/settings": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "getSettings",
+        "summary": "Read owner settings",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "patchSettings",
+        "summary": "Update settings with optimistic concurrency",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or time zone.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Untrusted origin.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Settings changed or inference was already applied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "const": "version_conflict"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "current": {
+                      "$ref": "#/components/schemas/Settings"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "current"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Content-Type is not application/json.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profile": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "getProfile",
+        "summary": "Read owner profile",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Profile.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "patchProfile",
+        "summary": "Update profile with optimistic concurrency",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfilePatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated profile.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or confirmation required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Untrusted origin.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Profile changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "const": "version_conflict"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "current": {
+                      "$ref": "#/components/schemas/Profile"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "current"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Content-Type is not application/json.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/dashboard/overview": {
       "get": {
         "tags": [
@@ -2147,6 +2483,166 @@
   },
   "components": {
     "schemas": {
+      "SettingsPatch": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "const": "user"
+              },
+              "schemaVersion": {
+                "type": "number",
+                "const": 1
+              },
+              "baseVersion": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483646
+              },
+              "changes": {
+                "type": "object",
+                "properties": {
+                  "timeZone": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "weightUnit": {
+                    "type": "string",
+                    "enum": [
+                      "kg",
+                      "lb"
+                    ]
+                  },
+                  "heightUnit": {
+                    "type": "string",
+                    "enum": [
+                      "cm",
+                      "ft_in"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "mode",
+              "schemaVersion",
+              "baseVersion",
+              "changes"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "const": "infer"
+              },
+              "schemaVersion": {
+                "type": "number",
+                "const": 1
+              },
+              "baseVersion": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483646
+              },
+              "changes": {
+                "type": "object",
+                "properties": {
+                  "weightUnit": {
+                    "type": "string",
+                    "enum": [
+                      "kg",
+                      "lb"
+                    ]
+                  },
+                  "heightUnit": {
+                    "type": "string",
+                    "enum": [
+                      "cm",
+                      "ft_in"
+                    ]
+                  }
+                },
+                "required": [
+                  "weightUnit",
+                  "heightUnit"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "mode",
+              "schemaVersion",
+              "baseVersion",
+              "changes"
+            ],
+            "additionalProperties": false
+          }
+        ],
+        "type": "object"
+      },
+      "ProfilePatch": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "baseVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483646
+          },
+          "changes": {
+            "type": "object",
+            "properties": {
+              "heightCm": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^(?:[1-9]\\d{0,2}(?:\\.\\d{0,2}[1-9])?|0\\.(?:\\d{0,2}[1-9]))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "sex": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "female",
+                      "male",
+                      "diverse",
+                      "prefer_not_to_say"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "confirmUnusualValue": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "baseVersion",
+          "changes"
+        ],
+        "additionalProperties": false
+      },
       "LoginRequest": {
         "type": "object",
         "properties": {
@@ -2165,6 +2661,143 @@
         "required": [
           "email",
           "password"
+        ],
+        "additionalProperties": false
+      },
+      "Settings": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "timeZone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "weightUnit": {
+            "type": "string",
+            "enum": [
+              "kg",
+              "lb"
+            ]
+          },
+          "heightUnit": {
+            "type": "string",
+            "enum": [
+              "cm",
+              "ft_in"
+            ]
+          },
+          "unitsSource": {
+            "type": "string",
+            "enum": [
+              "default",
+              "inferred",
+              "user"
+            ]
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "version",
+          "timeZone",
+          "weightUnit",
+          "heightUnit",
+          "unitsSource"
+        ],
+        "additionalProperties": false
+      },
+      "Problem": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "invalid_request",
+              "unsupported_media_type",
+              "payload_too_large",
+              "unauthenticated",
+              "invalid_credentials",
+              "forbidden_origin",
+              "rate_limited",
+              "not_found",
+              "tracker_not_initialized",
+              "version_conflict",
+              "entry_id_conflict",
+              "mutation_id_conflict",
+              "tracker_id_conflict",
+              "unusual_value_confirmation_required",
+              "ambiguous_local_time",
+              "nonexistent_local_time",
+              "invalid_time_zone",
+              "date_range_too_large",
+              "internal_error",
+              "service_unavailable"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "additionalProperties": false,
+        "description": "Error response. Never contains credentials, session identifiers or health data."
+      },
+      "Profile": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "heightCm": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?:[1-9]\\d{0,2}(?:\\.\\d{0,2}[1-9])?|0\\.(?:\\d{0,2}[1-9]))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sex": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "female",
+                  "male",
+                  "diverse",
+                  "prefer_not_to_say"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "version",
+          "heightCm",
+          "sex"
         ],
         "additionalProperties": false
       },
@@ -2663,45 +3296,6 @@
         ],
         "additionalProperties": false,
         "description": "Exact integer sum and sample count; only the UI display string is rounded."
-      },
-      "Problem": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "enum": [
-              "invalid_request",
-              "unsupported_media_type",
-              "payload_too_large",
-              "unauthenticated",
-              "invalid_credentials",
-              "forbidden_origin",
-              "rate_limited",
-              "not_found",
-              "tracker_not_initialized",
-              "version_conflict",
-              "entry_id_conflict",
-              "mutation_id_conflict",
-              "tracker_id_conflict",
-              "unusual_value_confirmation_required",
-              "ambiguous_local_time",
-              "nonexistent_local_time",
-              "invalid_time_zone",
-              "date_range_too_large",
-              "internal_error",
-              "service_unavailable"
-            ]
-          },
-          "message": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "message"
-        ],
-        "additionalProperties": false,
-        "description": "Error response. Never contains credentials, session identifiers or health data."
       },
       "TrackerDetailResponse": {
         "anyOf": [

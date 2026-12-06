@@ -1,8 +1,10 @@
 import 'server-only';
 
-import { createHash } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 
 import { Prisma } from '@ownhealth/database';
+
+import { getServerConfig } from '../config/env';
 
 export function mutationDigest(value: unknown): string {
   const canonical = JSON.stringify(value, (_key, item: unknown) => {
@@ -14,7 +16,8 @@ export function mutationDigest(value: unknown): string {
     return item;
   });
   if (canonical === undefined) throw new Error('Mutation is not JSON serializable.');
-  return createHash('sha256').update(canonical).digest('hex');
+  const key = Buffer.from(getServerConfig().receiptHmacKey, 'hex');
+  return createHmac('sha256', key).update(canonical).digest('hex');
 }
 
 export async function lockMutation(

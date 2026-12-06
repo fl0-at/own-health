@@ -144,6 +144,113 @@ afterAll(async () => {
 });
 
 describe('migrations', () => {
+  it('scrubs old receipt digests while preserving their identities and outcomes', async () => {
+    const owner = await createOwner('legacy-digest');
+    const tracker = await db.tracker.findUniqueOrThrow({
+      where: { ownerId_builtinKey: { ownerId: owner, builtinKey: 'blood_pressure' } },
+    });
+    const entryId = randomUUID();
+    const entryMutationId = randomUUID();
+    const trackerMutationId = randomUUID();
+    await db.entry.create({
+      data: entryData(tracker, {
+        id: entryId,
+        systolicMmhg: 128,
+        diastolicMmhg: 82,
+      }),
+    });
+    const sql = readFileSync(
+      path.resolve(
+        path.dirname(fileURLToPath(import.meta.url)),
+        '../prisma/migrations/20261206001000_scrub_legacy_receipt_digests/migration.sql',
+      ),
+      'utf8',
+    )
+      .replace(/^BEGIN;$/m, '')
+      .replace(/^COMMIT;$/m, '');
+    await migrator.query('BEGIN');
+    try {
+      await migrator.query(
+        `INSERT INTO mutation_identities (owner_id, mutation_id, entity_kind)
+         VALUES ($1, $2, 'entry'), ($1, $3, 'tracker')`,
+        [owner, entryMutationId, trackerMutationId],
+      );
+      await migrator.query(
+        `INSERT INTO mutation_receipts (owner_id, mutation_id, entry_id, resulting_version, outcome, request_digest)
+         VALUES ($1, $2, $3, 1, 'created', repeat('a', 64))`,
+        [owner, entryMutationId, entryId],
+      );
+      await migrator.query(
+        `INSERT INTO tracker_mutation_receipts (owner_id, mutation_id, tracker_id, resulting_version, outcome, request_digest)
+         VALUES ($1, $2, $3, 1, 'updated', repeat('b', 64))`,
+        [owner, trackerMutationId, tracker.id],
+      );
+      await migrator.query(sql);
+      for (const [table, mutationId] of [
+        ['mutation_receipts', entryMutationId],
+        ['tracker_mutation_receipts', trackerMutationId],
+      ] as const) {
+        const result = await migrator.query<{ request_digest: string; resulting_version: number }>(
+          `SELECT request_digest, resulting_version FROM ${table} WHERE owner_id = $1 AND mutation_id = $2`,
+          [owner, mutationId],
+        );
+        expect(result.rows).toEqual([{ request_digest: '0'.repeat(64), resulting_version: 1 }]);
+      }
+    } finally {
+      await migrator.query('ROLLBACK');
+    }
+  });
+
+  it('provisions owner defaults and preserves existing settings on reprovision', async () => {
+    const owner = await createOwner('settings');
+    const initial = await db.userSettings.findUniqueOrThrow({ where: { ownerId: owner } });
+    expect(initial).toMatchObject({
+      settingsSchemaVersion: 1,
+      version: 1,
+      timeZone: 'Europe/Vienna',
+      weightUnit: 'kg',
+      heightUnit: 'cm',
+      unitsSource: 'default',
+    });
+    expect(await db.userProfile.findUniqueOrThrow({ where: { ownerId: owner } })).toMatchObject({
+      profileSchemaVersion: 1,
+      version: 1,
+      heightCm: null,
+      sex: null,
+    });
+    await db.userSettings.update({ where: { ownerId: owner }, data: { weightUnit: 'lb' } });
+    await app.query('SELECT ownhealth_ensure_owner_settings($1::uuid)', [owner]);
+    expect(
+      (await db.userSettings.findUniqueOrThrow({ where: { ownerId: owner } })).weightUnit,
+    ).toBe('lb');
+    await expectRejected(app.query('DELETE FROM user_settings WHERE owner_id = $1', [owner]), [
+      '42501',
+    ]);
+    await expectRejected(app.query('DELETE FROM user_profiles WHERE owner_id = $1', [owner]), [
+      '42501',
+    ]);
+    await expectRejected(
+      app.query("UPDATE user_settings SET units_source = 'bad' WHERE owner_id = $1", [owner]),
+      CHECK_VIOLATION,
+    );
+    await expectRejected(
+      app.query("UPDATE user_profiles SET sex = 'bad' WHERE owner_id = $1", [owner]),
+      CHECK_VIOLATION,
+    );
+    await expectRejected(
+      app.query('UPDATE user_profiles SET height_cm = 0 WHERE owner_id = $1', [owner]),
+      CHECK_VIOLATION,
+    );
+    await expectRejected(
+      app.query("UPDATE user_profiles SET height_cm = 'NaN'::numeric WHERE owner_id = $1", [owner]),
+      CHECK_VIOLATION,
+    );
+    await expectRejected(
+      app.query("UPDATE user_settings SET time_zone = '/invalid' WHERE owner_id = $1", [owner]),
+      CHECK_VIOLATION,
+    );
+  });
+
   it('stores no payload columns in either receipt table', async () => {
     const { rows } = await app.query<{ table_name: string; column_name: string }>(
       `SELECT table_name, column_name FROM information_schema.columns
@@ -200,6 +307,12 @@ describe('migrations', () => {
     expect(rows).toEqual([
       { migration_name: '20261124170000_init', finished: true, rolled_back: false },
       { migration_name: '20261129150000_mutation_receipts', finished: true, rolled_back: false },
+      { migration_name: '20261206000000_settings_profile', finished: true, rolled_back: false },
+      {
+        migration_name: '20261206001000_scrub_legacy_receipt_digests',
+        finished: true,
+        rolled_back: false,
+      },
     ]);
   });
 
@@ -217,6 +330,8 @@ describe('migrations', () => {
       'mutation_receipts',
       'tracker_mutation_receipts',
       'trackers',
+      'user_profiles',
+      'user_settings',
       'users',
     ]);
     expect(new Set(rows.map((row) => row.tableowner))).toEqual(new Set(['ownhealth_migrator']));

@@ -39,7 +39,7 @@ Passwords are typed at a hidden prompt, or read from standard input when
 --password-stdin is given. A password is never taken from arguments or the environment.
 Resetting a password also revokes all browser sessions.
 
-Required environment: DATABASE_URL, OWNHEALTH_ORIGIN, OWNHEALTH_AUTH_SECRET
+Required environment: DATABASE_URL, OWNHEALTH_ORIGIN, OWNHEALTH_AUTH_SECRET, OWNHEALTH_RECEIPT_HMAC_KEY
 `;
 
 function fail(message: string): never {
