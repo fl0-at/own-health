@@ -53,6 +53,17 @@ deferred to milestone 3; its ADR will decide the conversion and storage policy,
 with rounding to six decimal places the current preference, not a decision.
 Settings show no theme control: theme remains a per-device cookie (ADR 0009).
 
+Checkpoint 4 implements server-loaded `/settings` and its separate units/profile
+forms. The shared layout loads settings only; profile is loaded only by that page.
+The settings provider updates immediately after a save. Browser detection previews
+the same explicit-region inference and requires a user save. Conflicts compare
+current and proposed values and apply only changed fields to the current version.
+An uncertain response is reconciled with a GET and comparison of proposed fields.
+Unchanged height is not written from its rounded feet/inches display. Leaving with
+unsaved edits has no warning or persistent draft. Load/save failures retain edits
+and offer retry/sign-in; clearing saved profile values requires confirmation.
+No time-zone control or changed time semantics is included in checkpoint 4.
+
 Language is deferred to milestone 2d. A later schema version may add a locale
 field; ADR 0012 must define its versioning and preference cookie. No locale
 setting or placeholder control is implemented in 2c.

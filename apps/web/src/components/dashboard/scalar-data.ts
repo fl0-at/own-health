@@ -3,7 +3,10 @@ import {
   formatExactDecimalMean,
   formatDurationSeconds,
   getLocalDateRange,
+  kilogramsMeanToPounds,
+  type WeightUnit,
 } from '@ownhealth/domain';
+import { displayWeight, displaysPounds, displayUnit } from '../settings/weight-display';
 
 import { formatInstant, formatLocalDate } from '../format';
 
@@ -19,20 +22,23 @@ export interface ScalarDatum {
   readonly exact: string | null;
   readonly samples: number;
   readonly observed: boolean;
+  readonly storedKilograms?: true;
 }
 
-export function scalarDataFor(detail: ScalarDetail): ScalarDatum[] {
+export function scalarDataFor(detail: ScalarDetail, weightUnit: WeightUnit = 'kg'): ScalarDatum[] {
   const { tracker, chart } = detail;
+  const pounds = displaysPounds(tracker, weightUnit);
   if (chart.mode === 'raw') {
     return chart.points.map((point) => ({
       key: point.id,
       x: Date.parse(point.occurredAt),
       date: formatInstant(point.occurredAt, detail.timeZone),
-      value: Number(point.data.values.value),
-      text: point.data.values.value,
+      value: Number(displayWeight(point.data.values.value, tracker, weightUnit)),
+      text: displayWeight(point.data.values.value, tracker, weightUnit),
       exact: point.data.values.value,
       samples: 1,
       observed: true,
+      ...(pounds ? { storedKilograms: true as const } : {}),
     }));
   }
   return chart.points.map((point) => {
@@ -44,7 +50,9 @@ export function scalarDataFor(detail: ScalarDetail): ScalarDatum[] {
         ? summary.total
         : null;
     const text = mean
-      ? formatExactDecimalMean(mean, tracker.displayPrecision ?? 1)!
+      ? pounds
+        ? kilogramsMeanToPounds(mean)
+        : formatExactDecimalMean(mean, tracker.displayPrecision ?? 1)!
       : summary && 'total' in summary
         ? summary.kind === 'duration'
           ? formatDurationSeconds(summary.total)
@@ -56,11 +64,18 @@ export function scalarDataFor(detail: ScalarDetail): ScalarDatum[] {
         getLocalDateRange(point.localDate, point.localDate, detail.timeZone).startInclusive,
       ),
       date: formatLocalDate(point.localDate),
-      value: mean ? Number(mean.sum) / mean.sampleCount : exact === null ? null : Number(exact),
+      value: mean
+        ? pounds
+          ? Number(text)
+          : Number(mean.sum) / mean.sampleCount
+        : exact === null
+          ? null
+          : Number(exact),
       text,
       exact,
       samples: point.sampleCount,
       observed: point.observed,
+      ...(pounds ? { storedKilograms: true as const } : {}),
     };
   });
 }
@@ -72,14 +87,15 @@ export function totalsDataFor(data: readonly ScalarDatum[], missingDays: Missing
   }));
 }
 
-export function scalarUnit(detail: ScalarDetail): string {
+export function scalarUnit(detail: ScalarDetail, weightUnit: WeightUnit = 'kg'): string {
   return detail.tracker.kind === 'duration'
     ? 'seconds'
-    : (detail.tracker.unit ?? (detail.tracker.kind === 'count' ? 'count' : 'value'));
+    : (displayUnit(detail.tracker, weightUnit) ??
+        (detail.tracker.kind === 'count' ? 'count' : 'value'));
 }
 
 export function scalarTooltip(point: ScalarDatum, unit: string): string {
-  return `${point.date}: ${point.observed ? `${point.text}${unit === 'seconds' ? '' : ` ${unit}`}` : 'No entries'}; ${String(point.samples)} samples${point.observed && point.exact !== point.text ? `; exact ${point.exact}${unit === 'seconds' ? ' seconds' : ''}` : ''}`;
+  return `${point.date}: ${point.observed ? `${point.text}${unit === 'seconds' ? '' : ` ${unit}`}` : 'No entries'}; ${String(point.samples)} samples${point.observed && point.exact !== point.text ? `; ${point.storedKilograms ? 'stored kg' : 'exact'} ${point.exact}${unit === 'seconds' ? ' seconds' : ''}` : ''}`;
 }
 
 /** Coordinate projection only; text always uses the exact response values. */

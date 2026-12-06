@@ -7,6 +7,7 @@ import { entrySummary } from './entry-summary';
 import styles from './generic-entry-row.module.css';
 import { ReadingRow, EditReadingButton, DeleteReadingButton } from './reading-row';
 import { TrackerIcon } from './tracker-icon';
+import { useSettings } from '../settings/settings-provider';
 
 export function GenericEntryRow({
   entry,
@@ -23,6 +24,7 @@ export function GenericEntryRow({
   readonly onEdit: () => void;
   readonly onDelete: () => void;
 }) {
+  const { settings } = useSettings();
   const archived = tracker.archivedAt !== null;
   const details = (
     <>
@@ -46,7 +48,10 @@ export function GenericEntryRow({
       ) : null}
     </>
   );
-  const summary = entrySummary(entry, tracker);
+  const summary =
+    !settings && tracker.builtinKey === 'weight'
+      ? 'Weight display units unavailable'
+      : entrySummary(entry, tracker, settings?.weightUnit);
   const when = timeZone ? formatInstant(entry.occurredAt, timeZone) : entry.occurredAt;
   const name = `${tracker.name}, ${summary} from ${when}`;
   const actions = archived ? null : entry.data.kind === 'blood_pressure' ? (

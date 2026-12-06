@@ -9,6 +9,7 @@ import {
 } from './support/accounts';
 import { seed, utcDaysAgo } from './support/seed';
 import { walkTrackerViews } from './support/trackers';
+import { walkSettingsViews } from './support/settings';
 import {
   choosePreset,
   elementsBeyondViewport,
@@ -222,6 +223,7 @@ async function walkEveryState(
   await visit('history with an expired session');
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await walkTrackerViews(page, visit);
+  await walkSettingsViews(page, account, visit);
 }
 
 test.describe('every page and state', () => {
@@ -370,6 +372,9 @@ test('with reduced motion nothing animates: sheet, dialogs, panels, placeholders
     await walkTrackerViews(page, async () => {
       expect(await animations()).toEqual([]);
     });
+    await walkSettingsViews(page, account, async () => {
+      expect(await animations()).toEqual([]);
+    });
   } finally {
     await context.close();
   }
@@ -492,6 +497,20 @@ for (const viewport of [
         expect(outline.style).toBe('solid');
         expect(Number.parseFloat(outline.width)).toBeGreaterThanOrEqual(2);
         expect(outline.color).not.toBe(outline.background);
+      });
+      await walkSettingsViews(page, account, async () => {
+        const modal = page.locator('dialog[open]').last();
+        const focusTarget = (await modal.count())
+          ? modal.getByRole('button').first()
+          : page.locator('main button:enabled').filter({ visible: true }).first();
+        await focusTarget.focus();
+        await page.keyboard.press('Shift+Tab');
+        await page.keyboard.press('Tab');
+        await expect(focusTarget).toBeFocused();
+        const outline = await focusTarget.evaluate(
+          (element) => getComputedStyle(element).outlineStyle,
+        );
+        expect(outline).toBe('solid');
       });
     } finally {
       await context.close();

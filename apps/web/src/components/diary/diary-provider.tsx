@@ -15,6 +15,7 @@ import {
 import { usePathname } from 'next/navigation';
 
 import { useDisplay } from '../shell/display-provider';
+import { useSettings } from '../settings/settings-provider';
 import { useConfirm, type ConfirmOptions } from '../ui/confirm-dialog';
 import {
   bloodPressureAdapter,
@@ -153,7 +154,11 @@ function asBloodPressure(entry: GenericEntry | null): BloodPressureEntry | null 
 }
 
 /** Renders the machine's confirmation requests with `ConfirmDialog`. */
-function confirmOptions(request: DiaryConfirmRequest, timeZone: string | null): ConfirmOptions {
+function confirmOptions(
+  request: DiaryConfirmRequest,
+  timeZone: string | null,
+  trackers: readonly GenericTracker[],
+): ConfirmOptions {
   switch (request.kind) {
     case 'storage-boundary':
       return {
@@ -196,7 +201,7 @@ function confirmOptions(request: DiaryConfirmRequest, timeZone: string | null): 
         body: (
           <>
             <p>
-              {entrySummary(request.entry)}
+              <ConfirmEntrySummary entry={request.entry} trackers={trackers} />
               {timeZone ? `, measured ${entryDateTime(request.entry, timeZone)}` : ''}.
             </p>
             <p>Deleting cannot be undone.</p>
@@ -206,6 +211,21 @@ function confirmOptions(request: DiaryConfirmRequest, timeZone: string | null): 
         cancelLabel: 'Keep reading',
         destructive: true,
       };
+  }
+
+  function ConfirmEntrySummary({
+    entry,
+    trackers,
+  }: {
+    readonly entry: GenericEntry;
+    readonly trackers: readonly GenericTracker[];
+  }) {
+    const { settings } = useSettings();
+    return entrySummary(
+      entry,
+      trackers.find((tracker) => tracker.id === entry.trackerId),
+      settings?.weightUnit,
+    );
   }
 }
 
@@ -225,7 +245,10 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
     const created: DiaryMachine = new DiaryMachine(
       {
         fetch: (input, init) => fetch(input, init),
-        confirm: (request) => confirm(confirmOptions(request, created.getSnapshot().timeZone)),
+        confirm: (request) =>
+          confirm(
+            confirmOptions(request, created.getSnapshot().timeZone, created.getSnapshot().trackers),
+          ),
         randomUUID: () => globalThis.crypto.randomUUID(),
         now: () => new Date().toISOString(),
       },

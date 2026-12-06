@@ -96,6 +96,23 @@ describe('scalar response projections', () => {
     expect(data[1]!.x).toBe(Date.parse('2026-10-24T22:00:00.000Z'));
     expect(data[2]!.x - data[1]!.x).toBe(25 * 3600000);
   });
+  it('converts only built-in weight points and rational daily means, keeping stored kg', () => {
+    const custom = fixture('numeric');
+    custom.tracker.unit = 'kg';
+    expect(scalarDataFor(custom, 'lb')).toEqual(scalarDataFor(custom, 'kg'));
+    const weight = fixture('numeric', true);
+    weight.tracker.unit = 'kg';
+    weight.tracker.builtinKey = 'weight';
+    const data = scalarDataFor(weight, 'lb');
+    expect(data.map((point) => point.text)).toEqual(['0.0', '0.6', 'No entries']);
+    expect(data.map((point) => point.exact)).toEqual(['-0.000001 / 1', '0.25 / 1', null]);
+    expect(scalarTooltip(data[1]!, 'lb')).toContain('0.6 lb; 1 samples; stored kg 0.25 / 1');
+    const customPounds = fixture('numeric', true);
+    customPounds.tracker.unit = 'lb';
+    const customData = scalarDataFor(customPounds, 'lb');
+    expect(scalarTooltip(customData[1]!, 'lb')).toContain('exact 0.25 / 1');
+    expect(scalarTooltip(customData[1]!, 'lb')).not.toContain('stored kg');
+  });
   it('supports negative, tiny, large, identical and empty coordinate ranges without clamping', () => {
     for (const values of [[-5, -1], [-0.000001, 0.000001], [999999999999], [3, 3], []]) {
       const domain = scalarValueAxis(values);

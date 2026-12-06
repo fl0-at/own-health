@@ -1,0 +1,21 @@
+.settings {
+  width: var(--min-target);
+  padding-inline: 0;
+}
+
+.settings[aria-current='page'] {
+  border-color: var(--color-accent);
+  border-width: 2px;
+}
+
+@media (min-width: 40rem) {
+  .settings {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .settings[aria-current='page'] {
+    border-color: Highlight;
+  }
+}

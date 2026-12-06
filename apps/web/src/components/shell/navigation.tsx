@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 import { useDiary } from '../diary/diary-provider';
-import { DashboardIcon, HistoryIcon, PlusIcon } from '../ui/icons';
+import { DashboardIcon, HistoryIcon, PlusIcon, SettingsIcon } from '../ui/icons';
 
 /**
  * Navigation destinations. Only features that exist today are listed; a new
@@ -13,6 +13,7 @@ import { DashboardIcon, HistoryIcon, PlusIcon } from '../ui/icons';
 const DESTINATIONS = [
   { href: '/', label: 'Dashboard', Icon: DashboardIcon },
   { href: '/history', label: 'History', Icon: HistoryIcon },
+  { href: '/settings', label: 'Settings', Icon: SettingsIcon },
 ] as const;
 
 /** Sidebar (desktop) and rail (tablet) navigation. */
