@@ -116,8 +116,16 @@ documentation.
   key. Inference occurs at sign-in from `Accept-Language`, only for an explicit
   region tag, and is best-effort; existing sessions wait until their next
   sign-in. See STATUS for verification and operational limitations.
-- **Checkpoint 4:** Settings and profile UI, navigation, accessibility and production
-  screenshots remain separate.
+- **Checkpoint 4:** Settings and profile UI, sidebar and phone gear navigation,
+  version conflict/retry/validation/clear states, browser detection preview and exact
+  built-in weight lb display are implemented. The layout loads settings only and the
+  profile stays on `/settings`; untouched height preserves exact stored cm. Leaving
+  with unsaved edits has no warning. Verified with the unfiltered ordered gates:
+  `pnpm verify` (349 unit, 18 bootstrap, 64 database, 117 HTTP and 87 browser tests,
+  none skipped), `pnpm test:compose` (48/48 checks) and `pnpm test:restore` (passed;
+  the runner reports no numerical test count). The 90 checkpoint-specific production
+  screenshots and accessibility results are recorded in STATUS. No commit was made.
+  Time-zone control and semantics remain isolated in checkpoint 5.
 - **Checkpoint 5:** Start with DST unit tests, then implement the display/capture
   time-zone split and verify it with production screenshots.
 - **Exit criteria:** Typed, versioned, owner-scoped settings and optional profile values

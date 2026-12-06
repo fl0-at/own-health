@@ -1,4 +1,5 @@
 import { parseDecimal } from './decimal';
+import type { ExactDecimalMean } from './tracker-aggregation';
 
 export type WeightUnit = 'kg' | 'lb';
 export type HeightUnit = 'cm' | 'ft_in';
@@ -67,6 +68,21 @@ function oneDecimal(tenths: bigint): string {
 /** Converts kilograms to pounds for display; stored kilograms are unchanged. */
 export function kilogramsToPounds(value: string): string {
   return oneDecimal(roundHalfEven(scaled(value) * 1000n, 45359237n));
+}
+
+/** Converts the rational kg mean before rounding, never a rounded kg intermediate. */
+export function kilogramsMeanToPounds(mean: ExactDecimalMean): string {
+  if (
+    !Number.isSafeInteger(mean.sampleCount) ||
+    mean.sampleCount < 1 ||
+    !/^-?(?:0|[1-9]\d*)(?:\.\d{1,6})?$/.test(mean.sum)
+  ) {
+    throw new TypeError('Invalid exact weight mean.');
+  }
+  const negative = mean.sum.startsWith('-');
+  const [whole = '0', fraction = ''] = (negative ? mean.sum.slice(1) : mean.sum).split('.');
+  const sum = BigInt(whole + fraction.padEnd(6, '0')) * (negative ? -1n : 1n);
+  return oneDecimal(roundHalfEven(sum * 1000n, 45359237n * BigInt(mean.sampleCount)));
 }
 
 /** Converts centimetres to feet and one-decimal inches for display. */

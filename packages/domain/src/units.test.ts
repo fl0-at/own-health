@@ -6,6 +6,7 @@ import {
   inferDefaultUnits,
   inferRegionalUnits,
   kilogramsToPounds,
+  kilogramsMeanToPounds,
 } from './units';
 
 describe('region-based units', () => {
@@ -30,6 +31,13 @@ describe('region-based units', () => {
 });
 
 describe('exact display unit conversions', () => {
+  it('rounds rational weight means half to even without rounding kg first', () => {
+    expect(kilogramsMeanToPounds({ sum: '0.453592', sampleCount: 2 })).toBe('0.5');
+    expect(kilogramsMeanToPounds({ sum: '45.359237', sampleCount: 2000 })).toBe('0.0');
+    expect(kilogramsMeanToPounds({ sum: '136.077711', sampleCount: 2000 })).toBe('0.2');
+    expect(kilogramsMeanToPounds({ sum: '2000000000000', sampleCount: 2 })).toBe('2204622621848.8');
+    expect(() => kilogramsMeanToPounds({ sum: '1', sampleCount: 0 })).toThrow();
+  });
   it('converts kilograms to pounds with one decimal', () => {
     expect(kilogramsToPounds('81.873423')).toBe('180.5');
     expect(kilogramsToPounds('0')).toBe('0.0');

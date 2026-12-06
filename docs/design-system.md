@@ -23,6 +23,8 @@ code is the reference implementation:
 4. **Individual measurements are shown exactly** as stored, with tabular numerals.
    Numeric aggregate means and chart ticks use configured display precision; exact
    sum/count inputs remain available in text. Rounding never changes a stored reading.
+   Built-in weight displayed in lb is the explicit exception: exact kg conversion,
+   one decimal, half to even. Stored kg remains unchanged and available in chart tables.
 5. **No third-party requests.** System fonts only, inline SVG icons, no CDNs.
 
 ## Tokens
@@ -126,13 +128,16 @@ Focus is always visible: a 2 px `--color-focus-ring` outline with an offset, nev
 
 ## Layout and navigation
 
-| Width                | Navigation                                  | Top bar                                                   | Sheet                 |
-| -------------------- | ------------------------------------------- | --------------------------------------------------------- | --------------------- |
-| < 640 px (phone)     | Bottom bar: Dashboard, Add reading, History | Brand mark, date range, time zone, theme, sign out (icon) | Bottom sheet          |
-| 640–1023 px (tablet) | Narrow navigation rail                      | Date range, time zone, Add reading, theme, sign out       | Right-hand slide-over |
-| ≥ 1024 px (desktop)  | Sidebar with brand, links and account       | As tablet                                                 | Right-hand slide-over |
+| Width                | Navigation                                  | Top bar                                                                  | Sheet                 |
+| -------------------- | ------------------------------------------- | ------------------------------------------------------------------------ | --------------------- |
+| < 640 px (phone)     | Bottom bar: Dashboard, Add reading, History | Brand mark, date range, time zone, theme, Settings gear, sign out (icon) | Bottom sheet          |
+| 640–1023 px (tablet) | Narrow navigation rail                      | Date range, time zone, Add reading, theme, sign out                      | Right-hand slide-over |
+| ≥ 1024 px (desktop)  | Sidebar with brand, links and account       | As tablet                                                                | Right-hand slide-over |
 
-- Navigation lists only features that exist: Dashboard and History. Add reading is an
+- Navigation lists only features that exist: Dashboard, History and Settings. Settings
+  is the final sidebar/rail entry and a phone top-bar gear link with accessible name
+  "Settings" and a current-page marker. The phone bottom bar is unchanged.
+  Add reading is an
   action that opens the entry sheet, not a page.
 - Dashboard opens a summary-only overview with one card per active tracker and links to
   `/trackers/[trackerId]`. Dashboard remains the current navigation item on detail pages.
@@ -156,6 +161,37 @@ Focus is always visible: a 2 px `--color-focus-ring` outline with an offset, nev
   Duration uses whole Hours and Minutes (0–59), mapped to integer seconds; edits of
   a duration with a remainder also expose Seconds (0–59), preserving exact values.
   Optional input bounds trigger confirmation, never clamping.
+- Settings is server-loaded: the authenticated layout loads settings only, and the
+  `/settings` page independently checks the session and loads the profile. A client
+  settings provider updates immediately after a successful save. Display-zone and
+  capture-zone behavior is unchanged until checkpoint 5; there is no time-zone control.
+- Display and units and Profile are separate forms with separate optimistic versions.
+  Weight (kg/lb), height (cm/ft/in) and sex use native radio groups with help text.
+  Native radio targets are 24 px within labels at least 44 px high.
+  "Detect from this browser" uses the first explicit region in `navigator.languages`,
+  previews the result, and requires Save. Source text says default, detected or chosen
+  by you; a page save records a user choice. No explicit region leaves units unchanged.
+  Height accepts exact cm (up to three decimals), or whole feet and one-decimal inches
+  (0–11.9). Untouched height is never rewritten from a rounded display. Sex includes
+  Not specified, Female, Male, Diverse and Prefer not to say. Clearing either saved
+  value uses the existing confirm dialog; unusual height uses non-clinical bounds.
+- Field errors have `aria-invalid`, linked descriptions and a focused, linked error
+  summary. Saved and Unsaved changes are live status announcements. Load and save
+  failures and expired sessions use StatePanel with retry/sign-in; typed values survive
+  failures. Version conflicts show your and current values side by side with
+  "Use current values" and "Apply my changes on top"; the latter submits only changed
+  fields against the current version. Lost responses reconcile by reading and comparing
+  proposed fields, without a receipt or silent overwrite.
+  Settings reconciliation also requires the saved units source to be user-chosen.
+- Leaving Settings with unsaved edits discards them without a warning. There is no
+  browser before-unload dialog and no persistent draft.
+  Form instances reset after leaving even when Next retains the page in memory.
+- Only the built-in `weight` tracker follows the weight preference: overview/detail
+  cards, chart points, axis, mean legend, table, history and entry summaries show lb
+  with one decimal and exact half-to-even arithmetic. Means convert the exact rational
+  kg sum/count before rounding. Tables and tooltips label underlying values as stored
+  kg. A custom numeric tracker labelled kg is unaffected. Weight entry remains kg,
+  with a live lb equivalent when lb is selected; pounds input waits for milestone 3.
 - The current destination has `aria-current="page"` and is marked by more than colour:
   - a filled pill behind the icon in the bottom bar;
   - a tinted fill with an inset accent bar in the rail and sidebar;
@@ -251,14 +287,17 @@ with `currentColor`.
 
 ### Multi-tracker component additions
 
-| Component                      | Purpose / key props                                         | States and accessibility                                                                          | Android mirror                                                          |
-| ------------------------------ | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `TrackerOverview`              | Batched active tracker summary cards                        | Loading, error, expired and no-active states; local decorative tracker icon and named detail link | Native summary cards from the same batched contract                     |
-| `TrackerDetail`                | Scalar KPIs, chart and table from one response              | Real empty state, not a failed-load fallback; exact values and sample counts                      | Native per-kind detail screen                                           |
-| `NumericChart`                 | `detail`, optional shared `data`; raw points or daily means | Diamonds, dashed mean at ≥2 samples; no connections; named SVG/chart and text legend              | Native SVG diamonds and dashed reference line, same fixtures            |
-| `CountChart` / `DurationChart` | `detail`, `data?`, `missingDays?` (default `gap`)           | Daily total bars; missing label; observed zero marker; no animation; forced-colour shapes         | Native bars with circle/square zero markers and explicit missing policy |
-| Scalar table                   | Response-derived rows, exact values and mean inputs         | Real expandable table, caption, headers and scoped scrolling                                      | Expandable TalkBack rows with identical values                          |
-| `TrackerIcon`                  | Tracker kind and built-in override                          | Local inline SVG, decorative, text supplies the name                                              | Native local icon with the same kind vocabulary                         |
+| Component                      | Purpose / key props                                            | States and accessibility                                                                                  | Android mirror                                                                                           |
+| ------------------------------ | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `TrackerOverview`              | Batched active tracker summary cards                           | Loading, error, expired and no-active states; local decorative tracker icon and named detail link         | Native summary cards from the same batched contract                                                      |
+| `TrackerDetail`                | Scalar KPIs, chart and table from one response                 | Real empty state, not a failed-load fallback; exact values and sample counts                              | Native per-kind detail screen                                                                            |
+| `NumericChart`                 | `detail`, optional shared `data`; raw points or daily means    | Diamonds, dashed mean at ≥2 samples; no connections; named SVG/chart and text legend                      | Native SVG diamonds and dashed reference line, same fixtures                                             |
+| `CountChart` / `DurationChart` | `detail`, `data?`, `missingDays?` (default `gap`)              | Daily total bars; missing label; observed zero marker; no animation; forced-colour shapes                 | Native bars with circle/square zero markers and explicit missing policy                                  |
+| Scalar table                   | Response-derived rows, exact values and mean inputs            | Real expandable table, caption, headers and scoped scrolling                                              | Expandable TalkBack rows with identical values                                                           |
+| `TrackerIcon`                  | Tracker kind and built-in override                             | Local inline SVG, decorative, text supplies the name                                                      | Native local icon with the same kind vocabulary                                                          |
+| Settings forms / provider      | Separate units and profile versions; server-loaded preferences | Native radio groups, labelled cm or ft/in inputs, focused errors, live save status; failure retains edits | Native Settings screen with the same labels, choices and synced settings; profile sync remains undecided |
+| Settings conflict panel        | Current resource and local changed fields                      | Side-by-side labelled values, explicit use-current/apply-on-top buttons; no silent overwrite              | TalkBack-labelled comparison and the same two actions                                                    |
+| Weight display                 | Built-in key, saved unit, exact kg or rational mean            | lb conversion one decimal half to even; entry remains kg with live equivalent                             | Same domain conversion and rounding; native charts/table project the same kg data                        |
 
 ## Rules for contributors
 

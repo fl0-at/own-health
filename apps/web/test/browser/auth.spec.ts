@@ -61,15 +61,17 @@ test('requires a valid session for protected-route navigation', async ({ browser
   const context = await newIsolatedContext(browser);
   const page = await context.newPage();
 
-  const response = await page.goto('/');
-  if (response) {
-    const html = await response.text();
-    expect(html).not.toContain(account.email);
-    expect(html).not.toContain(account.name);
+  for (const destination of ['/', '/settings']) {
+    const response = await page.goto(destination);
+    if (response) {
+      const html = await response.text();
+      expect(html).not.toContain(account.email);
+      expect(html).not.toContain(account.name);
+    }
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+    await expect(page.getByTestId('signed-in-email')).toHaveCount(0);
+    await expect(page.locator('body')).not.toContainText(account.email);
   }
-  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
-  await expect(page.getByTestId('signed-in-email')).toHaveCount(0);
-  await expect(page.locator('body')).not.toContainText(account.email);
   await context.close();
 });
 

@@ -7,7 +7,11 @@ import {
   formatExactMean,
   formatDurationSeconds,
   type TrackerSummary,
+  type WeightUnit,
+  kilogramsMeanToPounds,
 } from '@ownhealth/domain';
+import { useSettings } from '../settings/settings-provider';
+import { displayWeight, displaysPounds, displayUnit } from '../settings/weight-display';
 
 import { StatePanel } from '../ui/state-panel';
 import { TrackerIcon } from '../diary/tracker-icon';
@@ -61,12 +65,44 @@ function LoadState({ state }: { readonly state: ReturnType<typeof useTrackerDash
   );
 }
 
-function unitFor(tracker: GenericTracker) {
-  return tracker.kind === 'duration' ? undefined : (tracker.unit ?? undefined);
+function unitFor(tracker: GenericTracker, weightUnit: WeightUnit) {
+  return displayUnit(tracker, weightUnit);
+}
+
+function valueFor(summary: TrackerSummary, tracker: GenericTracker, weightUnit: WeightUnit) {
+  return summary.kind === 'numeric' && summary.latest
+    ? displayWeight(summary.latest.values.value, tracker, weightUnit)
+    : trackerValue(summary);
+}
+
+function SettingsUnavailable() {
+  const settings = useSettings();
+  return (
+    <StatePanel
+      title={settings.expired ? 'Session expired' : 'Settings unavailable'}
+      tone="error"
+      actions={
+        <>
+          <button className="button" type="button" onClick={() => void settings.retry()}>
+            Retry settings
+          </button>
+          {settings.expired ? (
+            <a href="/login" target="_blank" rel="noreferrer">
+              Open sign in in a new tab
+            </a>
+          ) : null}
+        </>
+      }
+    >
+      <p>Display units could not be loaded. No substitute values are shown.</p>
+    </StatePanel>
+  );
 }
 
 export function TrackerOverview() {
   const state = useTrackerDashboard();
+  const { settings } = useSettings();
+  if (!settings) return <SettingsUnavailable />;
   if (state.loading || state.error || !state.data) return <LoadState state={state} />;
   if (!('trackers' in state.data)) throw new Error('Expected overview response.');
   if (!state.data.trackers.length)
@@ -82,8 +118,8 @@ export function TrackerOverview() {
         <KpiCard
           key={tracker.id}
           label={tracker.name}
-          value={trackerValue(summary)}
-          unit={summary.count ? unitFor(tracker) : undefined}
+          value={valueFor(summary, tracker, settings.weightUnit)}
+          unit={summary.count ? unitFor(tracker, settings.weightUnit) : undefined}
         >
           <TrackerIcon tracker={tracker} />
           <p>
@@ -118,9 +154,11 @@ function meanText(summary: TrackerSummary, precision: number): string {
 function ScalarTable({
   detail,
   data,
+  weightUnit,
 }: {
   readonly detail: ScalarDetail;
   readonly data: readonly ScalarDatum[];
+  readonly weightUnit: WeightUnit;
 }) {
   const { chart, tracker } = detail;
   return (
@@ -146,7 +184,7 @@ function ScalarTable({
                   : tracker.kind === 'duration'
                     ? 'Duration (hours, minutes, seconds)'
                     : 'Value'}
-                {unitFor(tracker) ? ` (${unitFor(tracker)})` : ''}
+                {unitFor(tracker, weightUnit) ? ` (${unitFor(tracker, weightUnit)})` : ''}
               </th>
               <th scope="col">Samples</th>
               {chart.mode === 'daily' ? <th scope="col">Observation</th> : null}
@@ -160,7 +198,7 @@ function ScalarTable({
                   {point.text}
                   {point.observed && point.exact !== point.text ? (
                     <span className={styles.exact}>
-                      Exact: {point.exact}
+                      {displaysPounds(tracker, weightUnit) ? 'Stored kg:' : 'Exact:'} {point.exact}
                       {tracker.kind === 'duration' ? ' seconds' : ''}
                     </span>
                   ) : null}
@@ -180,11 +218,15 @@ function ScalarTable({
 
 export function TrackerDetail({ trackerId }: { readonly trackerId: string }) {
   const state = useTrackerDashboard(trackerId);
+  const { settings } = useSettings();
+  if (!settings) return <SettingsUnavailable />;
   if (state.loading || state.error || !state.data) return <LoadState state={state} />;
   if (!('summary' in state.data)) throw new Error('Expected scalar detail response.');
   const detail = state.data;
   const { tracker, summary } = detail;
-  const data = scalarDataFor(detail);
+  const weightUnit = settings.weightUnit;
+  const pounds = displaysPounds(tracker, weightUnit);
+  const data = scalarDataFor(detail, weightUnit);
   return (
     <div className={styles.detail} data-testid="tracker-detail">
       {summary.count === 0 ? (
@@ -195,8 +237,8 @@ export function TrackerDetail({ trackerId }: { readonly trackerId: string }) {
       <div className={styles.grid}>
         <KpiCard
           label={summary.kind === 'numeric' ? 'Latest observation' : 'Total'}
-          value={trackerValue(summary)}
-          unit={summary.count ? unitFor(tracker) : undefined}
+          value={valueFor(summary, tracker, weightUnit)}
+          unit={summary.count ? unitFor(tracker, weightUnit) : undefined}
           testId="scalar-value"
         />
         <KpiCard label="Entries" value={summary.count} testId="scalar-count">
@@ -206,8 +248,12 @@ export function TrackerDetail({ trackerId }: { readonly trackerId: string }) {
           <>
             <KpiCard
               label="Period mean"
-              value={meanText(summary, tracker.displayPrecision ?? 1)}
-              unit={summary.count ? unitFor(tracker) : undefined}
+              value={
+                pounds && summary.mean
+                  ? kilogramsMeanToPounds(summary.mean)
+                  : meanText(summary, tracker.displayPrecision ?? 1)
+              }
+              unit={summary.count ? unitFor(tracker, weightUnit) : undefined}
               testId="scalar-mean"
             >
               {summary.mean ? (
@@ -215,10 +261,11 @@ export function TrackerDetail({ trackerId }: { readonly trackerId: string }) {
                   <p>
                     Mean of {String(summary.mean.sampleCount)}{' '}
                     {summary.mean.sampleCount === 1 ? 'observation' : 'observations'}; rounded to{' '}
-                    {String(tracker.displayPrecision ?? 1)} decimal places.
+                    {String(pounds ? 1 : (tracker.displayPrecision ?? 1))} decimal places.
                   </p>
                   <p>
-                    Exact mean: sum {summary.mean.sum} / count {String(summary.mean.sampleCount)}
+                    {pounds ? 'Stored kg mean:' : 'Exact mean:'} sum {summary.mean.sum} / count{' '}
+                    {String(summary.mean.sampleCount)}
                   </p>
                 </>
               ) : null}
@@ -228,9 +275,9 @@ export function TrackerDetail({ trackerId }: { readonly trackerId: string }) {
               value={
                 summary.minimum === null
                   ? 'No observations'
-                  : `${summary.minimum} / ${summary.maximum}`
+                  : `${displayWeight(summary.minimum, tracker, weightUnit)} / ${displayWeight(summary.maximum!, tracker, weightUnit)}`
               }
-              unit={summary.count ? unitFor(tracker) : undefined}
+              unit={summary.count ? unitFor(tracker, weightUnit) : undefined}
             />
           </>
         ) : null}
@@ -244,7 +291,7 @@ export function TrackerDetail({ trackerId }: { readonly trackerId: string }) {
           <DurationChart detail={detail} data={data} missingDays="gap" />
         )
       ) : null}
-      <ScalarTable detail={detail} data={data} />
+      <ScalarTable detail={detail} data={data} weightUnit={weightUnit} />
     </div>
   );
 }

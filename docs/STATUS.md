@@ -1,12 +1,63 @@
 # Status
 
-Last updated: milestone 2c checkpoints 1–3 and receipt security.
+Last updated: milestone 2c checkpoint 4 (verified).
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
 specification do not imply that a feature exists.
 
 ## Implemented
+
+### Milestone 2c checkpoint 4: Settings UI
+
+- Server-loaded `/settings`, sidebar/rail entry and screen-reader-labelled phone
+  top-bar gear; phone bottom navigation is unchanged.
+- Layout-fed settings provider, immediately updated after saves; profile is loaded
+  only on `/settings`. Two independently versioned forms for display units and
+  optional height/sex. Browser detection previews explicit-region inference and
+  requires saving; the page identifies default, detected or user-chosen units.
+- Linked height errors and focused summary, live Saved/Unsaved changes status,
+  clear/unusual-height confirmations, comparison conflict panel with use-current
+  and changed-fields-only apply-on-top, explicit retry/expired/load/save failures.
+  Typed values are retained on failure; lost responses reconcile against current
+  values. Unchanged height is never rewritten from its rounded imperial display.
+- Built-in weight displays lb at one decimal, exact half-to-even arithmetic,
+  across overview/detail cards, chart/axis/legend/table, history and entry summaries.
+  Rational means convert before rounding; underlying kg is unchanged. Custom kg
+  trackers are unaffected. Weight input remains kg with a live lb equivalent.
+- Leaving with unsaved edits has no warning or persistent draft. No time-zone
+  control or changed time semantics: those remain checkpoint 5. Android, pounds
+  input, localization, sync, reports and exports remain deferred.
+- Final gates ran consecutively with `OWNHEALTH_BROWSER_GREP` unset and
+  `OWNHEALTH_SCREENSHOTS=milestone-2c-4`. All passed:
+  - `pnpm verify`: generation, lint, formatting, workspace typecheck, boundaries,
+    production build and client-bundle scan; 349 unit tests (2 runner guards,
+    107 design tokens, 38 contracts, 98 domain, 104 web), 18 bootstrap,
+    64 PostgreSQL database, 117 HTTP and 87 browser tests. No skipped tests.
+    The accessibility walk covers both themes, 320 px reflow, forced colours,
+    reduced motion and keyboard navigation.
+  - `pnpm test:compose`: 48/48 checks passed.
+  - `pnpm test:restore`: passed the encrypted restore drill, including its
+    intentional negative probes. The runner does not report a numerical test count.
+  - Production screenshots: 90 checkpoint-specific PNGs (66 Settings states and
+    24 weight views) in `apps/web/screenshots/milestone-2c-4`; 288 PNGs including
+    the existing baseline captures. Every image is newer than the final production
+    build. Manually reviewed fresh desktop dark Settings, phone light profile
+    conflict, desktop light lb chart/table and phone dark lb/custom-kg history.
+  - Scoped Docker checks found no remaining containers, volumes, networks or
+    uniquely tagged images from these final runners. No commit was made.
+
+  The first focused browser run passed 13/15; its browser-region expectation and
+  axis-label selector were corrected. The first full run passed 80/84 browser
+  cases and exposed undersized desktop radio targets, a hidden-page text selector
+  and wrongly nested test declarations. Radio targets were enlarged and tests
+  corrected without weakening their assertions. Subsequent focused runs exposed
+  a stale API-seeded tracker directory in the fixture and duplicate React keys in
+  the new draft-reset logic. The directory is reloaded after seeding; distinct
+  form keys fix the real duplicate-form bug. Desktop axe in both themes passed,
+  the full kg/lb weight flow passed, and both keyboard/navigation-discard cases
+  passed on the corrected production build. The final unfiltered gates above
+  passed after these fixes.
 
 ### Workspace
 

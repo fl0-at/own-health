@@ -1,8 +1,25 @@
 'use client';
 
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useDiary } from '../diary/diary-provider';
-import { GlobeIcon, PlusIcon } from '../ui/icons';
+import { GlobeIcon, PlusIcon, SettingsIcon } from '../ui/icons';
 import { useDisplay } from './display-provider';
+import styles from './top-bar-actions.module.css';
+
+export function SettingsLink() {
+  const pathname = usePathname();
+  return (
+    <Link
+      className={`button button-secondary ${styles.settings}`}
+      href="/settings"
+      aria-label="Settings"
+      aria-current={pathname === '/settings' ? 'page' : undefined}
+    >
+      <SettingsIcon />
+    </Link>
+  );
+}
 
 /** Primary action of the top bar on tablet and desktop. */
 export function AddReadingButton() {

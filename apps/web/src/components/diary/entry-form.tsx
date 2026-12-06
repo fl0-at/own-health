@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 
 import { entryDateTime, isSessionExpiredMessage, useDiary } from './diary-provider';
 import { entrySummary } from './entry-summary';
+import { useSettings } from '../settings/settings-provider';
 
 /** The blood-pressure entry form. Behaviour lives in DiaryProvider. */
 export function EntryForm({
@@ -14,6 +15,7 @@ export function EntryForm({
   readonly measurementFields?: ReactNode;
   readonly scalar?: boolean;
 }) {
+  const { settings } = useSettings();
   const {
     timeZone,
     form,
@@ -201,7 +203,11 @@ export function EntryForm({
                 <span className="numeric">
                   {conflictCurrent.data.kind === 'blood_pressure'
                     ? `${String(conflictCurrent.data.values.systolicMmhg)}/${String(conflictCurrent.data.values.diastolicMmhg)}`
-                    : entrySummary(conflictCurrent, draftTracker ?? undefined)}
+                    : entrySummary(
+                        conflictCurrent,
+                        draftTracker ?? undefined,
+                        settings?.weightUnit,
+                      )}
                 </span>{' '}
                 {conflictCurrent.data.kind === 'blood_pressure' ? 'mmHg, ' : ', '}version{' '}
                 {conflictCurrent.version}.
@@ -244,7 +250,11 @@ export function EntryForm({
                     Saved reading:{' '}
                     {reconciliation.entry.data.kind === 'blood_pressure'
                       ? `${String(reconciliation.entry.data.values.systolicMmhg)}/${String(reconciliation.entry.data.values.diastolicMmhg)} mmHg`
-                      : entrySummary(reconciliation.entry, draftTracker ?? undefined)}
+                      : entrySummary(
+                          reconciliation.entry,
+                          draftTracker ?? undefined,
+                          settings?.weightUnit,
+                        )}
                     , version {reconciliation.entry.version}.
                   </p>
                   <p>

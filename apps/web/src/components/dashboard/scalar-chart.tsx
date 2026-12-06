@@ -12,7 +12,13 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { formatExactDecimalMean, getLocalDateRange } from '@ownhealth/domain';
+import {
+  formatExactDecimalMean,
+  getLocalDateRange,
+  kilogramsMeanToPounds,
+} from '@ownhealth/domain';
+import { useSettings } from '../settings/settings-provider';
+import { displaysPounds } from '../settings/weight-display';
 
 import { TrackerIcon } from '../diary/tracker-icon';
 import { formatDateTick } from '../format';
@@ -41,15 +47,22 @@ function Frame({
   data,
   missingDays,
 }: ScalarChartProps & { readonly missingDays?: MissingDays }) {
-  const points = data ?? scalarDataFor(detail);
+  const { settings } = useSettings();
+  if (!settings) throw new Error('Chart requires loaded settings.');
+  const pounds = displaysPounds(detail.tracker, settings.weightUnit);
+  const points = data ?? scalarDataFor(detail, settings.weightUnit);
   const numeric = detail.tracker.kind === 'numeric';
   const plotted = numeric ? points : totalsDataFor(points, missingDays ?? 'gap');
-  const unit = scalarUnit(detail);
+  const unit = scalarUnit(detail, settings.weightUnit);
   const mean =
     detail.summary.kind === 'numeric' && detail.summary.mean && detail.summary.mean.sampleCount >= 2
       ? detail.summary.mean
       : null;
-  const meanValue = mean ? Number(mean.sum) / mean.sampleCount : null;
+  const meanValue = mean
+    ? pounds
+      ? Number(kilogramsMeanToPounds(mean))
+      : Number(mean.sum) / mean.sampleCount
+    : null;
   const domain = scalarValueAxis(
     [
       ...plotted.flatMap((point) => (point.value === null ? [] : [point.value])),
@@ -76,8 +89,10 @@ function Frame({
       width={68}
       tickFormatter={(value: number) =>
         value.toLocaleString('en', {
-          maximumFractionDigits: detail.tracker.displayPrecision ?? 1,
-          notation: 'compact',
+          minimumFractionDigits: pounds ? 1 : 0,
+          maximumFractionDigits: pounds ? 1 : (detail.tracker.displayPrecision ?? 1),
+          notation: pounds ? 'standard' : 'compact',
+          ...(pounds ? { roundingMode: 'halfEven' as const } : {}),
         })
       }
       label={{ value: unit, position: 'top', offset: 12 }}
@@ -118,8 +133,11 @@ function Frame({
             {mean ? (
               <li>
                 Dashed period mean:{' '}
-                {formatExactDecimalMean(mean, detail.tracker.displayPrecision ?? 1)} {unit}; sum{' '}
-                {mean.sum} / {String(mean.sampleCount)} samples (measurement-weighted).
+                {pounds
+                  ? kilogramsMeanToPounds(mean)
+                  : formatExactDecimalMean(mean, detail.tracker.displayPrecision ?? 1)}{' '}
+                {unit}; {pounds ? 'stored kg sum' : 'sum'} {mean.sum} / {String(mean.sampleCount)}{' '}
+                samples (measurement-weighted).
               </li>
             ) : null}
             {!numeric ? (
