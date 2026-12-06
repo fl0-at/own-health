@@ -20,8 +20,9 @@ code is the reference implementation:
    by text, shape, line style, an icon or position.
 3. **A failure never looks like an empty diary.** Errors are separate designed states that
    say so in words. They never show zeros or an empty list.
-4. **Measurements are shown exactly** as stored, with tabular numerals, and are never
-   rounded for display beyond what the API returns.
+4. **Individual measurements are shown exactly** as stored, with tabular numerals.
+   Numeric aggregate means and chart ticks use configured display precision; exact
+   sum/count inputs remain available in text. Rounding never changes a stored reading.
 5. **No third-party requests.** System fonts only, inline SVG icons, no CDNs.
 
 ## Tokens
@@ -135,12 +136,13 @@ Focus is always visible: a 2 px `--color-focus-ring` outline with an offset, nev
   action that opens the entry sheet, not a page.
 - Dashboard opens a summary-only overview with one card per active tracker and links to
   `/trackers/[trackerId]`. Dashboard remains the current navigation item on detail pages.
-  BP detail retains its charts, KPIs, recent readings and table. Scalar detail uses KPIs
-  and an expandable accessible table from one response; generic charts are deferred.
+  BP detail retains its charts, KPIs, recent readings and table. Scalar detail uses KPIs,
+  a kind-specific chart and an expandable accessible table from one snapshot response.
   Numeric raw points are used through 1,000 observations, otherwise daily means with
   sample counts. Count and duration tables are always daily totals with entry counts.
-  No-observation days are labelled in text, distinct from an observed zero; this does
-  not decide how future charts draw missing days. Duration totals show exact hours,
+  No-entry days default to gaps labelled "No entries", distinct from an observed zero.
+  Totals charts accept an explicit `missingDays` policy (`gap` or `zero`); zero placeholders
+  remain unobserved and do not alter tables, tooltips or KPIs. Duration totals show exact hours,
   minutes and nonzero seconds. Numeric aggregate means use labelled display rounding.
 - No placeholder items. A new destination is added only together with the feature.
 - With multiple active trackers, Add reading first opens a tracker chooser (bottom
@@ -169,11 +171,14 @@ Focus is always visible: a 2 px `--color-focus-ring` outline with an offset, nev
 
 ## Chart conventions
 
-| Series    | Unit | Marker          | Mean line | Colour token      |
-| --------- | ---- | --------------- | --------- | ----------------- |
-| Systolic  | mmHg | filled triangle | dashed    | `seriesSystolic`  |
-| Diastolic | mmHg | hollow circle   | dotted    | `seriesDiastolic` |
-| Pulse     | bpm  | filled diamond  | dashed    | `seriesPulse`     |
+| Series    | Unit                     | Marker                                     | Mean line                    | Colour token      |
+| --------- | ------------------------ | ------------------------------------------ | ---------------------------- | ----------------- |
+| Systolic  | mmHg                     | filled triangle                            | dashed                       | `seriesSystolic`  |
+| Diastolic | mmHg                     | hollow circle                              | dotted                       | `seriesDiastolic` |
+| Pulse     | bpm                      | filled diamond                             | dashed                       | `seriesPulse`     |
+| Numeric   | configured unit          | filled diamond                             | dashed, measurement-weighted | `seriesSystolic`  |
+| Count     | configured unit or count | solid bars; hollow circle at observed zero | none                         | `seriesDiastolic` |
+| Duration  | seconds                  | outlined bars; square at observed zero     | none                         | `seriesPulse`     |
 
 `components/dashboard/chart-series.ts` is the table the Android app mirrors.
 
@@ -192,9 +197,20 @@ Focus is always visible: a 2 px `--color-focus-ring` outline with an offset, nev
 - **The legend is HTML text** that names the marker shape and line style in words. The
   swatches only repeat it.
 - **No pulse:** the pulse card says "No pulse readings in this range." and draws no chart.
+- **Scalar axes:** numeric scales support negative, tiny, large and identical values;
+  nothing is clamped to zero. Totals include the zero baseline. Duration has a seconds
+  axis, not a mixed-unit axis; text shows hours/minutes/seconds and exact integer seconds.
+  Compact chart ticks and numeric mean display rounding never replace exact values.
+- **Scalar tooltips and tables:** both consume the same projected rows. Each row retains
+  its exact decimal or total, rational mean inputs, sample count and observed status.
+  The KPIs consume the same response summary. Daily mean tables retain exact sum/count
+  alongside the rounded display. Missing days say "No entries", never an observed zero.
 - **Accessible table:** every chart has an expandable table with the same values. The SVG
   itself has an accessible name that points to the table.
 - **Sparklines:**
+  - Generic overview remains summary-only: a trailing 31-day series is not recommended
+    until its own dates and semantics can be distinguished from a longer selected range
+    (ADR 0022). No per-tracker requests or generic overview sparklines are added.
   - Count and day sparklines are bars per day; a missing day is a baseline tick, not
     nothing.
   - Value sparklines use round and square markers with dashed and dotted means.
@@ -228,6 +244,17 @@ Module and tokens only.
 
 Shared icons are inline SVGs in `ui/icons.tsx`: decorative, `aria-hidden`, and stroked
 with `currentColor`.
+
+### Multi-tracker component additions
+
+| Component                      | Purpose / key props                                         | States and accessibility                                                                          | Android mirror                                                          |
+| ------------------------------ | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `TrackerOverview`              | Batched active tracker summary cards                        | Loading, error, expired and no-active states; local decorative tracker icon and named detail link | Native summary cards from the same batched contract                     |
+| `TrackerDetail`                | Scalar KPIs, chart and table from one response              | Real empty state, not a failed-load fallback; exact values and sample counts                      | Native per-kind detail screen                                           |
+| `NumericChart`                 | `detail`, optional shared `data`; raw points or daily means | Diamonds, dashed mean at ≥2 samples; no connections; named SVG/chart and text legend              | Native SVG diamonds and dashed reference line, same fixtures            |
+| `CountChart` / `DurationChart` | `detail`, `data?`, `missingDays?` (default `gap`)           | Daily total bars; missing label; observed zero marker; no animation; forced-colour shapes         | Native bars with circle/square zero markers and explicit missing policy |
+| Scalar table                   | Response-derived rows, exact values and mean inputs         | Real expandable table, caption, headers and scoped scrolling                                      | Expandable TalkBack rows with identical values                          |
+| `TrackerIcon`                  | Tracker kind and built-in override                          | Local inline SVG, decorative, text supplies the name                                              | Native local icon with the same kind vocabulary                         |
 
 ## Rules for contributors
 

@@ -1,7 +1,7 @@
 import { createDocument, type ZodOpenApiResponseObject } from 'zod-openapi';
 
 import { LoginRequestSchema, LoginResponseSchema, SessionResponseSchema } from './auth';
-import { DashboardQuerySchema, DashboardResponseSchema } from './diary';
+import { DashboardQuerySchema } from './diary';
 import {
   EntryMutationSchema,
   GenericEntryListQuerySchema,
@@ -279,25 +279,6 @@ export function buildOpenApiDocument(): ReturnType<typeof createDocument> {
             },
             '413': problem('Request body too large.'),
             '415': problem('Content-Type is not application/json.'),
-          },
-        },
-      },
-      [API_V1_PATHS.bloodPressureDashboard]: {
-        get: {
-          tags: ['diary'],
-          operationId: 'getBloodPressureDashboard',
-          summary: 'Get a consistent, timezone-aware BP summary and chart',
-          security: [{ [SESSION_COOKIE_SECURITY]: [] }],
-          requestParams: { query: DashboardQuerySchema },
-          responses: {
-            '200': {
-              description: 'Summary and chart data for the inclusive local-date range.',
-              content: { 'application/json': { schema: DashboardResponseSchema } },
-            },
-            '400': problem('Invalid query, timezone or date range.'),
-            '401': problem('No valid browser session.'),
-            '409': problem('The built-in tracker has not been initialized.'),
-            '500': problem('Unexpected server error.'),
           },
         },
       },

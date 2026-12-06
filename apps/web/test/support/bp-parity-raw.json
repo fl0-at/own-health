@@ -1,0 +1,60 @@
+{
+  "fromDate": "2026-10-25",
+  "throughDate": "2026-10-26",
+  "timeZone": "Europe/Vienna",
+  "todayIsIncomplete": false,
+  "summary": {
+    "readingCount": 2,
+    "daysWithReadings": 1,
+    "latest": {
+      "id": "bdb93adc-e8ea-47ab-84bd-f7f09be33fd6",
+      "trackerId": "2c3e1dca-9536-4ab1-96c1-f29f0616ccd5",
+      "kind": "blood_pressure",
+      "occurredAt": "2026-10-25T01:30:00.000Z",
+      "originalTimezone": "Europe/Vienna",
+      "originalUtcOffsetMinutes": 60,
+      "systolicMmhg": 121,
+      "diastolicMmhg": 80,
+      "pulseBpm": 60,
+      "note": null,
+      "arm": null,
+      "posture": null,
+      "version": 1,
+      "createdAt": "2026-12-06T01:09:21.861Z",
+      "updatedAt": "2026-12-06T01:09:21.861Z"
+    },
+    "systolicMean": {
+      "sum": "241",
+      "sampleCount": 2
+    },
+    "diastolicMean": {
+      "sum": "160",
+      "sampleCount": 2
+    },
+    "pulseMean": {
+      "sum": "60",
+      "sampleCount": 1
+    }
+  },
+  "chart": {
+    "mode": "raw",
+    "points": [
+      {
+        "kind": "reading",
+        "id": "ab3d8ae2-7d4f-40ca-a9a7-68aba9b4149c",
+        "occurredAt": "2026-10-25T00:30:00.000Z",
+        "systolicMmhg": 120,
+        "diastolicMmhg": 80,
+        "pulseBpm": null
+      },
+      {
+        "kind": "reading",
+        "id": "bdb93adc-e8ea-47ab-84bd-f7f09be33fd6",
+        "occurredAt": "2026-10-25T01:30:00.000Z",
+        "systolicMmhg": 121,
+        "diastolicMmhg": 80,
+        "pulseBpm": 60
+      }
+    ]
+  }
+}

@@ -5,7 +5,6 @@ export const API_V1_PATHS = {
   authSession: '/api/v1/auth/session',
   healthLive: '/api/v1/health/live',
   healthReady: '/api/v1/health/ready',
-  bloodPressureDashboard: '/api/v1/dashboard/blood-pressure',
   trackerOverview: '/api/v1/dashboard/overview',
   trackerDetail: '/api/v1/trackers/{trackerId}/dashboard',
   trackers: '/api/v1/trackers',

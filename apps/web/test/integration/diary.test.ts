@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import {
   API_V1_PATHS,
   BloodPressureEntrySchema,
-  DashboardResponseSchema,
+  TrackerDetailResponseSchema,
   GenericEntrySchema,
   GenericEntryListResponseSchema,
   GenericVersionConflictSchema,
@@ -29,6 +29,12 @@ let ownerSession: SignedIn;
 let otherOwner: TestAccount;
 let otherSession: SignedIn;
 let trackerId: string;
+
+function dashboardFrom(body: unknown) {
+  const detail = TrackerDetailResponseSchema.parse(body);
+  if (!('dashboard' in detail)) throw new Error('Expected BP dashboard.');
+  return detail.dashboard;
+}
 
 beforeAll(async () => {
   owner = await createTestAccount('diary-owner');
@@ -317,7 +323,7 @@ describe('blood-pressure entries', () => {
     );
 
     const response = await request(
-      `${API_V1_PATHS.bloodPressureDashboard}?${queryString({
+      `/api/v1/trackers/${trackerId}/dashboard?${queryString({
         fromDate: '2026-03-29',
         throughDate: '2026-03-29',
         timeZone: 'Europe/Vienna',
@@ -325,7 +331,7 @@ describe('blood-pressure entries', () => {
       { cookie: ownerSession.cookie },
     );
     expect(response.status).toBe(200);
-    const dashboard = DashboardResponseSchema.parse(await response.json());
+    const dashboard = dashboardFrom(await response.json());
     expect(dashboard).toMatchObject({
       fromDate: '2026-03-29',
       throughDate: '2026-03-29',
@@ -347,7 +353,7 @@ describe('blood-pressure entries', () => {
     ]);
 
     const oversized = await request(
-      `${API_V1_PATHS.bloodPressureDashboard}?${queryString({
+      `/api/v1/trackers/${trackerId}/dashboard?${queryString({
         fromDate: '2026-01-01',
         throughDate: '2027-01-01',
         timeZone: 'UTC',
@@ -382,13 +388,13 @@ describe('blood-pressure entries', () => {
       }));
     await testDb().entry.createMany({ data: samples(1000) });
 
-    const dashboardUrl = `${API_V1_PATHS.bloodPressureDashboard}?${queryString({
+    const dashboardUrl = `/api/v1/trackers/${trackerId}/dashboard?${queryString({
       fromDate: '2041-01-15',
       throughDate: '2041-01-15',
       timeZone: 'UTC',
     })}`;
     const rawResponse = await request(dashboardUrl, { cookie: ownerSession.cookie });
-    const rawDashboard = DashboardResponseSchema.parse(await rawResponse.json());
+    const rawDashboard = dashboardFrom(await rawResponse.json());
     expect(rawDashboard.chart.mode).toBe('raw');
     expect(rawDashboard.chart.points).toHaveLength(1000);
 
@@ -396,7 +402,7 @@ describe('blood-pressure entries', () => {
     const aggregateResponse = await request(dashboardUrl, { cookie: ownerSession.cookie });
     const aggregateBody: unknown = await aggregateResponse.json();
     expect(aggregateResponse.status, JSON.stringify(aggregateBody)).toBe(200);
-    const aggregateDashboard = DashboardResponseSchema.parse(aggregateBody);
+    const aggregateDashboard = dashboardFrom(aggregateBody);
     expect(aggregateDashboard.chart.mode).toBe('daily_average');
     expect(aggregateDashboard.summary.readingCount).toBe(1001);
     expect(aggregateDashboard.summary.systolicMean).toEqual({
@@ -466,14 +472,14 @@ describe('blood-pressure entries', () => {
     expect(GenericEntryListResponseSchema.parse(await history.json()).entries).toEqual([]);
 
     const dashboard = await request(
-      `${API_V1_PATHS.bloodPressureDashboard}?${queryString({
+      `/api/v1/trackers/${await initializeTracker(otherSession)}/dashboard?${queryString({
         fromDate: '2026-04-15',
         throughDate: '2026-04-15',
         timeZone: 'Europe/Vienna',
       })}`,
       { cookie: otherSession.cookie },
     );
-    expect(DashboardResponseSchema.parse(await dashboard.json()).summary.readingCount).toBe(0);
+    expect(dashboardFrom(await dashboard.json()).summary.readingCount).toBe(0);
   });
 
   it('preserves provenance for value updates and resolves explicit time corrections', async () => {

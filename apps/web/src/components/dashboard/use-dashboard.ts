@@ -2,7 +2,6 @@
 
 import {
   API_V1_PATHS,
-  DashboardResponseSchema,
   TrackerDetailResponseSchema,
   ProblemSchema,
   type DashboardResponse,
@@ -54,14 +53,15 @@ export function useDashboard(
   const pathname = usePathname();
   const { trackers } = useDiary();
   const bpId = trackers.find((tracker) => tracker.builtinKey === 'blood_pressure')?.id;
-  const visible = pathname === `/trackers/${trackerId ?? bpId ?? ''}`;
+  const selectedId = trackerId ?? bpId;
+  const visible = pathname === `/trackers/${selectedId ?? ''}`;
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (!visible || !timeZone || !trackerReady || !range) {
+    if (!visible || !selectedId || !timeZone || !trackerReady || !range) {
       return;
     }
     const controller = new AbortController();
@@ -77,7 +77,7 @@ export function useDashboard(
         });
         try {
           const response = await fetch(
-            `${trackerId ? API_V1_PATHS.trackerDetail.replace('{trackerId}', trackerId) : API_V1_PATHS.bloodPressureDashboard}?${query.toString()}`,
+            `${API_V1_PATHS.trackerDetail.replace('{trackerId}', selectedId)}?${query.toString()}`,
             { credentials: 'same-origin', cache: 'no-store', signal: controller.signal },
           );
           if (!response.ok) {
@@ -91,15 +91,12 @@ export function useDashboard(
             return;
           }
           const body: unknown = await response.json();
-          const detail = trackerId ? TrackerDetailResponseSchema.safeParse(body) : null;
-          const parsed = DashboardResponseSchema.safeParse(
-            detail?.success && 'dashboard' in detail.data ? detail.data.dashboard : body,
-          );
-          if (!parsed.success) {
+          const detail = TrackerDetailResponseSchema.safeParse(body);
+          if (!detail.success || !('dashboard' in detail.data)) {
             setError('The dashboard response could not be verified. Retry.');
             return;
           }
-          setDashboard(parsed.data);
+          setDashboard(detail.data.dashboard);
         } catch {
           if (!controller.signal.aborted) {
             setError('The server could not be reached. Dashboard data is unavailable.');
@@ -115,7 +112,7 @@ export function useDashboard(
       window.cancelAnimationFrame(frame);
       controller.abort();
     };
-  }, [attempt, range, refreshVersion, timeZone, trackerReady, trackerId, visible]);
+  }, [attempt, range, refreshVersion, timeZone, trackerReady, selectedId, visible]);
 
   const retry = useCallback(() => setAttempt((current) => current + 1), []);
 

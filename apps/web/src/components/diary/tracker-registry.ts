@@ -9,6 +9,7 @@ import { ReadingRow } from './reading-row';
 import { countAdapter, durationAdapter, numericAdapter } from './scalar-adapter';
 import { ScalarEntryForm } from './scalar-form';
 import { GenericEntryRow } from './generic-entry-row';
+import { NumericChart, CountChart, DurationChart } from '../dashboard/scalar-chart';
 
 type WebTrackerDefinition =
   | {
@@ -19,6 +20,7 @@ type WebTrackerDefinition =
       readonly row: typeof ReadingRow | typeof GenericEntryRow;
       readonly dashboard?: typeof Dashboard;
       readonly table?: typeof DataTable;
+      readonly chart?: typeof NumericChart;
     }
   | {
       readonly exposed: false;
@@ -41,6 +43,7 @@ export const TRACKER_WEB_REGISTRY = {
     adapter: numericAdapter,
     form: ScalarEntryForm,
     row: GenericEntryRow,
+    chart: NumericChart,
   },
   count: {
     exposed: true,
@@ -48,6 +51,7 @@ export const TRACKER_WEB_REGISTRY = {
     adapter: countAdapter,
     form: ScalarEntryForm,
     row: GenericEntryRow,
+    chart: CountChart,
   },
   duration: {
     exposed: true,
@@ -55,5 +59,6 @@ export const TRACKER_WEB_REGISTRY = {
     adapter: durationAdapter,
     form: ScalarEntryForm,
     row: GenericEntryRow,
+    chart: DurationChart,
   },
 } as const satisfies Record<TrackerKind, WebTrackerDefinition>;

@@ -15,7 +15,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r typecheck",
-    "test:unit": "pnpm -r test:unit",
+    "test:unit": "node --test scripts/assert-full-verification.test.mjs && pnpm -r test:unit",
     "build": "pnpm --filter @ownhealth/web build",
     "openapi": "pnpm --filter @ownhealth/contracts openapi",
     "tokens": "pnpm --filter @ownhealth/design-tokens tokens",
@@ -24,7 +24,7 @@
     "test:integration": "node scripts/run-integration.mjs",
     "test:compose": "node scripts/compose-smoke.mjs",
     "test:restore": "node scripts/restore-drill.mjs",
-    "verify": "pnpm generate && pnpm lint && pnpm format:check && pnpm typecheck && pnpm check:boundaries && pnpm test:unit && pnpm build && pnpm check:bundle && pnpm test:integration"
+    "verify": "node scripts/assert-full-verification.mjs && pnpm generate && pnpm lint && pnpm format:check && pnpm typecheck && pnpm check:boundaries && pnpm test:unit && pnpm build && pnpm check:bundle && pnpm test:integration"
   },
   "devDependencies": {
     "@eslint/js": "catalog:",

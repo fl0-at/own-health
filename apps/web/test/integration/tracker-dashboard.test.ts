@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import rawParity from '../support/bp-parity-raw.json';
+import dailyParity from '../support/bp-parity-daily.json';
 import {
   API_V1_PATHS,
   DashboardResponseSchema,
@@ -286,12 +288,19 @@ describe('tracker aggregation HTTP', () => {
     expect(JSON.stringify(overview)).not.toContain('"chart"');
   });
 
-  it('keeps BP raw and daily paths identical to the existing endpoint', async () => {
+  it('preserves the captured legacy BP raw and daily parity outputs', async () => {
     for (const size of [2, 1001]) {
+      const fixture = DashboardResponseSchema.parse(size === 2 ? rawParity : dailyParity);
+      if (!fixture.summary.latest) throw new Error('Parity fixture requires latest.');
       await testDb().entry.deleteMany({ where: { ownerId: owner.id, trackerId: bpId } });
       await testDb().entry.createMany({
         data: Array.from({ length: size }, (_, index) => ({
-          id: randomUUID(),
+          id:
+            size === 2 && fixture.chart.points[index]?.kind === 'reading'
+              ? fixture.chart.points[index].id
+              : index === 1
+                ? fixture.summary.latest!.id
+                : `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
           ownerId: owner.id,
           trackerId: bpId,
           kind: 'blood_pressure' as const,
@@ -301,32 +310,36 @@ describe('tracker aggregation HTTP', () => {
           systolicMmhg: 120 + (index % 2),
           diastolicMmhg: 80,
           pulseBpm: index % 2 ? 60 : null,
+          createdAt: new Date(fixture.summary.latest!.createdAt),
+          updatedAt: new Date(fixture.summary.latest!.updatedAt),
         })),
       });
-      const legacy = DashboardResponseSchema.parse(
-        await (
-          await request(API_V1_PATHS.bloodPressureDashboard + query, { cookie: session.cookie })
-        ).json(),
-      );
       const detail = TrackerDetailResponseSchema.parse(
         await (
           await request(`/api/v1/trackers/${bpId}/dashboard${query}`, { cookie: session.cookie })
         ).json(),
       );
       if (!('dashboard' in detail)) throw new Error('Expected BP detail.');
-      expect(detail.dashboard).toEqual(legacy);
+      expect(detail.dashboard).toEqual({
+        ...fixture,
+        summary: { ...fixture.summary, latest: { ...fixture.summary.latest, trackerId: bpId } },
+      });
       const overview = TrackerOverviewResponseSchema.parse(
         await (
           await request(API_V1_PATHS.trackerOverview + query, { cookie: session.cookie })
         ).json(),
       );
       expect(overview.trackers[0]!.summary).toMatchObject({
-        count: legacy.summary.readingCount,
-        systolicMean: legacy.summary.systolicMean,
-        diastolicMean: legacy.summary.diastolicMean,
-        pulseMean: legacy.summary.pulseMean,
+        count: fixture.summary.readingCount,
+        systolicMean: fixture.summary.systolicMean,
+        diastolicMean: fixture.summary.diastolicMean,
+        pulseMean: fixture.summary.pulseMean,
       });
     }
+    expect(
+      (await request('/api/v1/dashboard/blood-pressure' + query, { cookie: session.cookie }))
+        .status,
+    ).toBe(404);
   });
 
   it('enforces ownership, validation, archive exclusion, empty ranges and method/cache policy', async () => {

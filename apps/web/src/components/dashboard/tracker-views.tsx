@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import type { GenericTracker, TrackerDetailResponse } from '@ownhealth/contracts';
+import type { GenericTracker } from '@ownhealth/contracts';
 import {
   formatExactDecimalMean,
   formatExactMean,
@@ -9,11 +9,13 @@ import {
   type TrackerSummary,
 } from '@ownhealth/domain';
 
-import { formatInstant, formatLocalDate } from '../format';
 import { StatePanel } from '../ui/state-panel';
+import { TrackerIcon } from '../diary/tracker-icon';
 import { KpiCard } from './kpi-card';
 import { useTrackerDashboard } from './use-tracker-dashboard';
 import styles from './tracker-views.module.css';
+import { scalarDataFor, type ScalarDetail, type ScalarDatum } from './scalar-data';
+import { NumericChart, CountChart, DurationChart } from './scalar-chart';
 
 export function trackerValue(summary: TrackerSummary): string {
   switch (summary.kind) {
@@ -83,6 +85,7 @@ export function TrackerOverview() {
           value={trackerValue(summary)}
           unit={summary.count ? unitFor(tracker) : undefined}
         >
+          <TrackerIcon tracker={tracker} />
           <p>
             {summary.kind === 'count' || summary.kind === 'duration'
               ? 'Total in this range'
@@ -100,8 +103,6 @@ export function TrackerOverview() {
   );
 }
 
-type ScalarDetail = Extract<TrackerDetailResponse, { summary: unknown }>;
-
 function meanText(summary: TrackerSummary, precision: number): string {
   if (summary.kind === 'numeric')
     return formatExactDecimalMean(summary.mean, precision) ?? 'No observations';
@@ -114,7 +115,13 @@ function meanText(summary: TrackerSummary, precision: number): string {
     : 'No observations';
 }
 
-function ScalarTable({ detail }: { readonly detail: ScalarDetail }) {
+function ScalarTable({
+  detail,
+  data,
+}: {
+  readonly detail: ScalarDetail;
+  readonly data: readonly ScalarDatum[];
+}) {
   const { chart, tracker } = detail;
   return (
     <details className={styles.table}>
@@ -134,7 +141,11 @@ function ScalarTable({ detail }: { readonly detail: ScalarDetail }) {
             <tr>
               <th scope="col">{chart.mode === 'raw' ? 'Measured' : 'Local date'}</th>
               <th scope="col">
-                {tracker.kind === 'numeric' && chart.mode === 'daily' ? 'Mean' : 'Value'}
+                {tracker.kind === 'numeric' && chart.mode === 'daily'
+                  ? 'Mean'
+                  : tracker.kind === 'duration'
+                    ? 'Duration (hours, minutes, seconds)'
+                    : 'Value'}
                 {unitFor(tracker) ? ` (${unitFor(tracker)})` : ''}
               </th>
               <th scope="col">Samples</th>
@@ -142,30 +153,24 @@ function ScalarTable({ detail }: { readonly detail: ScalarDetail }) {
             </tr>
           </thead>
           <tbody>
-            {chart.mode === 'raw'
-              ? chart.points.map((point) => (
-                  <tr key={point.id}>
-                    <td>
-                      <time dateTime={point.occurredAt}>
-                        {formatInstant(point.occurredAt, detail.timeZone)}
-                      </time>
-                    </td>
-                    <td>{point.data.values.value}</td>
-                    <td>1</td>
-                  </tr>
-                ))
-              : chart.points.map((point) => (
-                  <tr key={point.localDate}>
-                    <td>{formatLocalDate(point.localDate)}</td>
-                    <td>
-                      {point.observed
-                        ? meanText(point.summary, tracker.displayPrecision ?? 1)
-                        : 'No observation'}
-                    </td>
-                    <td>{point.sampleCount}</td>
-                    <td>{point.observed ? 'Observed' : 'No observation'}</td>
-                  </tr>
-                ))}
+            {data.map((point) => (
+              <tr key={point.key} data-exact={point.exact ?? ''} data-samples={point.samples}>
+                <td>{point.date}</td>
+                <td>
+                  {point.text}
+                  {point.observed && point.exact !== point.text ? (
+                    <span className={styles.exact}>
+                      Exact: {point.exact}
+                      {tracker.kind === 'duration' ? ' seconds' : ''}
+                    </span>
+                  ) : null}
+                </td>
+                <td>{point.samples}</td>
+                {chart.mode === 'daily' ? (
+                  <td>{point.observed ? 'Observed' : 'No entries'}</td>
+                ) : null}
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
@@ -179,6 +184,7 @@ export function TrackerDetail({ trackerId }: { readonly trackerId: string }) {
   if (!('summary' in state.data)) throw new Error('Expected scalar detail response.');
   const detail = state.data;
   const { tracker, summary } = detail;
+  const data = scalarDataFor(detail);
   return (
     <div className={styles.detail} data-testid="tracker-detail">
       {summary.count === 0 ? (
@@ -191,8 +197,9 @@ export function TrackerDetail({ trackerId }: { readonly trackerId: string }) {
           label={summary.kind === 'numeric' ? 'Latest observation' : 'Total'}
           value={trackerValue(summary)}
           unit={summary.count ? unitFor(tracker) : undefined}
+          testId="scalar-value"
         />
-        <KpiCard label="Entries" value={summary.count}>
+        <KpiCard label="Entries" value={summary.count} testId="scalar-count">
           <p>Entries in this range</p>
         </KpiCard>
         {summary.kind === 'numeric' ? (
@@ -201,6 +208,7 @@ export function TrackerDetail({ trackerId }: { readonly trackerId: string }) {
               label="Period mean"
               value={meanText(summary, tracker.displayPrecision ?? 1)}
               unit={summary.count ? unitFor(tracker) : undefined}
+              testId="scalar-mean"
             >
               {summary.mean ? (
                 <>
@@ -227,7 +235,16 @@ export function TrackerDetail({ trackerId }: { readonly trackerId: string }) {
           </>
         ) : null}
       </div>
-      <ScalarTable detail={detail} />
+      {summary.count ? (
+        tracker.kind === 'numeric' ? (
+          <NumericChart detail={detail} data={data} />
+        ) : tracker.kind === 'count' ? (
+          <CountChart detail={detail} data={data} missingDays="gap" />
+        ) : (
+          <DurationChart detail={detail} data={data} missingDays="gap" />
+        )
+      ) : null}
+      <ScalarTable detail={detail} data={data} />
     </div>
   );
 }

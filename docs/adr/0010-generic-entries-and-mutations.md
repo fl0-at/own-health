@@ -54,7 +54,10 @@ Each account gets a BP tracker on the server at account creation. Existing
 owners without one receive one in the migration and on restore. Existing
 trackers are not changed. Generic cross-tracker
 listing is bounded and owner-scoped; entry reads and mutations are nested
-under their tracker. The BP dashboard remains a read-only specialized route.
+under their tracker. The BP dashboard remains a read-only specialized response in the generic tracker detail
+route (ADR 0022). Its unused legacy route was retired in milestone 2b checkpoint 4
+after recording raw/daily parity fixtures. This does not change the accepted status or
+the verified milestone 2a mutation decisions.
 Numeric, count and duration values outside configured tracker bounds require
 `confirmUnusualValue: true` in the mutation payload; confirmed values are saved
 unchanged. Blood-pressure validation and presentation remain unchanged.

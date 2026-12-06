@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest';
+import { TrackerDetailResponseSchema } from '@ownhealth/contracts';
+import { aggregateTrackerRange, aggregateTrackerDays, fillTrackerDays } from '@ownhealth/domain';
+
+import { scalarDataFor, scalarTooltip, scalarValueAxis, totalsDataFor } from './scalar-data';
+
+const query = { fromDate: '2026-10-24', throughDate: '2026-10-26', timeZone: 'Europe/Vienna' };
+
+function fixture(kind: 'numeric' | 'count' | 'duration', dailyNumeric = false) {
+  const observations = (kind === 'numeric' ? ['-0.000001', '0.25'] : [0, 7]).map(
+    (value, index) => ({
+      id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+      occurredAt: index ? '2026-10-25T01:30:00.000Z' : '2026-10-24T12:00:00.000Z',
+      data:
+        kind === 'numeric'
+          ? { kind, schemaVersion: 1 as const, values: { value: String(value) } }
+          : kind === 'count'
+            ? { kind, schemaVersion: 1 as const, values: { count: Number(value) } }
+            : { kind, schemaVersion: 1 as const, values: { seconds: Number(value) } },
+    }),
+  );
+  const aggregation = aggregateTrackerRange(kind, observations, query);
+  const parsed = TrackerDetailResponseSchema.parse({
+    ...query,
+    tracker: {
+      id: '00000000-0000-4000-8000-000000000010',
+      kind,
+      name: `Synthetic ${kind}`,
+      unit: kind === 'duration' ? 's' : 'units',
+      displayPrecision: 6,
+      inputMin: null,
+      inputMax: null,
+      builtinKey: null,
+      configSchemaVersion: 1,
+      version: 1,
+      archivedAt: null,
+    },
+    summary: aggregation.summary,
+    chart: dailyNumeric
+      ? {
+          mode: 'daily',
+          points: fillTrackerDays(
+            query.fromDate,
+            query.throughDate,
+            aggregateTrackerDays(kind, observations, query.timeZone),
+          ),
+        }
+      : aggregation.chart,
+  });
+  if (!('summary' in parsed)) throw new Error('Expected scalar fixture.');
+  return parsed;
+}
+
+describe('scalar response projections', () => {
+  for (const kind of ['numeric', 'count', 'duration'] as const) {
+    it(`${kind} keeps exact plotted/tooltip/table values and KPI inputs from one response`, () => {
+      const detail = fixture(kind);
+      const data = scalarDataFor(detail);
+      expect(data.filter((point) => point.observed).map((point) => point.exact)).toEqual(
+        kind === 'numeric' ? ['-0.000001', '0.25'] : ['0', '7'],
+      );
+      expect(data.reduce((sum, point) => sum + point.samples, 0)).toBe(detail.summary.count);
+      if (detail.summary.kind === 'numeric') {
+        expect(detail.summary.mean).toEqual({ sum: '0.249999', sampleCount: 2 });
+        expect(data.at(-1)?.exact).toBe(detail.summary.latest?.values.value);
+      } else if ('total' in detail.summary) {
+        expect(data.reduce((sum, point) => sum + BigInt(point.exact ?? '0'), 0n).toString()).toBe(
+          detail.summary.total,
+        );
+      }
+      for (const point of data.filter((point) => point.observed)) {
+        expect(scalarTooltip(point, kind === 'duration' ? 'seconds' : 'units')).toContain(
+          point.text,
+        );
+      }
+    });
+  }
+  for (const kind of ['count', 'duration'] as const) {
+    it(`${kind} distinguishes missing gaps, explicit zero placeholders and observed zero`, () => {
+      const data = scalarDataFor(fixture(kind));
+      const gaps = totalsDataFor(data, 'gap');
+      const zeroes = totalsDataFor(data, 'zero');
+      expect(gaps.map((point) => point.value)).toEqual([0, 7, null]);
+      expect(zeroes.map((point) => point.value)).toEqual([0, 7, 0]);
+      expect(zeroes.map((point) => point.observed)).toEqual([true, true, false]);
+      expect(scalarTooltip(zeroes[2]!, 'units')).toContain('No entries; 0 samples');
+      expect(scalarTooltip(zeroes[0]!, kind === 'duration' ? 'seconds' : 'units')).toContain(
+        kind === 'duration' ? '0 h 0 min; 1 samples; exact 0 seconds' : '0 units; 1 samples',
+      );
+    });
+  }
+  it('daily numeric means retain exact rational inputs and local DST day starts', () => {
+    const detail = fixture('numeric', true);
+    const data = scalarDataFor(detail);
+    expect(data.map((point) => point.exact)).toEqual(['-0.000001 / 1', '0.25 / 1', null]);
+    expect(data[1]!.x).toBe(Date.parse('2026-10-24T22:00:00.000Z'));
+    expect(data[2]!.x - data[1]!.x).toBe(25 * 3600000);
+  });
+  it('supports negative, tiny, large, identical and empty coordinate ranges without clamping', () => {
+    for (const values of [[-5, -1], [-0.000001, 0.000001], [999999999999], [3, 3], []]) {
+      const domain = scalarValueAxis(values);
+      expect(domain[1]).toBeGreaterThan(domain[0]);
+      for (const value of values) {
+        expect(domain[0]).toBeLessThan(value);
+        expect(domain[1]).toBeGreaterThan(value);
+      }
+    }
+    expect(scalarValueAxis([0, 7], true)[0]).toBe(0);
+  });
+});
