@@ -1,21 +1,33 @@
 import { NO_STORE_CACHE_CONTROL, ProfileSchema, SettingsSchema } from '@ownhealth/contracts';
+import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
   closeTestDb,
   createTestAccount,
+  login,
   origin,
+  parseSetCookies,
   request,
   signInAs,
   testDb,
   type SignedIn,
 } from '../support/app';
+import { SESSION_COOKIE_NAME } from '../support/constants';
 
 let owner: SignedIn;
 let other: SignedIn;
 let ownerId: string;
+let migrator: pg.Client;
+
+const migratorUrl = process.env['MIGRATION_DATABASE_URL'];
+if (!migratorUrl) {
+  throw new Error('MIGRATION_DATABASE_URL is required for the inference fault test.');
+}
 
 beforeAll(async () => {
+  migrator = new pg.Client({ connectionString: migratorUrl });
+  await migrator.connect();
   const account = await createTestAccount('settings-owner');
   ownerId = account.id;
   owner = await signInAs(account);
@@ -23,32 +35,116 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await migrator.end();
   await closeTestDb();
 });
+
+const credentials = ({ email, password }: { email: string; password: string }) => ({
+  email,
+  password,
+});
+
+const settingsRow = (id: string) =>
+  testDb().userSettings.findUniqueOrThrow({ where: { ownerId: id } });
 
 describe('settings and profile', () => {
   it('infers once on concurrent logins and preserves a later user choice', async () => {
     const account = await createTestAccount('settings-login');
-    const login = (language: string) =>
-      request('/api/v1/auth/login', {
-        method: 'POST',
-        origin: origin(),
-        headers: { 'accept-language': language },
-        json: { email: account.email, password: account.password },
-      });
-    const responses = await Promise.all([login('en-US,en;q=0.9'), login('en-US,en;q=0.9')]);
+    const signIn = (language: string) =>
+      login(credentials(account), { headers: { 'accept-language': language } });
+    const responses = await Promise.all([signIn('en-US,en;q=0.9'), signIn('en-US,en;q=0.9')]);
     expect(responses.map((response) => response.status)).toEqual([200, 200]);
-    expect(
-      await testDb().userSettings.findUniqueOrThrow({ where: { ownerId: account.id } }),
-    ).toMatchObject({ version: 2, unitsSource: 'inferred', weightUnit: 'lb', heightUnit: 'ft_in' });
+    expect(await settingsRow(account.id)).toMatchObject({
+      version: 2,
+      unitsSource: 'inferred',
+      weightUnit: 'lb',
+      heightUnit: 'ft_in',
+    });
     await testDb().userSettings.update({
       where: { ownerId: account.id },
       data: { unitsSource: 'user', weightUnit: 'kg', heightUnit: 'cm', version: 3 },
     });
-    expect((await login('en-US')).status).toBe(200);
+    expect((await signIn('en-US')).status).toBe(200);
+    expect(await settingsRow(account.id)).toMatchObject({
+      version: 3,
+      unitsSource: 'user',
+      weightUnit: 'kg',
+      heightUnit: 'cm',
+    });
+  });
+
+  it('infers metric from an explicit non-imperial region', async () => {
+    const account = await createTestAccount('settings-region');
     expect(
-      await testDb().userSettings.findUniqueOrThrow({ where: { ownerId: account.id } }),
-    ).toMatchObject({ version: 3, unitsSource: 'user', weightUnit: 'kg', heightUnit: 'cm' });
+      (await login(credentials(account), { headers: { 'accept-language': 'de, de-AT;q=0.8' } }))
+        .status,
+    ).toBe(200);
+    expect(await settingsRow(account.id)).toMatchObject({
+      version: 2,
+      unitsSource: 'inferred',
+      weightUnit: 'kg',
+      heightUnit: 'cm',
+    });
+  });
+
+  it('writes nothing at sign-in without an explicit region tag', async () => {
+    const account = await createTestAccount('settings-no-region');
+    for (const language of ['en, de;q=0.9', '*', 'not a tag']) {
+      const response = await login(credentials(account), {
+        headers: { 'accept-language': language },
+      });
+      expect(response.status, language).toBe(200);
+    }
+    expect(await settingsRow(account.id)).toMatchObject({
+      version: 1,
+      unitsSource: 'default',
+      weightUnit: 'kg',
+      heightUnit: 'cm',
+    });
+  });
+
+  it('signs in unchanged when the inference write fails', async () => {
+    const account = await createTestAccount('settings-fault');
+    const headers = { 'accept-language': 'en-US-x-ohlogmk' };
+    await migrator.query(`
+      CREATE FUNCTION public.ownhealth_test_fail_inference() RETURNS trigger
+      LANGUAGE plpgsql AS $$
+      BEGIN
+        IF NEW.owner_id = '${account.id}'::uuid THEN
+          RAISE EXCEPTION 'Synthetic inference fault.' USING ERRCODE = 'P0001';
+        END IF;
+        RETURN NEW;
+      END
+      $$;
+    `);
+    await migrator.query(`
+      CREATE TRIGGER ownhealth_test_fail_inference BEFORE UPDATE ON user_settings
+      FOR EACH ROW EXECUTE FUNCTION public.ownhealth_test_fail_inference();
+    `);
+    let failed: Response;
+    try {
+      failed = await login(credentials(account), { headers });
+    } finally {
+      await migrator.query('DROP TRIGGER IF EXISTS ownhealth_test_fail_inference ON user_settings');
+      await migrator.query('DROP FUNCTION IF EXISTS public.ownhealth_test_fail_inference()');
+    }
+    expect(await settingsRow(account.id)).toMatchObject({ version: 1, unitsSource: 'default' });
+
+    const succeeded = await login(credentials(account), { headers });
+    expect(await settingsRow(account.id)).toMatchObject({ version: 2, unitsSource: 'inferred' });
+    expect(failed.status).toBe(200);
+    expect(failed.status).toBe(succeeded.status);
+    expect(await failed.json()).toEqual(await succeeded.json());
+    const cookieNames = (response: Response) =>
+      parseSetCookies(response)
+        .map((cookie) => cookie.name)
+        .sort();
+    expect(cookieNames(failed)).toEqual(cookieNames(succeeded));
+    const token = parseSetCookies(failed).find((cookie) => cookie.name === SESSION_COOKIE_NAME);
+    if (!token) throw new Error('The sign-in after a failed inference set no session cookie.');
+    expect(
+      (await request('/api/v1/auth/session', { cookie: `${token.name}=${token.value}` })).status,
+    ).toBe(200);
   });
 
   it('provisions separate owner-scoped documents and does not cache them', async () => {
@@ -60,9 +156,11 @@ describe('settings and profile', () => {
       const body = await response.json();
       if (path.endsWith('settings')) {
         expect(SettingsSchema.parse(body)).toMatchObject({
-          version: 2,
+          version: 1,
           timeZone: 'Europe/Vienna',
-          unitsSource: 'inferred',
+          weightUnit: 'kg',
+          heightUnit: 'cm',
+          unitsSource: 'default',
         });
       } else {
         expect(ProfileSchema.parse(body)).toMatchObject({ version: 1, heightCm: null, sex: null });
@@ -117,7 +215,7 @@ describe('settings and profile', () => {
       SettingsSchema.parse(
         await (await request('/api/v1/settings', { cookie: other.cookie })).json(),
       ),
-    ).toMatchObject({ version: 2, unitsSource: 'inferred' });
+    ).toMatchObject({ version: 1, unitsSource: 'default' });
   });
 
   it('validates, saves, conflicts and clears private profile data', async () => {
@@ -126,11 +224,14 @@ describe('settings and profile', () => {
     const changes = { heightCm: '171.45', sex: 'prefer_not_to_say' };
     const saved = await send({ schemaVersion: 1, baseVersion: 1, changes });
     expect(saved.status).toBe(200);
+    expect(saved.headers.get('cache-control')).toBe(NO_STORE_CACHE_CONTROL);
     expect(ProfileSchema.parse(await saved.json())).toMatchObject({ version: 2, ...changes });
-    expect((await send({ schemaVersion: 1, baseVersion: 1, changes })).status).toBe(409);
-    expect(
-      (await send({ schemaVersion: 1, baseVersion: 2, changes: { heightCm: '300' } })).status,
-    ).toBe(400);
+    const conflict = await send({ schemaVersion: 1, baseVersion: 1, changes });
+    expect(conflict.status).toBe(409);
+    expect(conflict.headers.get('cache-control')).toBe(NO_STORE_CACHE_CONTROL);
+    const unusual = await send({ schemaVersion: 1, baseVersion: 2, changes: { heightCm: '300' } });
+    expect(unusual.status).toBe(400);
+    expect(await unusual.json()).toMatchObject({ code: 'unusual_value_confirmation_required' });
     const confirmed = await send({
       schemaVersion: 1,
       baseVersion: 2,
@@ -178,6 +279,11 @@ describe('settings and profile', () => {
       baseVersion: 3,
       changes: { timeZone: 'No/Such_Zone' },
     };
+    for (const path of ['/api/v1/settings', '/api/v1/profile']) {
+      const anonymous = await request(path, { method: 'PATCH', origin: origin(), json: update });
+      expect(anonymous.status, path).toBe(401);
+      expect(anonymous.headers.get('cache-control'), path).toBe(NO_STORE_CACHE_CONTROL);
+    }
     expect(
       (await request('/api/v1/settings', { method: 'PATCH', cookie: owner.cookie, json: update }))
         .status,
@@ -189,7 +295,9 @@ describe('settings and profile', () => {
         origin: origin(),
         json,
       });
-    expect((await send(update)).status).toBe(400);
+    const invalidZone = await send(update);
+    expect(invalidZone.status).toBe(400);
+    expect(await invalidZone.json()).toMatchObject({ code: 'invalid_time_zone' });
     expect((await send({ ...update, changes: {} })).status).toBe(400);
     expect((await send({ ...update, ownerId: 'other' })).status).toBe(400);
     expect(

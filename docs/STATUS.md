@@ -349,26 +349,44 @@ use strict contracts and optimistic versions; region inference and exact unit
 conversions are shared domain functions. Profile export and per-report consent
 remain milestone 4c obligations.
 
-On sign-in, `Accept-Language` supplies region inference only while the unit source
-is default; existing signed-in sessions wait for their next sign-in. Browser or
-proxy language reduction can affect the result. Settings UI and the display/capture
-time-zone split remain separate checkpoints 4 and 5; checkpoint 5 starts with DST
-unit tests. No UI, navigation or time-zone behavior has changed in this pass.
+Inference runs at sign-in from `Accept-Language`, not on page load, so sessions
+that were already signed in when this shipped infer only at their next sign-in.
+It writes, and marks the source inferred, only when the language list contains a
+valid tag with an explicit region subtag and the source is still default; a list
+of bare languages (for example `en, de`), `*` or no header writes nothing and
+leaves the source default. Inference is best-effort: a failed write never fails
+or changes the sign-in response and is logged as `settings.inference.failed`
+with only the error class name. Browser or proxy language reduction can affect
+the result. Settings UI and the display/capture time-zone split remain separate
+checkpoints 4 and 5; checkpoint 5 starts with DST unit tests. No UI, navigation
+or time-zone behavior has changed in this pass.
 
 Mutation receipt digests now use HMAC-SHA256 with a separate environment key.
 Legacy receipt digests are scrubbed; their retries, and retries after a key
-change, fail closed and need reconciliation. Earlier backups and PostgreSQL
-storage history can still contain unkeyed hashes. The key must be generated and
-kept separately from database backups as described in the operations guides.
+change, fail closed and need reconciliation. Backups taken before the HMAC
+migration keep the old unkeyed SHA-256 digests (as does PostgreSQL storage
+history until it is overwritten); the scrub cannot reach them, so those archives
+must stay protected or be destroyed per the retention policy. The key must be
+generated and kept separately from database backups as described in the
+operations guides.
 
-The encrypted restore drill passed, including settings/profile and upgrade
+Original checkpoint 1–3 pass: the encrypted restore drill passed, including settings/profile and upgrade
 coverage. `pnpm test:compose` passed 48 of 48 checks, including the key log-leak
 check. Full `pnpm verify` passed: 344 unit, 18 bootstrap, 64 database and 112 HTTP
-tests, plus 65 Chromium tests with four opt-in screenshot tests skipped. After
-adding a profile-update race test, a separate integration run passed 113 HTTP
-tests and one selected browser smoke test. An earlier full verification attempt
-encountered a Playwright trace-artifact collision when browser suites ran
-concurrently; the successful full rerun did not overlap another browser suite.
+tests, plus 65 Chromium tests with four opt-in screenshot tests skipped. An
+earlier full verification attempt encountered a Playwright trace-artifact
+collision when browser suites ran concurrently; the successful full rerun did
+not overlap another browser suite.
+
+Follow-up (best-effort explicit-region inference, PATCH 401/no-store and
+scrubbed-receipt HTTP tests), run sequentially on the final code tree with
+`OWNHEALTH_BROWSER_GREP` unset: `pnpm verify` passed (unit: design-tokens 107,
+domain 97, contracts 38, web 103, verification script 2; integration:
+bootstrap 18, database 64, HTTP 117 in 10 files, Chromium 65 passed with four
+opt-in screenshot tests skipped). `pnpm test:compose` then passed 48 of 48
+checks, and `pnpm test:restore` then passed, including its refusal checks for a
+wrong identity, a tampered archive and a non-empty target. Only this STATUS
+paragraph was edited after the gates.
 
 ### Milestone 2a (2026-11-29, same host)
 

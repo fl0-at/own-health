@@ -25,6 +25,7 @@ export type LogEvent =
   | 'auth.origin.rejected'
   | 'auth.library'
   | 'health.not_ready'
+  | 'settings.inference.failed'
   | 'request.failed';
 
 export function log(level: LogLevel, event: LogEvent, fields: LogFields = {}): void {

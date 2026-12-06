@@ -3,10 +3,23 @@ import { parseDecimal } from './decimal';
 export type WeightUnit = 'kg' | 'lb';
 export type HeightUnit = 'cm' | 'ft_in';
 
-export function inferDefaultUnits(languages: readonly string[]): {
+export interface DisplayUnits {
   weightUnit: WeightUnit;
   heightUnit: HeightUnit;
-} {
+}
+
+const METRIC_UNITS: DisplayUnits = { weightUnit: 'kg', heightUnit: 'cm' };
+
+/** Metric unless {@link inferRegionalUnits} finds an explicit US, LR or MM region. */
+export function inferDefaultUnits(languages: readonly string[]): DisplayUnits {
+  return inferRegionalUnits(languages) ?? { ...METRIC_UNITS };
+}
+
+/**
+ * Units for the first valid language tag with an explicit region subtag, or null
+ * when no tag has one. Bare languages are never maximized to a likely region.
+ */
+export function inferRegionalUnits(languages: readonly string[]): DisplayUnits | null {
   for (const language of languages) {
     let region: string | undefined;
     try {
@@ -18,10 +31,10 @@ export function inferDefaultUnits(languages: readonly string[]): {
     if (region) {
       return ['US', 'LR', 'MM'].includes(region)
         ? { weightUnit: 'lb', heightUnit: 'ft_in' }
-        : { weightUnit: 'kg', heightUnit: 'cm' };
+        : { ...METRIC_UNITS };
     }
   }
-  return { weightUnit: 'kg', heightUnit: 'cm' };
+  return null;
 }
 
 function scaled(value: string): bigint {

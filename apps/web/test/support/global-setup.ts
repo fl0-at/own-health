@@ -129,6 +129,8 @@ export default async function setup(project: TestProject): Promise<() => Promise
         ['a test e-mail address', '@example.test'],
         ['a synthetic profile height', '171.45'],
         ['a synthetic profile sex', 'prefer_not_to_say'],
+        ['a synthetic Accept-Language marker', 'ohlogmk'],
+        ['a synthetic database error message', 'Synthetic inference fault'],
       ];
       for (const [label, needle] of forbidden) {
         if (needle !== '' && serverLog.includes(needle)) {

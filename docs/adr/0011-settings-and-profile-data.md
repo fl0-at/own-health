@@ -20,10 +20,14 @@ metric is stored.
 
 The units source is default, inferred or user. A pure domain function examines
 explicit region subtags in the language list, without maximizing bare
-languages: the first explicit region selects lb and ft/in for US, LR or MM;
-otherwise use kg and cm. On successful sign-in, the server uses the browser's
-Accept-Language header and atomically writes only while the source remains
-default. A concurrent user choice is never overwritten. A settings-page save
+languages: the first explicit region selects lb and ft/in for US, LR or MM,
+and kg and cm for any other region. On successful sign-in, the server uses the
+browser's Accept-Language header and atomically writes only while the source
+remains default. If no tag has an explicit region (bare languages, `*`, invalid
+tags or no header), nothing is written and the source stays default. Inference
+is best-effort: a failed write never fails or changes the sign-in response and
+is logged as `settings.inference.failed` with only the error class name. A
+concurrent user choice is never overwritten. A settings-page save
 marks the source user. The page explains the source. Login avoids a UI change
 in checkpoints 1–3 and keeps GET side-effect-free; Accept-Language can be
 reduced or modified by the browser or a proxy. Existing signed-in sessions do

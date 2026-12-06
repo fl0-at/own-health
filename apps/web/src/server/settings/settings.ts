@@ -9,9 +9,10 @@ import {
   type SettingsPatch,
 } from '@ownhealth/contracts';
 import type { Prisma, PrismaClient } from '@ownhealth/database';
-import { inferDefaultUnits, isOutsideInputBounds, isSupportedTimeZone } from '@ownhealth/domain';
+import { inferRegionalUnits, isOutsideInputBounds, isSupportedTimeZone } from '@ownhealth/domain';
 
 import { DiaryServiceError } from '../diary/errors';
+import { log } from '../logging/logger';
 
 export class SettingsConflict extends Error {
   constructor(readonly current: Settings | Profile) {
@@ -61,12 +62,8 @@ export async function getProfile(db: PrismaClient, ownerId: string): Promise<Pro
   return profileDto(row);
 }
 
-export async function inferSettingsOnLogin(
-  db: PrismaClient,
-  ownerId: string,
-  acceptLanguage: string | null,
-): Promise<void> {
-  const languages = (acceptLanguage ?? '')
+function preferredLanguages(acceptLanguage: string | null): string[] {
+  return (acceptLanguage ?? '')
     .split(',')
     .map((item, index) => {
       const [tag = '', ...parameters] = item.trim().split(';');
@@ -77,11 +74,31 @@ export async function inferSettingsOnLogin(
     .filter(({ tag, quality }) => tag !== '*' && tag !== '' && quality > 0 && quality <= 1)
     .sort((a, b) => b.quality - a.quality || a.index - b.index)
     .map(({ tag }) => tag);
-  const units = inferDefaultUnits(languages);
-  await db.userSettings.updateMany({
-    where: { ownerId, unitsSource: 'default' },
-    data: { ...units, unitsSource: 'inferred', version: { increment: 1 } },
-  });
+}
+
+/**
+ * Best-effort unit inference after a successful sign-in. It writes only when an
+ * explicit region tag is present and the units source is still default. It never
+ * throws, so it cannot change the sign-in response; failures are logged without
+ * the header, units or owner.
+ */
+export async function inferSettingsOnLogin(
+  db: PrismaClient,
+  ownerId: string,
+  acceptLanguage: string | null,
+): Promise<void> {
+  try {
+    const units = inferRegionalUnits(preferredLanguages(acceptLanguage));
+    if (!units) return;
+    await db.userSettings.updateMany({
+      where: { ownerId, unitsSource: 'default' },
+      data: { ...units, unitsSource: 'inferred', version: { increment: 1 } },
+    });
+  } catch (error) {
+    log('warn', 'settings.inference.failed', {
+      errorName: error instanceof Error ? error.name : 'unknown',
+    });
+  }
 }
 
 export async function patchSettings(

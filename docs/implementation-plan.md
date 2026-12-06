@@ -113,8 +113,9 @@ documentation.
 - **Checkpoints 1–3:** The approved documentation, owner-scoped database records,
   optimistic-versioned settings and profile APIs, exact unit conversions and
   region inference are implemented. Mutation receipt digests use a server-side HMAC
-  key. Inference occurs at sign-in from `Accept-Language`; existing sessions wait
-  until their next sign-in. See STATUS for verification and operational limitations.
+  key. Inference occurs at sign-in from `Accept-Language`, only for an explicit
+  region tag, and is best-effort; existing sessions wait until their next
+  sign-in. See STATUS for verification and operational limitations.
 - **Checkpoint 4:** Settings and profile UI, navigation, accessibility and production
   screenshots remain separate.
 - **Checkpoint 5:** Start with DST unit tests, then implement the display/capture

@@ -349,9 +349,12 @@ hard-deleted. No arbitrary JSON payloads.
 - A settings page with typed, versioned settings per owner: display and report
   time zone (default Europe/Vienna), weight display unit, height display unit.
   Language (en, de) is deferred to step 2d.
-- Unit defaults are metric unless the first explicit region in the browser's
-  Accept-Language header at sign-in is US, LR or MM, in which case pounds and
-  feet/inches are inferred. Existing sessions infer at their next sign-in.
+- Unit defaults are metric. At sign-in, the first explicit region in the
+  browser's Accept-Language header selects pounds and feet/inches for US, LR or
+  MM and metric otherwise, and marks the units inferred. Without an explicit
+  region nothing is written and the source stays default. Inference is
+  best-effort and never affects the sign-in response. Existing sessions infer at
+  their next sign-in.
   Infer only once while the units source is default; never override a user choice.
   Record whether the units are default, inferred or chosen by the user.
 - Optional profile data: height (stored in centimetres) and sex (an ADR defines

@@ -708,6 +708,49 @@ describe('generic entry mutations', () => {
     expect(await changed.json()).toMatchObject({ code: 'mutation_id_conflict' });
   });
 
+  it('fails closed when retrying a receipt whose legacy digest was scrubbed', async () => {
+    const input = create();
+    const url = `/api/v1/trackers/${trackerId}/entries`;
+    const sendEntry = () =>
+      request(url, { method: 'POST', cookie: session.cookie, origin: origin(), json: input });
+    expect((await sendEntry()).status).toBe(201);
+    const tracker = {
+      mutationId: randomUUID(),
+      entityId: randomUUID(),
+      operation: 'create',
+      baseVersion: null,
+      payload: { kind: 'count', configSchemaVersion: 1, name: 'Scrubbed receipt test' },
+    };
+    const sendTracker = () =>
+      request('/api/v1/trackers', {
+        method: 'POST',
+        cookie: session.cookie,
+        origin: origin(),
+        json: tracker,
+      });
+    expect((await sendTracker()).status).toBe(201);
+    await migrator.query(
+      `UPDATE mutation_receipts SET request_digest = repeat('0', 64)
+       WHERE owner_id = $1 AND mutation_id = $2`,
+      [owner.id, input.mutationId],
+    );
+    await migrator.query(
+      `UPDATE tracker_mutation_receipts SET request_digest = repeat('0', 64)
+       WHERE owner_id = $1 AND mutation_id = $2`,
+      [owner.id, tracker.mutationId],
+    );
+    for (const retry of [await sendEntry(), await sendTracker()]) {
+      expect(retry.status).toBe(409);
+      expect(await retry.json()).toMatchObject({ code: 'mutation_id_conflict' });
+    }
+    expect(await testDb().entry.findUniqueOrThrow({ where: { id: input.entityId } })).toMatchObject(
+      { version: 1, deletedAt: null },
+    );
+    expect(
+      await testDb().tracker.findUniqueOrThrow({ where: { id: tracker.entityId } }),
+    ).toMatchObject({ version: 1, name: 'Scrubbed receipt test' });
+  });
+
   it('rejects method mismatches, wrong owners and stale changes without overwriting', async () => {
     const input = create();
     const url = `/api/v1/trackers/${trackerId}/entries`;

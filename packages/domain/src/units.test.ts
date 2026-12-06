@@ -4,6 +4,7 @@ import {
   centimetresToFeetInches,
   feetInchesToCentimetres,
   inferDefaultUnits,
+  inferRegionalUnits,
   kilogramsToPounds,
 } from './units';
 
@@ -20,6 +21,11 @@ describe('region-based units', () => {
   it('uses the first explicit region, skipping unqualified languages', () => {
     expect(inferDefaultUnits(['en', 'en-US', 'de-AT']).weightUnit).toBe('lb');
     expect(inferDefaultUnits(['en-GB', 'en-US']).weightUnit).toBe('kg');
+  });
+  it('reports whether an explicit region was found', () => {
+    expect(inferRegionalUnits(['en', 'de', 'invalid_tag'])).toBeNull();
+    expect(inferRegionalUnits([])).toBeNull();
+    expect(inferRegionalUnits(['de', 'de-AT'])).toEqual({ weightUnit: 'kg', heightUnit: 'cm' });
   });
 });
 
