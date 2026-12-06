@@ -36,3 +36,9 @@
 .grid section {
   overflow-wrap: anywhere;
 }
+
+.exact {
+  display: block;
+  font-size: var(--font-size-caption);
+  color: var(--color-text-muted);
+}

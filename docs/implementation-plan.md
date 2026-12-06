@@ -38,11 +38,11 @@ documentation.
 ### 2b. UI generalisation
 
 - **Dependencies:** Milestone 2a.
-- **ADRs:** A draft registry ADR, using an unreserved number, defines the shared rules
-  and web renderer boundary. Reconcile ADR 0010's status with milestone 2a verification.
+- **ADRs:** Accepted ADR 0022 defines the shared rules and web renderer boundary.
+  ADR 0010 remains accepted, reconciled with milestone 2a verification and route retirement.
 - **Architecture:** Kind metadata, validation, KPI definitions and aggregation rules
   live in a platform-neutral shared package; web renderers remain in the web app. BP
-  retains its existing dashboard endpoint and behavior. Individual values display exactly
+  retains its existing dashboard behavior through the generic detail response. Individual values display exactly
   as stored; configured display precision applies to aggregates and chart ticks. Icons
   are local inline SVGs, with a default per kind and built-in overrides.
 - **Overview:** One owner-scoped batched endpoint returns summaries of all active trackers,
@@ -89,8 +89,22 @@ documentation.
 - **Exit criteria:** Each checkpoint has focused verification and production-build
   screenshots. Tests cover multiple detail pages and verify that changing the range
   refetches only the visible page. After checkpoint 4, `pnpm verify`, `pnpm test:compose`
-  and `pnpm test:restore` pass. Missing-day gap versus zero remains open for the
-  cigarettes/coffee ADR; missing observations are never silently treated as zero.
+  and `pnpm test:restore` pass. Totals default to explicit gaps; the cigarettes/coffee
+  ADR may choose a different explicit policy later. Missing observations are never
+  silently treated as zero.
+- **Checkpoint 4 status:** Scalar numeric scatter/daily means, count and duration
+  daily bars, shared response-derived table/tooltip rows and KPIs are implemented.
+  Totals use explicit gap/zero drawing policy, default gap with "No entries"; observed
+  zero has a distinct marker. Generic overview stays summary-only (ADR 0022 explains
+  why a bounded trailing sparkline is not recommended yet). The unused legacy BP route
+  is removed with captured raw/daily parity fixtures and a migrated restore check.
+  Chart accessibility walks include numeric daily fixtures. All targeted chart cases
+  pass. Final `pnpm verify` passed with screenshots enabled: 331 unit tests including
+  runner guards, 18 bootstrap, 62 database, 107 HTTP and 69 Chromium tests, no skips.
+  `pnpm test:compose` passed 48/48; `pnpm test:restore` passed. All 96 aggregation
+  screenshots are present and fresh in `apps/web/screenshots/milestone-2b-d-r3`,
+  alongside BP and history/add captures (198 PNGs total). Actual results, initial
+  failures and limitations are recorded in STATUS. No commit or deployment was made.
 
 ### 2c. Settings and profile
 

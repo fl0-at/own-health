@@ -3,8 +3,12 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 
 import { expect, test, type Request } from '@playwright/test';
-import { TrackerListResponseSchema } from '@ownhealth/contracts';
-import { formatLocalDateTime } from '@ownhealth/domain';
+import { TrackerListResponseSchema, TrackerDetailResponseSchema } from '@ownhealth/contracts';
+import {
+  formatLocalDateTime,
+  formatDurationSeconds,
+  formatExactDecimalMean,
+} from '@ownhealth/domain';
 
 import {
   createBrowserAccount,
@@ -12,7 +16,7 @@ import {
   expireBrowserSessions,
 } from './support/accounts';
 import { archiveTracker, seedTrackers } from './support/trackers';
-import { openOverview, walkAggregationViews } from './support/aggregation';
+import { openOverview, walkAggregationViews, showNumericDailyFixture } from './support/aggregation';
 import {
   choosePreset,
   elementsBeyondViewport,
@@ -22,8 +26,132 @@ import {
   signIn,
 } from './support/ui';
 import { utcDaysAgo } from './support/seed';
+import { scalarDataFor } from '../../src/components/dashboard/scalar-data';
 
 test.afterAll(closeBrowserTestDb);
+
+for (const kind of ['numeric', 'count', 'duration'] as const) {
+  test(`${kind} chart points, tooltips, table rows and KPIs agree exactly`, async ({ browser }) => {
+    const context = await newIsolatedContext(browser, { timeZone: 'UTC' });
+    const page = await context.newPage();
+    try {
+      await signIn(page, await createBrowserAccount(`chart-agreement-${kind}`));
+      const trackers = await seedTrackers(page);
+      const tracker = trackers.find((tracker) => tracker.kind === kind)!;
+      const zeroOrNegative = await page.request.post(`/api/v1/trackers/${tracker.id}/entries`, {
+        headers: { Origin: new URL(page.url()).origin },
+        data: {
+          mutationId: randomUUID(),
+          entityId: randomUUID(),
+          operation: 'create',
+          baseVersion: null,
+          payload: {
+            data: {
+              kind,
+              schemaVersion: 1,
+              values:
+                kind === 'numeric'
+                  ? { value: '-0.000001' }
+                  : kind === 'count'
+                    ? { count: 0 }
+                    : { seconds: 0 },
+            },
+            measurementTime: {
+              measuredAtLocal: formatLocalDateTime(utcDaysAgo(1, 8).toISOString(), 'UTC'),
+              timeZone: 'UTC',
+            },
+            confirmUnusualValue: true,
+          },
+        },
+      });
+      expect(zeroOrNegative.status()).toBe(201);
+      const response = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === `/api/v1/trackers/${tracker.id}/dashboard`,
+      );
+      await page.goto(`/trackers/${tracker.id}`);
+      const detail = TrackerDetailResponseSchema.parse(await (await response).json());
+      if (!('summary' in detail)) throw new Error('Expected scalar detail.');
+      await expect(page.getByTestId('scalar-chart')).toBeVisible();
+      await page.getByText('View data table', { exact: true }).click();
+      const expected = scalarDataFor(detail);
+      const markers = page.getByTestId('scalar-chart').locator('[data-exact]');
+      await expect(markers).toHaveCount(expected.filter((point) => point.observed).length);
+      expect(
+        await markers.evaluateAll((markers) =>
+          markers.map((marker) => ({
+            exact: marker.getAttribute('data-exact'),
+            samples: Number(marker.getAttribute('data-samples')),
+          })),
+        ),
+      ).toEqual(
+        expected
+          .filter((point) => point.observed)
+          .map((point) => ({ exact: point.exact, samples: point.samples })),
+      );
+      const rows = page.getByRole('table').locator('tbody tr');
+      await expect(rows).toHaveCount(expected.length);
+      for (const [index, point] of expected.entries()) {
+        await expect(rows.nth(index)).toHaveAttribute('data-exact', point.exact ?? '');
+        await expect(rows.nth(index)).toHaveAttribute('data-samples', String(point.samples));
+        await expect(rows.nth(index).locator('td').nth(1)).toContainText(point.text);
+      }
+      await expect(page.getByTestId('scalar-count')).toHaveText(String(detail.summary.count));
+      if (detail.summary.kind === 'numeric') {
+        await expect(page.getByTestId('scalar-value')).toHaveText(
+          detail.summary.latest!.values.value,
+        );
+        await expect(page.getByTestId('scalar-mean')).toHaveText(
+          formatExactDecimalMean(detail.summary.mean, tracker.displayPrecision ?? 1)!,
+        );
+        await expect(
+          page.getByTestId('scalar-chart').locator('.recharts-reference-line'),
+        ).toHaveCount(1);
+      } else if ('total' in detail.summary) {
+        await expect(page.getByTestId('scalar-value')).toHaveText(
+          kind === 'duration' ? formatDurationSeconds(detail.summary.total) : detail.summary.total,
+        );
+        expect(
+          expected.reduce((sum, point) => sum + BigInt(point.exact ?? '0'), 0n).toString(),
+        ).toBe(detail.summary.total);
+      }
+      await expect(markers.first().locator('title')).toContainText(
+        expected.find((point) => point.observed)!.text,
+      );
+      await markers.first().hover();
+      await expect(page.locator('.recharts-tooltip-wrapper')).toContainText(
+        expected.find((point) => point.observed)!.text,
+      );
+      if (kind === 'numeric') {
+        const dailyResponse = page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === `/api/v1/trackers/${tracker.id}/dashboard`,
+        );
+        const restore = await showNumericDailyFixture(page, tracker);
+        const daily = TrackerDetailResponseSchema.parse(await (await dailyResponse).json());
+        if (!('summary' in daily)) throw new Error('Expected daily numeric detail.');
+        const dailyData = scalarDataFor(daily);
+        await expect(rows).toHaveCount(dailyData.length);
+        await expect(markers).toHaveCount(dailyData.filter((point) => point.observed).length);
+        expect(
+          await markers.evaluateAll((markers) =>
+            markers.map((marker) => marker.getAttribute('data-exact')),
+          ),
+        ).toEqual(dailyData.filter((point) => point.observed).map((point) => point.exact));
+        await expect(page.getByTestId('scalar-count')).toHaveText(String(daily.summary.count));
+        await expect(
+          page.getByTestId('scalar-chart').locator('.recharts-reference-line'),
+        ).toHaveCount(1);
+        for (const [index, point] of dailyData.entries()) {
+          await expect(rows.nth(index)).toHaveAttribute('data-exact', point.exact ?? '');
+        }
+        await restore();
+      }
+    } finally {
+      await context.close();
+    }
+  });
+}
 
 test('overview batches summaries and only the visible detail refetches after several visits', async ({
   browser,
@@ -208,6 +336,28 @@ for (const viewport of [
         expect(focus.outline).not.toBe('none');
         expect(focus.decoration).toContain('underline');
         expect(focus.border).not.toBe('none');
+        const chart = page.getByTestId('scalar-chart').filter({ visible: true });
+        if (await chart.count()) {
+          const marker = chart.locator('[data-exact]').first();
+          await expect(marker).toBeVisible();
+          const drawing = await marker.evaluate((element) => {
+            const shape = element.matches('path')
+              ? element
+              : element.querySelector('rect, circle')!;
+            const style = getComputedStyle(shape);
+            return { tag: shape.tagName, fill: style.fill, stroke: style.stroke };
+          });
+          expect(drawing.fill).not.toBe('none');
+          if (
+            await page
+              .getByText('outlined bars, square at observed zero', { exact: false })
+              .filter({ visible: true })
+              .count()
+          ) {
+            expect(drawing.stroke).not.toBe('none');
+            expect(drawing.fill).not.toBe(drawing.stroke);
+          }
+        }
       });
     } finally {
       await context.close();
@@ -297,6 +447,11 @@ test('captures production overview, each kind, empty and error states in both th
               .filter({ visible: true })
               .click();
           await shot(`${tracker.kind}-detail`);
+          if (tracker.kind === 'numeric') {
+            const restore = await showNumericDailyFixture(page, tracker);
+            await shot('numeric-daily-means');
+            await restore();
+          }
           await setRange(page, '2020-01-01', '2020-01-02');
           await expect(
             page

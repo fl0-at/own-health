@@ -77,7 +77,9 @@ export function chartDataFor(dashboard: DashboardResponse): ChartDatum[] {
 }
 
 /** The horizontal axis always spans the whole selected range, whatever the data. */
-export function chartAxisFor(dashboard: DashboardResponse): ChartAxis {
+export function chartAxisFor(
+  dashboard: Pick<DashboardResponse, 'fromDate' | 'throughDate' | 'timeZone'>,
+): ChartAxis {
   const range = getLocalDateRange(dashboard.fromDate, dashboard.throughDate, dashboard.timeZone);
   return {
     domain: [Date.parse(range.startInclusive), Date.parse(range.endExclusive)],

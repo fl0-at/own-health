@@ -1,5 +1,10 @@
 import { expect, type Page } from '@playwright/test';
-import { TrackerListResponseSchema, type GenericTracker } from '@ownhealth/contracts';
+import {
+  TrackerListResponseSchema,
+  TrackerDetailResponseSchema,
+  type GenericTracker,
+} from '@ownhealth/contracts';
+import { fillTrackerDays, aggregateTrackerDays } from '@ownhealth/domain';
 
 import { choosePreset, setRange } from './ui';
 
@@ -9,6 +14,39 @@ export async function openOverview(page: Page) {
     .getByRole('link', { name: 'Dashboard', exact: true })
     .click();
   await expect(page.getByTestId('tracker-overview')).toBeVisible();
+}
+
+export async function showNumericDailyFixture(page: Page, tracker: GenericTracker) {
+  const pattern = `**/api/v1/trackers/${tracker.id}/dashboard?**`;
+  await page.route(pattern, async (route) => {
+    const response = await route.fetch();
+    const detail = TrackerDetailResponseSchema.parse(await response.json());
+    if (!('summary' in detail) || detail.chart.mode !== 'raw' || detail.summary.kind !== 'numeric')
+      throw new Error('Expected numeric fixture.');
+    await route.fulfill({
+      response,
+      json: {
+        ...detail,
+        chart: {
+          mode: 'daily',
+          points: fillTrackerDays(
+            detail.fromDate,
+            detail.throughDate,
+            aggregateTrackerDays('numeric', detail.chart.points, detail.timeZone),
+          ),
+        },
+      },
+    });
+  });
+  await choosePreset(page, 7);
+  await expect(page.getByTestId('tracker-detail').filter({ visible: true })).toContainText(
+    'Daily means',
+  );
+  await page.getByText('View data table', { exact: true }).filter({ visible: true }).click();
+  return async () => {
+    await page.unroute(pattern);
+    await choosePreset(page, 30);
+  };
 }
 
 export async function walkAggregationViews(
@@ -64,6 +102,11 @@ export async function walkAggregationViews(
       await page.getByText('View data table', { exact: true }).filter({ visible: true }).click();
     }
     await visit(`${tracker.kind} detail`);
+    if (tracker.kind === 'numeric') {
+      const restore = await showNumericDailyFixture(page, tracker);
+      await visit('numeric daily means');
+      await restore();
+    }
     if (tracker.kind !== 'blood_pressure') {
       await setRange(page, '2020-01-01', '2020-01-02');
       await expect(page.getByTestId('detail-empty').filter({ visible: true })).toBeVisible();

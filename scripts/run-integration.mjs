@@ -319,6 +319,14 @@ for (const signal of Object.keys(SIGNAL_EXIT_CODES)) {
 }
 
 async function main() {
+  if (Object.hasOwn(process.env, 'OWNHEALTH_BROWSER_GREP')) {
+    process.stderr.write(
+      '\n!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n' +
+        'WARNING: OWNHEALTH_BROWSER_GREP is set. This is NOT full browser verification.\n' +
+        'Unset it before the final gate; pnpm verify rejects browser selectors.\n' +
+        '!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n',
+    );
+  }
   assertCurrentProductionBuild();
   const port = await freePort();
   const passwords = { superuser: secret(), migrator: secret(), app: secret(), backup: secret() };

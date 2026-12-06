@@ -1,0 +1,102 @@
+.chart {
+  width: 100%;
+  min-width: 0;
+  color: var(--color-series-systolic);
+}
+
+.count {
+  color: var(--color-series-diastolic);
+}
+
+.duration {
+  color: var(--color-series-pulse);
+}
+
+.chart :global(.recharts-cartesian-grid line) {
+  stroke: var(--color-chart-grid);
+}
+
+.chart :global(.recharts-cartesian-axis-line) {
+  stroke: var(--color-chart-axis);
+}
+
+.chart :global(text) {
+  fill: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+  font-variant-numeric: var(--font-numeric);
+}
+
+.mean :global(line) {
+  stroke: currentColor;
+  stroke-dasharray: 6 4;
+}
+
+.bar {
+  fill: currentColor;
+}
+
+.duration .bar,
+.zero {
+  fill: var(--color-surface);
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.placeholder {
+  stroke: currentColor;
+  stroke-dasharray: 1 4;
+}
+
+.legend {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.legend ul {
+  margin: 0;
+  padding-left: var(--space-4);
+}
+
+.tooltip {
+  max-width: var(--kpi-min-width);
+  padding: var(--space-3);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.chart :global(.recharts-surface:focus-visible) {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .chart {
+    color: CanvasText;
+  }
+
+  .chart :global(text) {
+    fill: CanvasText;
+  }
+
+  .chart :global(.recharts-cartesian-grid line) {
+    stroke: GrayText;
+  }
+
+  .chart :global(.recharts-cartesian-axis-line) {
+    stroke: CanvasText;
+  }
+
+  .duration .bar,
+  .zero {
+    fill: Canvas;
+  }
+
+  .chart :global(.recharts-surface:focus-visible) {
+    outline-color: Highlight;
+  }
+}

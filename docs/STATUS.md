@@ -1,6 +1,6 @@
 # Status
 
-Last updated: after milestone 2b checkpoint 3 (c).
+Last updated: milestone 2b checkpoint 4 (d).
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
@@ -45,10 +45,11 @@ specification do not imply that a feature exists.
 - Opaque server-side sessions, Argon2id passwords, Origin checks, sign-in rate limiting,
   nonce-based Content Security Policy, security headers, allow-listed logging.
 - OpenAPI 3.1 document generated from the contracts for implemented auth, health, generic
-  tracker and entry, overview and tracker dashboard endpoints, including the legacy BP API.
+  tracker and entry, overview and tracker dashboard endpoints. The unused legacy BP route
+  is retired in checkpoint 4.
 - The root dashboard batches summary cards for all active trackers. Tracker detail pages
   reuse the BP dashboard or show exact scalar KPIs and an accessible table from one
-  snapshot response. Generic charts remain deferred to milestone 2b checkpoint 4.
+  snapshot response. Scalar charts are implemented in checkpoint 4.
 - Playwright browser-test foundation for login/logout, expired and revoked sessions,
   protected-route access, post-logout browser history and isolation between contexts.
 - Narrow-screen layout, keyboard focus visibility, semantic quick-range controls and the
@@ -514,6 +515,81 @@ For focused browser runs through `pnpm test:integration`, the optional
 HTTP suites still run in full. Leaving it unset runs every browser test.
 Compose and restore remain scheduled after checkpoint 4 and were not run here.
 No commit or deployment was performed.
+
+### Milestone 2b checkpoint 4 (d)
+
+- The integration runner prints a loud partial-verification warning whenever
+  `OWNHEALTH_BROWSER_GREP` is set (including empty). `pnpm verify` rejects it before
+  generation; two runner-guard tests cover set, empty and unset environments.
+- BP detail no longer calls the legacy route. Raw and daily legacy responses were
+  captured from a real PostgreSQL/production-build run as synthetic parity fixtures
+  before removing the route and OpenAPI path. Generic BP detail is checked against
+  those fixtures, including exact summaries, timestamps and DST offsets. The restore
+  drill now reads BP through the generic tracker detail API.
+- Numeric charts show raw diamonds or daily means, without connections, and a dashed
+  measurement-weighted period mean only at two or more samples. Coordinate scales
+  support negative, tiny, large and identical values. Count and duration show daily
+  bars with distinct solid/outlined shapes and circle/square observed-zero markers.
+  Each chart has one unit, a tracker icon and a text legend.
+- Totals charts accept `missingDays: 'gap' | 'zero'`, defaulting to a gap labelled
+  "No entries". Explicit zero placeholders remain unobserved; tables, tooltips,
+  samples and KPIs never count them. Fixture tests cover both policies and observed zero.
+- Scalar chart coordinates, tooltip text and accessible rows share a response
+  projection; KPI values use that response's exact summary. Daily mean rows retain
+  exact sum/count; duration text retains exact seconds alongside hours/minutes/seconds.
+  Existing series tokens are reused, with no new colour pairs.
+- Generic overview remains summary-only: a trailing 31-day series is not recommended
+  until its own range/semantics are clearly separated from a potentially 365-day
+  selected range. No generic overview sparklines or per-tracker requests were added.
+  Existing BP sparklines remain aria-hidden with text summaries.
+- ADR 0022 is accepted. ADR 0010 was already accepted after milestone 2a; its route
+  description is reconciled with retirement of the legacy endpoint. Component inventory
+  and Android-mirror/chart conventions are updated.
+
+Targeted results: two runner-guard tests and nine projection/registry tests
+passed; lint and types passed. The pre-retirement capture run passed 18 bootstrap,
+62 database, 107 HTTP and one selected production Chromium test. A post-retirement
+targeted run passed the same PostgreSQL suites and captured BP fixture comparisons.
+All five selected chart-agreement and platform cases passed after fixing Recharts'
+compacted bar index: drawing now uses the original response index across missing days.
+The numeric raw/daily agreement case passed again after reopening the table disclosure
+following its range-driven remount.
+
+Final gates on 2026-12-06 (Windows / Docker Desktop Linux amd64):
+
+- `pnpm verify`, with `OWNHEALTH_SCREENSHOTS=milestone-2b-d-r3` and no browser selector,
+  passed (exit 0): 329 workspace unit tests (tokens 107, contracts 38, domain 84, web 100) plus two runner-guard tests; 18 bootstrap, 62 PostgreSQL database, 107 HTTP and
+  all 69 Chromium tests. Nothing was skipped. Generation, lint, formatting, types,
+  boundaries, production build, bundle scan, seeded upgrade and drift checks passed.
+  Axe passed in both themes on desktop and phone; 320 px reflow, reduced motion and
+  forced colours include scalar raw/daily charts, totals and their designed states.
+- `pnpm test:compose` passed all 48 checks (exit 0).
+- `pnpm test:restore` passed the encrypted drill (exit 0), including the migrated generic
+  BP dashboard reference, role checks, upgrade, negative decryption/target checks and
+  restored data equivalence. Expected rejection cases print errors during the drill.
+- No integration, smoke or restore-drill containers, volumes, networks or tagged images
+  remained after the gates. No commit, push or deployment was performed.
+
+The first full verification attempt passed 68 browser tests and failed the new numeric
+daily-table case because the helper had not reopened the disclosure after the range
+change. That helper was corrected; the case passed targeted verification and the entire
+gate was repeated successfully. Assertions were not relaxed.
+
+Final production-build screenshots are in
+[milestone-2b-d-r3](../apps/web/screenshots/milestone-2b-d-r3): 198 PNGs across aggregation,
+BP and history/add suites. The aggregation matrix has all 96 expected images (64 full
+pages and 32 phone viewports), including numeric daily means; none predates the final
+production build. Four representative final images were visually reviewed.
+The earlier `milestone-2b-d` captures belong to the failed first verification, not the
+final evidence. `milestone-2b-d-r2` is an earlier passing run; the whole gate (verify,
+compose and restore) was repeated on the unchanged code and produced `milestone-2b-d-r3`.
+
+Limitations: Chromium only; Android native charts remain unimplemented. Numeric daily
+browser/screenshot views use a response fixture; the real 1,000/1,001 API threshold is
+covered against PostgreSQL. Full-page phone captures retain fixed navigation and can
+include incidental hover tooltips; viewport captures are also supplied. Generic overview
+sparklines remain unimplemented by the recommendation above. Existing platform and
+deployment limitations in this document still apply.
 
 ### Open decisions (SPEC §17.7)
 

@@ -369,11 +369,24 @@ async function readDashboard(port, ca, cookie) {
     throughDate: '2026-10-25',
     timeZone: 'Europe/Vienna',
   });
-  const response = await request(port, ca, 'GET', `/api/v1/dashboard/blood-pressure?${query}`, {
-    cookie,
-  });
+  const directory = await request(port, ca, 'GET', '/api/v1/trackers', { cookie });
+  if (directory.status !== 200) throw new Error('Could not read dashboard tracker directory.');
+  const tracker = directory.value.trackers.find(
+    (tracker) => tracker.builtinKey === 'blood_pressure',
+  );
+  if (!tracker) throw new Error('Could not find the dashboard tracker.');
+  const response = await request(
+    port,
+    ca,
+    'GET',
+    `/api/v1/trackers/${tracker.id}/dashboard?${query}`,
+    {
+      cookie,
+    },
+  );
   if (response.status !== 200) throw new Error('Could not read the dashboard reference.');
-  return response.value;
+  if (!response.value.dashboard) throw new Error('Missing blood-pressure dashboard reference.');
+  return response.value.dashboard;
 }
 
 async function readEntries(port, ca, cookie) {
