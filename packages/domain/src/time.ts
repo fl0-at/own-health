@@ -250,3 +250,52 @@ export function getPresetDateRange(
     throughDate: today.toString(),
   };
 }
+
+/**
+ * Whether two zone names denote the same zone. Runtimes report ICU's canonical names,
+ * which are often the old aliases (`Asia/Calcutta` for `Asia/Kolkata`), so plain string
+ * comparison would call a device "elsewhere" although it is in the same zone.
+ */
+export function sameTimeZone(left: string, right: string): boolean {
+  if (left === right) return true;
+  try {
+    const canonical = (zone: string) =>
+      new Intl.DateTimeFormat('en-US', { timeZone: zone }).resolvedOptions().timeZone;
+    return canonical(left) === canonical(right);
+  } catch {
+    return false;
+  }
+}
+
+export interface TimeZoneGroup {
+  readonly region: string;
+  readonly zones: readonly string[];
+}
+
+/**
+ * Groups zone names by their first segment for a choice list. `always` names (the saved
+ * and the draft zone) are listed even when the given list omits them.
+ * Names without a region are grouped last under "Other".
+ */
+export function groupTimeZonesByRegion(
+  zones: readonly string[],
+  ...always: readonly string[]
+): TimeZoneGroup[] {
+  const groups = new Map<string, Set<string>>();
+  for (const zone of [...zones, ...always]) {
+    if (!zone) continue;
+    const slash = zone.indexOf('/');
+    const region = slash > 0 ? zone.slice(0, slash) : 'Other';
+    const group = groups.get(region) ?? new Set<string>();
+    group.add(zone);
+    groups.set(region, group);
+  }
+  return [...groups.entries()]
+    .sort(([left], [right]) =>
+      left === 'Other' ? 1 : right === 'Other' ? -1 : left.localeCompare(right, 'en'),
+    )
+    .map(([region, names]) => ({
+      region,
+      zones: [...names].sort((left, right) => left.localeCompare(right, 'en')),
+    }));
+}

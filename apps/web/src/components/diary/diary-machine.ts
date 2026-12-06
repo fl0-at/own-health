@@ -76,7 +76,10 @@ export interface DiaryOptions {
 }
 
 export interface DiaryState {
+  /** The settings zone: day boundaries and display of listed entries. */
   readonly timeZone: string | null;
+  /** This device's zone: "now" and the recorded zone of new entries. */
+  readonly deviceTimeZone: string | null;
   readonly trackers: readonly GenericTracker[];
   /** The tracker whose entries are listed. */
   readonly selectedTrackerId: string | null;
@@ -165,6 +168,7 @@ export class DiaryMachine {
     this.defaultAdapter = defaultAdapter;
     this.state = withDerived({
       timeZone: null,
+      deviceTimeZone: null,
       trackers: [],
       selectedTrackerId: null,
       historyTrackerId: null,
@@ -244,16 +248,14 @@ export class DiaryMachine {
     return this.adapter.messages;
   }
 
-  private nowLocal(timeZone: string): string {
-    return formatLocalDateTime(this.ports.now(), timeZone);
+  /** "Now" on this device's clock, empty until the device zone is known. */
+  private nowLocal(): string {
+    const { deviceTimeZone } = this.state;
+    return deviceTimeZone ? formatLocalDateTime(this.ports.now(), deviceTimeZone) : '';
   }
 
   private freshForm(): DraftForm {
-    const { timeZone } = this.state;
-    return {
-      ...this.adapter.emptyForm(),
-      measuredAtLocal: timeZone ? this.nowLocal(timeZone) : '',
-    };
+    return { ...this.adapter.emptyForm(), measuredAtLocal: this.nowLocal() };
   }
 
   private send(path: string, init: RequestInit = {}): Promise<Response> {
@@ -292,18 +294,23 @@ export class DiaryMachine {
     return this.sessionIds.get(entryId) ?? null;
   }
 
-  setEnvironment(timeZone: string | null, range: DisplayRange | null): void {
+  setEnvironment(
+    timeZone: string | null,
+    deviceTimeZone: string | null,
+    range: DisplayRange | null,
+  ): void {
     this.range = range;
-    if (timeZone !== this.state.timeZone) {
-      this.set({ timeZone });
+    if (timeZone !== this.state.timeZone || deviceTimeZone !== this.state.deviceTimeZone) {
+      this.set({ timeZone, deviceTimeZone });
     }
   }
 
-  /** The draft starts at "now" once the display time zone is known. */
+  /** A new draft starts at "now" once the device time zone is known. */
   fillDefaultTime(): void {
-    const { timeZone, form } = this.state;
-    if (timeZone && !form.measuredAtLocal) {
-      this.set({ form: { ...form, measuredAtLocal: this.nowLocal(timeZone) } });
+    const { form, editing } = this.state;
+    if (!editing && !form.measuredAtLocal) {
+      const measuredAtLocal = this.nowLocal();
+      if (measuredAtLocal) this.set({ form: { ...form, measuredAtLocal } });
     }
   }
 
@@ -477,8 +484,14 @@ export class DiaryMachine {
 
   async submit(): Promise<void> {
     this.set({ error: null, success: null });
-    const { trackerReady, timeZone, draftTrackerId: trackerId } = this.state;
-    if (!trackerReady || !timeZone || !trackerId) {
+    const {
+      trackerReady,
+      deviceTimeZone,
+      editing: editingAtStart,
+      draftTrackerId: trackerId,
+    } = this.state;
+    // Corrections use the entry's own zone; only new entries need the device zone.
+    if (!trackerReady || !trackerId || (!editingAtStart && !deviceTimeZone)) {
       this.set({ error: this.messages.notReady });
       return;
     }
@@ -499,9 +512,11 @@ export class DiaryMachine {
 
     const { editing } = this.state;
     if (editing) {
-      await this.submitUpdate(trackerId, editing, timeZone);
+      await this.submitUpdate(trackerId, editing);
+    } else if (deviceTimeZone) {
+      await this.submitCreate(trackerId, deviceTimeZone);
     } else {
-      await this.submitCreate(trackerId, timeZone);
+      this.set({ error: this.messages.notReady });
     }
   }
 
@@ -522,16 +537,12 @@ export class DiaryMachine {
     });
   }
 
-  private async submitUpdate(
-    trackerId: string,
-    editing: GenericEntry,
-    timeZone: string,
-  ): Promise<void> {
+  private async submitUpdate(trackerId: string, editing: GenericEntry): Promise<void> {
     const proposed = this.adapter.updateMutation(
       this.state.form,
       editing,
       this.state.editingTime,
-      timeZone,
+      editing.originalTimezone,
       this.sessionIds.get(editing.id) ?? editing.measurementSessionId,
       this.ports.randomUUID(),
     );
@@ -599,7 +610,7 @@ export class DiaryMachine {
         editingTime: false,
         conflictCurrent: null,
         confirmedBoundary: null,
-        form: { ...this.adapter.emptyForm(), measuredAtLocal: this.nowLocal(timeZone) },
+        form: this.freshForm(),
       });
       await this.loadEntries();
     } catch {
@@ -689,7 +700,7 @@ export class DiaryMachine {
         createConflict: false,
         reconciliation: null,
         confirmedBoundary: null,
-        form: { ...this.adapter.emptyForm(), measuredAtLocal: this.nowLocal(timeZone) },
+        form: this.freshForm(),
       });
       this.refreshDashboard();
       this.completeSave(this.messages.saved);
@@ -774,8 +785,8 @@ export class DiaryMachine {
 
   /** Asks before replacing unsaved form values; true when there is nothing to lose. */
   private async confirmDiscard(reason: DiscardReason): Promise<boolean> {
-    const { form, editing, editingTime, timeZone } = this.state;
-    if (!this.adapter.isDirty(form, editing, editingTime, timeZone)) {
+    const { form, editing, editingTime } = this.state;
+    if (!this.adapter.isDirty(form, editing, editingTime, editing?.originalTimezone ?? null)) {
       return true;
     }
     return this.ports.confirm({ kind: 'discard', reason, editing });
@@ -787,9 +798,8 @@ export class DiaryMachine {
    */
   async beginEdit(entry: GenericEntry): Promise<void> {
     if (!this.canMutate(entry.trackerId)) return;
-    const { timeZone } = this.state;
     const adapter = this.draftAdapterFor(entry);
-    if (!timeZone || !adapter) {
+    if (!adapter) {
       return;
     }
     if (!(await this.confirmDiscard('edit'))) {
@@ -801,7 +811,8 @@ export class DiaryMachine {
       editingTime: false,
       conflictCurrent: null,
       confirmedBoundary: null,
-      form: adapter.formForEntry(entry, timeZone),
+      // A correction is read and resolved in the entry's original zone.
+      form: adapter.formForEntry(entry, entry.originalTimezone),
       error: null,
       success: null,
       notice: null,
@@ -914,9 +925,9 @@ export class DiaryMachine {
   }
 
   async loadCurrentVersion(): Promise<void> {
-    const { conflictCurrent, timeZone } = this.state;
+    const { conflictCurrent } = this.state;
     const adapter = conflictCurrent && this.draftAdapterFor(conflictCurrent);
-    if (!conflictCurrent || !timeZone || !adapter) {
+    if (!conflictCurrent || !adapter) {
       return;
     }
     // Inside an edit conflict this is the explicit resolution of that conflict; elsewhere
@@ -931,7 +942,7 @@ export class DiaryMachine {
       ...this.draftTrackerPatch(conflictCurrent.trackerId),
       editing: conflictCurrent,
       editingTime: false,
-      form: adapter.formForEntry(conflictCurrent, timeZone),
+      form: adapter.formForEntry(conflictCurrent, conflictCurrent.originalTimezone),
       conflictCurrent: null,
       error: null,
       notice: null,
@@ -958,7 +969,6 @@ export class DiaryMachine {
       if (this.draftHeld || !(await this.confirmDiscard('switch-tracker')) || this.draftHeld) {
         return false;
       }
-      const { timeZone } = this.state;
       this.set({
         ...this.draftTrackerPatch(trackerId),
         editing: null,
@@ -968,7 +978,7 @@ export class DiaryMachine {
         createConflict: false,
         error: null,
         success: null,
-        form: { ...adapter.emptyForm(), measuredAtLocal: timeZone ? this.nowLocal(timeZone) : '' },
+        form: { ...adapter.emptyForm(), measuredAtLocal: this.nowLocal() },
       });
     }
     this.set({ selectedTrackerId: trackerId });
@@ -1012,17 +1022,17 @@ export class DiaryMachine {
    * uncertain outcome with the identical envelope.
    */
   async recordEntry(trackerId: string, form: DraftForm, entityId?: string): Promise<DirectResult> {
-    const { timeZone, trackers } = this.state;
+    const { deviceTimeZone, trackers } = this.state;
     const tracker = trackers.find((item) => item.id === trackerId);
     const adapter = tracker?.archivedAt === null ? this.options.adapters[tracker.kind] : undefined;
-    if (!timeZone || !adapter) {
+    if (!deviceTimeZone || !adapter) {
       return { outcome: 'unavailable', entityId: null, message: null };
     }
     const { messages } = adapter;
     const id = entityId ?? this.ports.randomUUID();
     const mutation =
       this.pending.get(trackerId, id, 'create') ??
-      adapter.createMutation(form, id, this.ports.randomUUID(), timeZone);
+      adapter.createMutation(form, id, this.ports.randomUUID(), deviceTimeZone);
     if (!mutation) {
       return { outcome: 'invalid', entityId: null, message: messages.invalidValues };
     }

@@ -101,6 +101,23 @@ export async function inferSettingsOnLogin(
   }
 }
 
+const SELECTABLE_ZONE =
+  /^(?:Africa|America|Antarctica|Arctic|Asia|Atlantic|Australia|Europe|Indian|Pacific)\/|^UTC$/;
+
+/**
+ * The zones a user can choose: names both PostgreSQL (which draws the day boundaries) and
+ * Node (which resolves wall times) know. Browsers report ICU names, often old aliases that
+ * the database image does not ship, so the list comes from here, not from the browser.
+ */
+export async function listSelectableTimeZones(db: PrismaClient): Promise<string[]> {
+  const rows = await db.$queryRaw<{ name: string }[]>`
+    SELECT name FROM pg_timezone_names ORDER BY name
+  `;
+  return rows
+    .map((row) => row.name)
+    .filter((name) => SELECTABLE_ZONE.test(name) && isSupportedTimeZone(name));
+}
+
 export async function patchSettings(
   db: PrismaClient,
   ownerId: string,
@@ -126,7 +143,12 @@ export async function patchSettings(
         : {}),
       ...(input.changes.weightUnit !== undefined ? { weightUnit: input.changes.weightUnit } : {}),
       ...(input.changes.heightUnit !== undefined ? { heightUnit: input.changes.heightUnit } : {}),
-      unitsSource: input.mode === 'infer' ? 'inferred' : 'user',
+      // A time-zone-only save is not a units choice.
+      ...(input.mode === 'infer'
+        ? { unitsSource: 'inferred' }
+        : input.changes.weightUnit !== undefined || input.changes.heightUnit !== undefined
+          ? { unitsSource: 'user' }
+          : {}),
       version: { increment: 1 },
     },
   });

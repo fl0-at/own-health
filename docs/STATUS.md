@@ -1,12 +1,66 @@
 # Status
 
-Last updated: milestone 2c checkpoint 4 (verified).
+Last updated: milestone 2c checkpoint 5 (verified).
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
 specification do not imply that a feature exists.
 
 ## Implemented
+
+### Milestone 2c checkpoint 5: time-zone semantics (ADR 0011 option B)
+
+- The Settings time zone is the display and day-boundary zone for dashboards, charts,
+  history, aggregates and date-range filters. It is loaded by the server layout, so
+  there is no "Detecting…" state. The top-bar chip shows the settings zone and links
+  to Settings; a plain-text note appears when the device zone differs.
+- New entries take "now", the original zone and the offset from the device zone,
+  labelled "Time in <zone> (this device)". Corrections to an existing entry are read
+  and written in that entry's original zone, labelled explicitly. Rows show the
+  original zone only when it differs from the settings zone. Changing the setting
+  restarts history at page 1 and never rewrites stored data. API endpoints keep
+  their explicit `timeZone` parameter.
+- Settings gains one control: a native select grouped by region plus "Use this
+  device's zone (X)". The saved value is always listed. The list is the server-side
+  intersection of PostgreSQL `pg_timezone_names` and Node-supported zones; saves are
+  validated in both and rejected with `invalid_time_zone` otherwise.
+- Finding: Chromium and Node report legacy ICU aliases (for example
+  `Asia/Calcutta`, `America/Buenos_Aires`) that the PostgreSQL 18 trixie image does
+  not ship. Zone equality uses ICU-canonical comparison (`sameTimeZone`), and the
+  device button selects the listed equivalent, so an alias-reporting device can
+  still use its zone. Stored entries may keep the alias as their original zone.
+- History refresh and tracker controls are disabled while no settings zone is
+  available. The accessibility walk scrolls to the top before the phone Settings
+  imperial-profile check, because the fixed phone navigation partly covered the
+  device button there (axe target-size).
+- Domain tests cover day boundaries and DST in both directions with differing
+  device and settings zones. The browser fixture gains `settingsTimeZone`, which
+  defaults to the device zone. New browser tests cover a New York device with Vienna
+  settings (including a DST day), history paging across a settings change, a
+  correction in the original zone, labels, and an alias-reporting device.
+- Final gates ran consecutively with `OWNHEALTH_BROWSER_GREP` unset and
+  `OWNHEALTH_SCREENSHOTS=milestone-2c-5`. All passed:
+  - `pnpm verify`: generation, lint, formatting, workspace typecheck, boundaries,
+    production build and client-bundle scan; 368 unit tests (2 runner guards,
+    107 design tokens, 38 contracts, 114 domain, 107 web), 18 bootstrap,
+    64 PostgreSQL database, 118 HTTP and 92 browser tests. No skipped tests.
+  - `pnpm test:compose`: 48/48 checks passed.
+  - `pnpm test:restore`: passed the encrypted restore drill, including its
+    intentional negative probes. The runner does not report a numerical test count.
+  - Production screenshots: 20 checkpoint-specific time-zone PNGs (dashboard,
+    history, entry sheet, edit correction and Settings; desktop and phone, both
+    themes) in `apps/web/screenshots/milestone-2c-5`; 218 PNGs including the
+    baseline captures.
+  - Scoped Docker checks found no remaining containers, volumes, networks or
+    images from these runners. No commit was made.
+
+  The first focused browser run had 7 failures. They exposed the alias/PostgreSQL
+  mismatch, a stale Settings assertion, seeding after client load, a hung request
+  wait, enabled history controls without settings and the obscured phone target.
+  The first full verify failed only in the screenshot test, which expected the
+  closed entry sheet to unmount. The fixes are above; no assertion was weakened.
+  This STATUS entry and the implementation plan were edited after the gates
+  (documentation only).
 
 ### Milestone 2c checkpoint 4: Settings UI
 

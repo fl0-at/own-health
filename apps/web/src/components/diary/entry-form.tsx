@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { entryDateTime, isSessionExpiredMessage, useDiary } from './diary-provider';
 import { entrySummary } from './entry-summary';
 import { useSettings } from '../settings/settings-provider';
+import { useDisplay } from '../shell/display-provider';
 
 /** The blood-pressure entry form. Behaviour lives in DiaryProvider. */
 export function EntryForm({
@@ -16,6 +17,7 @@ export function EntryForm({
   readonly scalar?: boolean;
 }) {
   const { settings } = useSettings();
+  const { deviceTimeZone } = useDisplay();
   const {
     timeZone,
     form,
@@ -41,6 +43,8 @@ export function EntryForm({
     closeSheet,
     loadCurrentVersion,
   } = useDiary();
+  // New entries are recorded in this device's zone; corrections in the entry's own zone.
+  const entryZone = editing ? editing.originalTimezone : deviceTimeZone;
 
   return (
     <form className="entry-form" onSubmit={(event) => void submit(event)} noValidate>
@@ -123,20 +127,25 @@ export function EntryForm({
           type="datetime-local"
           step="1"
           required
+          aria-describedby="measuredAtLocal-zone"
           value={
-            editing && !editingTime && timeZone
-              ? formatLocalDateTime(editing.occurredAt, timeZone)
+            editing && !editingTime
+              ? formatLocalDateTime(editing.occurredAt, editing.originalTimezone)
               : form.measuredAtLocal
           }
-          disabled={formLocked || !timeZone || (editing !== null && !editingTime)}
+          disabled={formLocked || !entryZone || (editing !== null && !editingTime)}
           onChange={(event) => updateForm('measuredAtLocal', event.target.value)}
         />
-        <span className="field-hint">
-          {timeZone
-            ? editing && !editingTime
-              ? `Displayed in ${timeZone}. The original measurement time and timezone are preserved.`
-              : `Times use your browser time zone: ${timeZone}`
-            : 'Detecting time zone…'}
+        <span className="field-hint" id="measuredAtLocal-zone" data-testid="entry-time-zone">
+          {editing
+            ? `Time in ${editing.originalTimezone} (original zone of this entry). ${
+                editingTime
+                  ? 'The correction is saved in this zone.'
+                  : 'The original time and zone are preserved.'
+              }`
+            : deviceTimeZone
+              ? `Time in ${deviceTimeZone} (this device).`
+              : 'Reading this device’s time zone…'}
         </span>
       </div>
 
@@ -258,8 +267,10 @@ export function EntryForm({
                     , version {reconciliation.entry.version}.
                   </p>
                   <p>
-                    {timeZone ? entryDateTime(reconciliation.entry, timeZone) : ''}; recorded in{' '}
-                    {reconciliation.entry.originalTimezone} (UTC offset{' '}
+                    {timeZone
+                      ? `${entryDateTime(reconciliation.entry, timeZone)} in ${timeZone}`
+                      : ''}
+                    ; recorded in {reconciliation.entry.originalTimezone} (UTC offset{' '}
                     {reconciliation.entry.originalUtcOffsetMinutes} min).
                     {reconciliation.entry.data.kind === 'blood_pressure' ? (
                       <>
@@ -309,7 +320,7 @@ export function EntryForm({
       ) : null}
 
       <div className="form-actions">
-        <button className="button" type="submit" disabled={saving || reconciling || !timeZone}>
+        <button className="button" type="submit" disabled={saving || reconciling || !entryZone}>
           {saving
             ? 'Saving…'
             : operationId

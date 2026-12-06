@@ -136,7 +136,7 @@ function harness(trackers: readonly GenericTracker[] = [bpTracker], options = BP
 
 async function ready(trackers?: readonly GenericTracker[], options?: DiaryOptions) {
   const h = harness(trackers, options);
-  h.machine.setEnvironment(TIME_ZONE, RANGE);
+  h.machine.setEnvironment(TIME_ZONE, TIME_ZONE, RANGE);
   h.machine.fillDefaultTime();
   await h.machine.initializeTracker();
   return h;
@@ -531,7 +531,10 @@ describe('diary machine: blood-pressure behaviour', () => {
     expect(h.machine.getSnapshot().entries).toHaveLength(1);
 
     h.control.failList = true;
-    h.machine.setEnvironment(TIME_ZONE, { fromDate: '2026-03-02', throughDate: '2026-03-02' });
+    h.machine.setEnvironment(TIME_ZONE, TIME_ZONE, {
+      fromDate: '2026-03-02',
+      throughDate: '2026-03-02',
+    });
     await h.machine.loadEntries();
     expect(h.machine.getSnapshot()).toMatchObject({
       entries: [],
@@ -541,6 +544,62 @@ describe('diary machine: blood-pressure behaviour', () => {
         sessionExpired: false,
       },
     });
+  });
+});
+
+describe('diary machine: settings, device and original time zones', () => {
+  const SETTINGS_ZONE = 'Asia/Tokyo';
+  const DEVICE_ZONE = 'America/New_York';
+
+  async function split(deviceZone: string | null = DEVICE_ZONE) {
+    const h = harness();
+    h.machine.setEnvironment(SETTINGS_ZONE, deviceZone, RANGE);
+    h.machine.fillDefaultTime();
+    await h.machine.initializeTracker();
+    return h;
+  }
+
+  it('records a new entry in the device zone and lists history in the settings zone', async () => {
+    const h = await split();
+    expect(h.machine.getSnapshot().form.measuredAtLocal).toBe('2026-03-01T04:30:00');
+    fillReading(h.machine);
+    h.queue.push(() => result('90000000-0000-4000-8000-000000000001', 'created'));
+    await h.machine.submit();
+    expect(h.mutations()[0]?.body?.payload).toMatchObject({
+      measurementTime: { measuredAtLocal: '2026-03-01T04:30:00', timeZone: DEVICE_ZONE },
+    });
+    const list = new URL(h.calls.at(-1)?.url ?? '', 'https://ownhealth.test');
+    expect(list.searchParams.get('timeZone')).toBe(SETTINGS_ZONE);
+  });
+
+  it('corrects an existing entry in its original zone, not the device or settings zone', async () => {
+    const h = await split();
+    await h.machine.beginEdit(bpEntry(SAVED_ID));
+    expect(h.machine.getSnapshot().form.measuredAtLocal).toBe('2026-03-01T09:00:00');
+    h.machine.setEditingTime(true);
+    h.machine.updateForm('measuredAtLocal', '2026-03-01T09:15:00');
+    h.queue.push(() => result(SAVED_ID, 'updated', 2));
+    await h.machine.submit();
+    expect(h.mutations()[0]?.body).toMatchObject({
+      operation: 'update',
+      payload: { measurementTime: { measuredAtLocal: '2026-03-01T09:15:00', timeZone: TIME_ZONE } },
+    });
+  });
+
+  it('needs the device zone for a new entry but not for a correction', async () => {
+    const h = await split(null);
+    expect(h.machine.getSnapshot().form.measuredAtLocal).toBe('');
+    fillReading(h.machine);
+    await h.machine.submit();
+    expect(h.mutations()).toHaveLength(0);
+
+    await h.machine.beginEdit(bpEntry(SAVED_ID));
+    h.machine.updateForm('systolicMmhg', '125');
+    h.queue.push(() => result(SAVED_ID, 'updated', 2));
+    await h.machine.submit();
+    const update = h.mutations()[0]?.body;
+    expect(update).toMatchObject({ operation: 'update', entityId: SAVED_ID });
+    expect(update?.payload).not.toHaveProperty('measurementTime');
   });
 });
 

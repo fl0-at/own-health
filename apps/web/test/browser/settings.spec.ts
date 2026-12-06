@@ -134,7 +134,7 @@ test('settings save updates provider immediately and profile preserves untouched
     await page.reload();
     await expect(profile.getByLabel('Inches (0–11.9)')).toHaveValue('0.1');
     await expect(page.getByText('Current units: chosen by you.')).toBeVisible();
-    await expect(page.getByRole('combobox', { name: /time zone/i })).toHaveCount(0);
+    await expect(page.getByLabel('Time zone', { exact: true })).toHaveValue('UTC');
     let release = () => {};
     const held = new Promise<void>((resolve) => {
       release = resolve;

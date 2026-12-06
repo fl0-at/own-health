@@ -11,6 +11,7 @@ import {
   kilogramsMeanToPounds,
 } from '@ownhealth/domain';
 import { useSettings } from '../settings/settings-provider';
+import { SettingsUnavailable } from '../settings/settings-unavailable';
 import { displayWeight, displaysPounds, displayUnit } from '../settings/weight-display';
 
 import { StatePanel } from '../ui/state-panel';
@@ -73,30 +74,6 @@ function valueFor(summary: TrackerSummary, tracker: GenericTracker, weightUnit: 
   return summary.kind === 'numeric' && summary.latest
     ? displayWeight(summary.latest.values.value, tracker, weightUnit)
     : trackerValue(summary);
-}
-
-function SettingsUnavailable() {
-  const settings = useSettings();
-  return (
-    <StatePanel
-      title={settings.expired ? 'Session expired' : 'Settings unavailable'}
-      tone="error"
-      actions={
-        <>
-          <button className="button" type="button" onClick={() => void settings.retry()}>
-            Retry settings
-          </button>
-          {settings.expired ? (
-            <a href="/login" target="_blank" rel="noreferrer">
-              Open sign in in a new tab
-            </a>
-          ) : null}
-        </>
-      }
-    >
-      <p>Display units could not be loaded. No substitute values are shown.</p>
-    </StatePanel>
-  );
 }
 
 export function TrackerOverview() {

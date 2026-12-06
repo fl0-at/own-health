@@ -19,3 +19,11 @@
     border-color: Highlight;
   }
 }
+
+.deviceNote {
+  margin: 0 0 var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-body-sm);
+  line-height: var(--line-height-body-sm);
+  overflow-wrap: anywhere;
+}

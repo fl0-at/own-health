@@ -7,7 +7,7 @@ import styles from './reading-row.module.css';
 
 export interface ReadingRowProps {
   readonly entry: BloodPressureEntry;
-  /** Display time zone; null while it is still being detected. */
+  /** Display time zone; null when settings could not be loaded. */
   readonly timeZone: string | null;
   /** Secondary lines (provenance, arm, posture, note). History only. */
   readonly details?: ReactNode;

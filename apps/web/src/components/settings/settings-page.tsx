@@ -4,14 +4,17 @@ import { ProfileSchema, SettingsSchema, type Profile, type Settings } from '@own
 import {
   centimetresToFeetInches,
   feetInchesToCentimetres,
+  groupTimeZonesByRegion,
   inferRegionalUnits,
   isOutsideInputBounds,
   parseDecimal,
+  sameTimeZone,
   type HeightUnit,
 } from '@ownhealth/domain';
-import { useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 
 import type { Loaded } from '@/settings-data';
+import { useDisplay } from '../shell/display-provider';
 import { StatePanel } from '../ui/state-panel';
 import { useConfirm } from '../ui/confirm-dialog';
 import { readResource, ResourceFailure } from './resource';
@@ -174,10 +177,80 @@ const SEX_OPTIONS = [
   { value: 'prefer_not_to_say', label: 'Prefer not to say' },
 ] as const;
 type SexDraft = (typeof SEX_OPTIONS)[number]['value'];
-type UnitsChanges = Partial<Pick<Settings, 'weightUnit' | 'heightUnit'>>;
+type UnitsChanges = Partial<Pick<Settings, 'weightUnit' | 'heightUnit' | 'timeZone'>>;
 type ProfileChanges = Partial<Pick<Profile, 'heightCm' | 'sex'>>;
 
-function UnitsForm({ initial }: { readonly initial: Settings }) {
+function TimeZoneField({
+  zones,
+  value,
+  saved,
+  disabled,
+  onChange,
+}: {
+  readonly zones: readonly string[];
+  readonly value: string;
+  readonly saved: string;
+  readonly disabled: boolean;
+  readonly onChange: (value: string) => void;
+}) {
+  const { deviceTimeZone } = useDisplay();
+  const groups = useMemo(() => groupTimeZonesByRegion(zones, saved, value), [zones, saved, value]);
+  // Browsers often report an old alias (Asia/Calcutta); offer the listed name of that zone.
+  const deviceChoice = useMemo(
+    () =>
+      deviceTimeZone
+        ? (zones.find((zone) => zone === deviceTimeZone) ??
+          zones.find((zone) => sameTimeZone(zone, deviceTimeZone)) ??
+          null)
+        : null,
+    [zones, deviceTimeZone],
+  );
+  return (
+    <div className="field">
+      <label htmlFor="settings-time-zone">Time zone</label>
+      <select
+        id="settings-time-zone"
+        className="select"
+        value={value}
+        disabled={disabled}
+        aria-describedby="settings-time-zone-help"
+        onChange={(event) => onChange(event.target.value)}
+      >
+        {groups.map((group) => (
+          <optgroup key={group.region} label={group.region}>
+            {group.zones.map((zone) => (
+              <option key={zone} value={zone}>
+                {zone}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+      <p className="field-hint" id="settings-time-zone-help">
+        Dashboards, charts, history and date ranges use this zone for times and calendar days. New
+        entries record this device&apos;s zone. Changing it never changes stored entries.
+      </p>
+      {deviceChoice ? (
+        <button
+          className="button button-secondary"
+          type="button"
+          disabled={disabled || value === deviceChoice}
+          onClick={() => onChange(deviceChoice)}
+        >
+          Use this device&apos;s zone ({deviceChoice})
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function UnitsForm({
+  initial,
+  zones,
+}: {
+  readonly initial: Settings;
+  readonly zones: readonly string[];
+}) {
   const { update } = useSettings();
   const [draft, setDraft] = useState(initial);
   const [detection, setDetection] = useState('');
@@ -191,19 +264,25 @@ function UnitsForm({ initial }: { readonly initial: Settings }) {
       setDraft(value);
       setDetection('');
     },
-    (value) => value.unitsSource === 'user',
+    (value, changes) =>
+      !('weightUnit' in changes || 'heightUnit' in changes) || value.unitsSource === 'user',
   );
-  const changes: UnitsChanges = {
+  const unitChanges = {
     ...(draft.weightUnit !== resource.saved.weightUnit ? { weightUnit: draft.weightUnit } : {}),
     ...(draft.heightUnit !== resource.saved.heightUnit ? { heightUnit: draft.heightUnit } : {}),
   };
-  const dirty = Object.keys(changes).length > 0 || detection.startsWith('Detected:');
-  const saveChanges = Object.keys(changes).length
-    ? changes
-    : { weightUnit: draft.weightUnit, heightUnit: draft.heightUnit };
+  const confirmsDetection = detection.startsWith('Detected:');
+  const saveChanges: UnitsChanges = {
+    ...(Object.keys(unitChanges).length || !confirmsDetection
+      ? unitChanges
+      : { weightUnit: draft.weightUnit, heightUnit: draft.heightUnit }),
+    ...(draft.timeZone !== resource.saved.timeZone ? { timeZone: draft.timeZone } : {}),
+  };
+  const dirty = Object.keys(saveChanges).length > 0;
   const unitsText = (value: Settings) => (
     <p>
-      Weight: {value.weightUnit}; height: {value.heightUnit === 'cm' ? 'cm' : 'ft/in'}; source:{' '}
+      Weight: {value.weightUnit}; height: {value.heightUnit === 'cm' ? 'cm' : 'ft/in'}; time zone:{' '}
+      {value.timeZone}; source:{' '}
       {value.unitsSource === 'user'
         ? 'chosen by you'
         : value.unitsSource === 'inferred'
@@ -272,9 +351,25 @@ function UnitsForm({ initial }: { readonly initial: Settings }) {
         Detect from this browser
       </button>
       <p role="status">{detection}</p>
+      <TimeZoneField
+        zones={zones}
+        value={draft.timeZone}
+        saved={resource.saved.timeZone}
+        disabled={resource.saving || resource.conflict !== null}
+        onChange={(timeZone) => {
+          setDraft({ ...draft, timeZone });
+          resource.edited();
+        }}
+      />
       {resource.conflict ? (
         <Conflict
-          mine={unitsText({ ...draft, unitsSource: 'user' })}
+          mine={unitsText({
+            ...draft,
+            unitsSource:
+              'weightUnit' in saveChanges || 'heightUnit' in saveChanges
+                ? 'user'
+                : draft.unitsSource,
+          })}
           current={unitsText(resource.conflict)}
           useCurrent={resource.useCurrent}
           apply={() => void resource.apply()}
@@ -560,7 +655,13 @@ function ProfileForm({
   );
 }
 
-export function SettingsPage({ initialProfile }: { readonly initialProfile: Loaded<Profile> }) {
+export function SettingsPage({
+  initialProfile,
+  timeZones,
+}: {
+  readonly initialProfile: Loaded<Profile>;
+  readonly timeZones: readonly string[];
+}) {
   const settings = useSettings();
   const [profile, setProfile] = useState(initialProfile.value);
   const [profileError, setProfileError] = useState(initialProfile.error);
@@ -583,7 +684,7 @@ export function SettingsPage({ initialProfile }: { readonly initialProfile: Load
     <div className={styles.page}>
       <p>Leaving this page with unsaved edits discards them without a warning.</p>
       {settings.settings ? (
-        <UnitsForm key={`units-${settings.visit}`} initial={settings.settings} />
+        <UnitsForm key={`units-${settings.visit}`} initial={settings.settings} zones={timeZones} />
       ) : (
         <Failure
           title="Settings unavailable"

@@ -7,17 +7,18 @@ provide medical advice or replace care from a health professional.
 ## Entering and managing readings
 
 Enter systolic and diastolic pressure, and optionally pulse, measurement time, arm, posture
-and a note. New measurement times are interpreted in the browser time zone detected when
-the page loads. A local time that is ambiguous or did not occur during a daylight-saving
-clock change is rejected rather than guessed.
+and a note. New measurement times are interpreted in this device's time zone, which the
+form names ("Time in Europe/London (this device)."). A local time that is ambiguous or did
+not occur during a daylight-saving clock change is rejected rather than guessed.
 
 The server stores the resolved instant in UTC and retains the original time zone and offset.
-History displays readings in the detected browser time zone. Editing values, pulse, note,
+History displays readings in the time zone chosen in **Settings**; a reading recorded in
+another zone also shows its original zone and local time. Editing values, pulse, note,
 arm or posture leaves the stored instant, original time zone and offset unchanged, even if
-the browser displays a different time zone or the original local hour occurred twice.
+Settings or the device use a different time zone or the original local hour occurred twice.
 
 To correct a measurement time, select **Correct measurement date and time** while editing.
-The displayed browser time zone identifies how the new local time is interpreted; an
+The time is shown and read in the reading's original time zone, which the form names; an
 explicit correction replaces the stored instant, original time zone and offset. Ambiguous
 and nonexistent local times are still rejected. If another session changed the reading
 first, the application reports the conflict instead of silently overwriting it.
@@ -46,7 +47,9 @@ The Dashboard navigation opens an overview of all active trackers. Select **View
 pressure** on its summary card to open the blood-pressure dashboard. History remains the
 cross-tracker log; the date range is shared by the overview, detail pages and History.
 
-The dashboard uses inclusive local calendar dates in the browser's time zone. Open the date
+The dashboard uses inclusive local calendar dates in the time zone chosen in **Settings**
+(shown in the top bar; select it to change the setting). Changing it never changes stored
+readings. Open the date
 range control in the top bar to choose a start and end date or one of the 7-, 30-, 90- or
 365-day presets. A custom range can span at most 365 days. The dashboard, its charts and the
 History page share the same range and time zone, which are shown under each page title. The

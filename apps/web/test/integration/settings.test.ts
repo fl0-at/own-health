@@ -323,4 +323,41 @@ describe('settings and profile', () => {
       ).status,
     ).toBe(413);
   });
+
+  it('saves a time zone known to both Node and PostgreSQL without choosing units', async () => {
+    const isolated = await signInAs(await createTestAccount('settings-zone'));
+    const send = (baseVersion: number, timeZone: string) =>
+      request('/api/v1/settings', {
+        method: 'PATCH',
+        cookie: isolated.cookie,
+        origin: origin(),
+        json: { mode: 'user', schemaVersion: 1, baseVersion, changes: { timeZone } },
+      });
+    // Node resolves zone names case-insensitively; PostgreSQL's list does not.
+    const miscased = await send(1, 'america/new_york');
+    expect(miscased.status).toBe(400);
+    expect(await miscased.json()).toMatchObject({ code: 'invalid_time_zone' });
+    const saved = await send(1, 'America/New_York');
+    expect(saved.status).toBe(200);
+    expect(SettingsSchema.parse(await saved.json())).toMatchObject({
+      version: 2,
+      timeZone: 'America/New_York',
+      unitsSource: 'default',
+    });
+    expect(
+      (
+        await request('/api/v1/settings', {
+          method: 'PATCH',
+          cookie: isolated.cookie,
+          origin: origin(),
+          json: {
+            mode: 'infer',
+            schemaVersion: 1,
+            baseVersion: 2,
+            changes: { weightUnit: 'lb', heightUnit: 'ft_in' },
+          },
+        })
+      ).status,
+    ).toBe(200);
+  });
 });

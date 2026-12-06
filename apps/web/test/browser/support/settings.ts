@@ -81,6 +81,23 @@ export async function walkSettingsViews(
   await expect(profileForm(page)).toBeVisible();
   await visit('settings forms');
   const units = unitsForm(page);
+  const zone = units.getByLabel('Time zone', { exact: true });
+  const savedZone = await zone.inputValue();
+  await zone.selectOption('America/New_York');
+  await page.route('**/api/v1/settings', (route) =>
+    route.request().method() === 'PATCH'
+      ? route.fulfill({
+          status: 400,
+          contentType: 'application/json',
+          body: JSON.stringify({ code: 'invalid_time_zone', message: 'Invalid time zone.' }),
+        })
+      : route.continue(),
+  );
+  await units.getByRole('button', { name: 'Save display and units' }).click();
+  await expect(units.getByText('The server does not recognise this time zone.')).toBeVisible();
+  await visit('settings time zone rejected');
+  await page.unroute('**/api/v1/settings');
+  await zone.selectOption(savedZone);
   const profile = profileForm(page);
   await profile.getByLabel('Height (cm, optional)').fill('invalid');
   await profile.getByRole('button', { name: 'Save profile' }).click();
@@ -109,6 +126,9 @@ export async function walkSettingsViews(
   await page.getByRole('button', { name: 'Apply my changes on top' }).click();
   await expect(units.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
   await expect(profile.getByLabel('Height (feet, optional)')).toBeVisible();
+  // Start at the top, as on arrival: the conflict flow leaves the page scrolled so that a
+  // control can sit half under the fixed phone navigation.
+  await page.evaluate(() => window.scrollTo(0, 0));
   await visit('settings imperial profile');
   await units.getByRole('button', { name: 'Detect from this browser' }).click();
   await expect(units.getByRole('status').filter({ hasText: 'Detected:' })).toBeVisible();
@@ -151,6 +171,17 @@ export async function walkSettingsViews(
     await expect(page.getByText('Session expired', { exact: true })).toBeVisible();
     await visit('settings expired retry');
     await page.unroute('**/api/v1/settings');
+    // Without settings there is no display zone: no days, times or ranges are guessed.
+    await page.goto('/history', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByText('Settings unavailable', { exact: true })).toBeVisible();
+    await expect(page.locator('.time-zone-chip .time-zone-name')).toHaveText('Unavailable');
+    await visit('history without settings');
+    const tracker = await testDb().tracker.findUniqueOrThrow({
+      where: { ownerId_builtinKey: { ownerId: account.id, builtinKey: 'blood_pressure' } },
+    });
+    await page.goto(`/trackers/${tracker.id}`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByText('Settings unavailable', { exact: true })).toBeVisible();
+    await visit('blood-pressure dashboard without settings');
   } finally {
     await restore();
   }

@@ -86,7 +86,7 @@ export function DateRangeSelector() {
         <CalendarIcon className={styles.icon} />
         <span className="visually-hidden">Date range: </span>
         <span className={styles.label}>
-          {range ? formatLocalDateSpan(range.fromDate, range.throughDate) : 'Detecting…'}
+          {range ? formatLocalDateSpan(range.fromDate, range.throughDate) : 'Unavailable'}
         </span>
         <ChevronDownIcon className={styles.chevron} />
       </button>
@@ -94,8 +94,8 @@ export function DateRangeSelector() {
       <div id={panelId} className={styles.panel} hidden={!open}>
         <p className={styles.title}>Date range</p>
         <p className={styles.hint}>
-          Calendar days in {timeZone ?? 'your time zone'}, inclusive. The dashboard and history use
-          the same range.
+          Calendar days in {timeZone ?? 'the settings time zone'} (from Settings), inclusive. The
+          dashboard and history use the same range.
         </p>
         <div className={styles.presets} role="group" aria-label="Quick date ranges">
           {RANGE_PRESET_DAYS.map((days) => (

@@ -125,9 +125,15 @@ documentation.
   none skipped), `pnpm test:compose` (48/48 checks) and `pnpm test:restore` (passed;
   the runner reports no numerical test count). The 90 checkpoint-specific production
   screenshots and accessibility results are recorded in STATUS. No commit was made.
-  Time-zone control and semantics remain isolated in checkpoint 5.
-- **Checkpoint 5:** Start with DST unit tests, then implement the display/capture
-  time-zone split and verify it with production screenshots.
+  Time-zone control and semantics were isolated in checkpoint 5.
+- **Checkpoint 5:** DST unit tests came first, then the display/capture time-zone split
+  (ADR 0011 option B): the Settings zone governs display, day boundaries and filters; new
+  entries use the device zone; corrections use the entry's original zone. Settings adds
+  a region-grouped zone select validated in Node and PostgreSQL. Verified with the
+  unfiltered ordered gates: `pnpm verify` (368 unit, 18 bootstrap, 64 database, 118 HTTP
+  and 92 browser tests, none skipped), `pnpm test:compose` (48/48 checks) and
+  `pnpm test:restore` (passed). The 20 checkpoint-specific production screenshots are
+  recorded in STATUS. No commit was made.
 - **Exit criteria:** Typed, versioned, owner-scoped settings and optional profile values
   meet SPEC §17.3; profile data is excluded from logs and included in backups.
   JSON export and per-report profile consent are obligations for 4c; synchronized
