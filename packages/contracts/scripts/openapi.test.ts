@@ -44,9 +44,7 @@ describe('OpenAPI document', () => {
         const source = readFileSync(absolute, 'utf8');
         if (!source.includes('methodNotAllowed(')) continue;
         const relative = path.relative(routesRoot, absolute).replaceAll('\\', '/');
-        const route = `/${relative}`
-          .replace('/route.ts', '')
-          .replaceAll(/\[([^\]/]+)\]/g, '{$1}');
+        const route = `/${relative}`.replace('/route.ts', '').replaceAll(/\[([^\]/]+)\]/g, '{$1}');
         const apiPath = `/api/v1${route}`;
         const pathItem = documentedPaths[apiPath];
         if (!pathItem) {

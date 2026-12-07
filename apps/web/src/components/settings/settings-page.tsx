@@ -629,10 +629,12 @@ function ProfileForm({
             <p>
               Height:{' '}
               {height.unit === 'cm'
-                ? (height.cm === '' ? 'Not specified' : `${height.cm} cm`)
-                : (height.feet === '' && height.inches === ''
-                    ? 'Not specified'
-                    : `${height.feet || '0'} ft ${height.inches || '0'} in`)}
+                ? height.cm === ''
+                  ? 'Not specified'
+                  : `${height.cm} cm`
+                : height.feet === '' && height.inches === ''
+                  ? 'Not specified'
+                  : `${height.feet || '0'} ft ${height.inches || '0'} in`}
               ; sex: {SEX_OPTIONS.find((option) => option.value === sex)?.label}
             </p>
           }
