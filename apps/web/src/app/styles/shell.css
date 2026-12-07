@@ -102,6 +102,12 @@
 
 .time-zone-chip {
   min-width: 0;
+  text-decoration: none;
+}
+
+.time-zone-chip:hover {
+  border-color: var(--color-accent);
+  color: var(--color-text);
 }
 
 .logout-button {
@@ -118,7 +124,7 @@
   white-space: nowrap;
 }
 
-.time-zone-chip > span:last-child {
+.time-zone-chip .time-zone-name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

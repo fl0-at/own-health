@@ -92,6 +92,8 @@ async function walkEveryState(
   await setupFailure.getByRole('button', { name: 'Retry setup' }).click();
   await openBloodPressure(page);
   await expect(page.getByTestId('dashboard-reading-count')).toHaveText('0');
+  // The settings zone (Europe/Vienna by default) differs from this UTC device.
+  await expect(page.getByTestId('device-time-zone-note')).toBeVisible();
   await visit('empty dashboard');
 
   // Unknown paths are only reachable signed in; the proxy sends everyone else to sign in.
@@ -216,7 +218,7 @@ async function walkEveryState(
   await visit('dashboard with an expired session');
   // Signing in again in another tab lets this page navigate; the history error remains.
   const other = await page.context().newPage();
-  await signIn(other, account);
+  await signIn(other, account, { settingsTimeZone: 'Europe/Vienna' });
   await other.close();
   await goTo(page, 'History');
   await expect(page.getByTestId('history-error')).toContainText('Session expired');

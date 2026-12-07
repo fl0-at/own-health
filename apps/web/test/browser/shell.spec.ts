@@ -71,7 +71,9 @@ test.describe('app shell', () => {
     });
     const page = await context.newPage();
     try {
-      await signIn(page, account);
+      // Chromium reports this zone as the alias America/Buenos_Aires, which the database
+      // image does not ship; Settings stores the current name, and the two are one zone.
+      await signIn(page, account, { settingsTimeZone: 'America/Argentina/Buenos_Aires' });
 
       const nav = visibleMainNav(page);
       await expect(nav).toHaveCount(1);
@@ -79,6 +81,14 @@ test.describe('app shell', () => {
       await expect(page.locator('.side-nav')).toBeHidden();
       expect(await hasHorizontalOverflow(page)).toBe(false);
       await expect(page.getByText('Display time zone:')).toBeAttached();
+      // The chip shows the settings zone and links to Settings; the device's alias names the
+      // same zone, so there is no device note.
+      const chip = page.getByRole('link', { name: /^Display time zone:/ });
+      await expect(chip).toHaveAccessibleName(
+        'Display time zone: America/Argentina/Buenos_Aires (change in Settings)',
+      );
+      await expect(chip).toHaveAttribute('href', '/settings');
+      await expect(page.getByTestId('device-time-zone-note')).toHaveCount(0);
       // Two compact rows on phones: brand and account actions, then the shared date range
       // and display time zone side by side.
       const banner = page.getByRole('banner');

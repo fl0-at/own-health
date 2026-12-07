@@ -72,7 +72,8 @@ for (const viewport of [
       await signInWithHistory(page, account);
       const reading = row(page, '121/79 mmHg');
       await expect(reading).toContainText('Synthetic note');
-      await expect(reading).toContainText('Recorded in UTC (UTC offset +0 min)');
+      // The original zone equals the settings zone here, so it is not repeated on the row.
+      await expect(reading.getByTestId('original-time-zone')).toHaveCount(0);
       await expect(row(page, '126/81 mmHg')).toContainText('Pulse not recorded');
 
       const edit = reading.getByRole('button', { name: /^Edit reading/ });

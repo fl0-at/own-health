@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import type { ZodType } from 'zod';
 
-import { readResource, ResourceFailure, responseFailure } from './resource';
+import { readResource, ResourceFailure, saveFailure } from './resource';
 
 export function useVersionedResource<T extends { version: number }, C extends Partial<T>>(
   initial: T,
@@ -11,7 +11,7 @@ export function useVersionedResource<T extends { version: number }, C extends Pa
   schema: ZodType<T>,
   body: (baseVersion: number, changes: C) => object,
   onSaved: (value: T) => void,
-  savedMetadataMatches: (value: T) => boolean = () => true,
+  savedMetadataMatches: (value: T, changes: Partial<T>) => boolean = () => true,
 ) {
   const [saved, setSaved] = useState(initial);
   const [conflict, setConflict] = useState<T | null>(null);
@@ -22,7 +22,7 @@ export function useVersionedResource<T extends { version: number }, C extends Pa
   const proposal = useRef<C | null>(null);
   const locked = useRef(false);
   const matches = (current: T, changes: Partial<T>) =>
-    savedMetadataMatches(current) &&
+    savedMetadataMatches(current, changes) &&
     Object.keys(changes).every((key) => {
       const field = key as keyof T;
       return current[field] === changes[field];
@@ -69,7 +69,7 @@ export function useVersionedResource<T extends { version: number }, C extends Pa
         if (matches(current, changes)) accept(current);
         else setConflict(current);
       } else if (!response.ok) {
-        throw responseFailure(response);
+        throw await saveFailure(response);
       } else {
         accept(schema.parse(await response.json()));
       }

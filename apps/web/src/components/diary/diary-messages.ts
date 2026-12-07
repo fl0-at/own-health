@@ -2,7 +2,8 @@ export const DIARY_MESSAGES = {
   ambiguousLocalTime: 'That local time occurs twice when clocks change. Choose a different time.',
   nonexistentLocalTime:
     'That local time did not occur when clocks changed. Choose a different time.',
-  invalidTimeZone: 'The browser time zone could not be used. Please try again.',
+  invalidTimeZone:
+    'The time zone could not be used. Check the time zone in Settings and on this device, then try again.',
   unauthenticated:
     'Your session expired. The entered values are still here; sign in again and retry.',
   dateRangeTooLarge: 'The selected date range is too large.',

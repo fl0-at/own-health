@@ -27,8 +27,9 @@ remains default. If no tag has an explicit region (bare languages, `*`, invalid
 tags or no header), nothing is written and the source stays default. Inference
 is best-effort: a failed write never fails or changes the sign-in response and
 is logged as `settings.inference.failed` with only the error class name. A
-concurrent user choice is never overwritten. A settings-page save
-marks the source user. The page explains the source. Login avoids a UI change
+concurrent user choice is never overwritten. A settings-page save that changes
+weight or height units marks the source user; saving only the time zone keeps
+the source. The page explains the source. Login avoids a UI change
 in checkpoints 1–3 and keeps GET side-effect-free; Accept-Language can be
 reduced or modified by the browser or a proxy. Existing signed-in sessions do
 not infer until their next sign-in.
@@ -43,9 +44,32 @@ and apply the same authorization and domain rules.
 New entries use the device zone. Day boundaries, aggregates and display use the
 settings zone; reports default to it but allow an explicit override. A time
 correction for an existing entry uses its original zone, explicitly labelled.
-Changing settings never rewrites entries. The display/capture split is checkpoint
-5 and must start with DST unit tests. Until then the existing browser-zone
-behavior remains in effect.
+Changing settings never rewrites entries.
+
+Checkpoint 5 implements this split (option B), starting with domain DST tests:
+
+- The shared layout loads the settings zone on the server, so there is no
+  "Detecting…" state. Dashboards, charts, history, aggregates and the date-range
+  presets use it. The top-bar chip shows it and links to Settings; when the
+  device zone is a different zone, a short plain-text note says so. Without
+  settings, the dashboards and history show "Settings unavailable" and no days.
+- The entry form labels the zone it reads: "Time in X (this device)" for new
+  entries, and the entry's original zone for a time correction. Rows show the
+  original zone and time only when they differ from the settings zone.
+- `/api/v1` keeps the explicit `timeZone` parameter on every day-based query;
+  the server holds no hidden display zone. A changed setting reloads history
+  from page 1.
+- The Settings time-zone select lists the zones both PostgreSQL
+  (`pg_timezone_names`, which draws the day boundaries) and Node know, grouped
+  by region; the saved value is always listed. The PATCH validates against both
+  again. Browsers report ICU names, often old aliases (`Asia/Calcutta`) that
+  the PostgreSQL image does not ship, so the list comes from the server, and
+  "Use this device's zone" picks the listed name of the device's zone. Zone
+  names are compared by their ICU canonical form, so an alias is not reported
+  as a different zone.
+  Entry original zones may still contain such legacy aliases; they are display
+  metadata only and are never passed to PostgreSQL for zone validation or
+  day-boundary queries.
 
 Weight remains stored in kg; height remains stored in cm. Display conversions
 to pounds and inches use one decimal, rounding half to even. Entering pounds is
@@ -62,7 +86,7 @@ An uncertain response is reconciled with a GET and comparison of proposed fields
 Unchanged height is not written from its rounded feet/inches display. Leaving with
 unsaved edits has no warning or persistent draft. Load/save failures retain edits
 and offer retry/sign-in; clearing saved profile values requires confirmation.
-No time-zone control or changed time semantics is included in checkpoint 4.
+Checkpoint 4 included no time-zone control; checkpoint 5 adds it (above).
 
 Language is deferred to milestone 2d. A later schema version may add a locale
 field; ADR 0012 must define its versioning and preference cookie. No locale

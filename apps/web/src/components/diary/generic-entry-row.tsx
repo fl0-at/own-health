@@ -1,4 +1,5 @@
 import type { GenericEntry, GenericTracker } from '@ownhealth/contracts';
+import { sameTimeZone } from '@ownhealth/domain';
 
 import { formatInstant } from '../format';
 import { EditIcon, TrashIcon } from '../ui/icons';
@@ -26,19 +27,26 @@ export function GenericEntryRow({
 }) {
   const { settings } = useSettings();
   const archived = tracker.archivedAt !== null;
+  // The time above is in the settings zone; a different original zone is named with its own time.
+  const recordedElsewhere = timeZone !== null && !sameTimeZone(entry.originalTimezone, timeZone);
+  const bpDetails =
+    entry.data.kind === 'blood_pressure'
+      ? [
+          entry.data.values.arm ? `${entry.data.values.arm} arm` : null,
+          entry.data.values.posture,
+        ].filter(Boolean)
+      : [];
   const details = (
     <>
-      <p>
-        Recorded in {entry.originalTimezone} (UTC offset{' '}
-        {entry.originalUtcOffsetMinutes >= 0 ? '+' : ''}
-        {entry.originalUtcOffsetMinutes} min)
-        {entry.data.kind === 'blood_pressure' ? (
-          <>
-            {entry.data.values.arm ? ` · ${entry.data.values.arm} arm` : ''}
-            {entry.data.values.posture ? ` · ${entry.data.values.posture}` : ''}
-          </>
-        ) : null}
-      </p>
+      {recordedElsewhere ? (
+        <p data-testid="original-time-zone">
+          Recorded in {entry.originalTimezone}:{' '}
+          {formatInstant(entry.occurredAt, entry.originalTimezone)} (UTC offset{' '}
+          {entry.originalUtcOffsetMinutes >= 0 ? '+' : ''}
+          {entry.originalUtcOffsetMinutes} min)
+        </p>
+      ) : null}
+      {bpDetails.length > 0 ? <p>{bpDetails.join(' · ')}</p> : null}
       {entry.note ? <p className={styles.note}>{entry.note}</p> : null}
       {archived ? (
         <p>

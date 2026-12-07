@@ -1,5 +1,6 @@
 'use client';
 
+import { sameTimeZone } from '@ownhealth/domain';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useDiary } from '../diary/diary-provider';
@@ -32,14 +33,32 @@ export function AddReadingButton() {
   );
 }
 
-/** Display time zone of dates and times on screen (the browser's zone). */
+/** Display time zone of dates and days on screen (the settings zone); opens Settings. */
 export function TimeZoneChip() {
   const { timeZone } = useDisplay();
+  const pathname = usePathname();
   return (
-    <p className="chip time-zone-chip">
+    <Link
+      className="chip time-zone-chip"
+      href="/settings"
+      aria-current={pathname === '/settings' ? 'page' : undefined}
+    >
       <GlobeIcon />
       <span className="visually-hidden">Display time zone: </span>
-      <span>{timeZone ?? 'Detecting…'}</span>
+      <span className="time-zone-name">{timeZone ?? 'Unavailable'}</span>
+      <span className="visually-hidden"> (change in Settings)</span>
+    </Link>
+  );
+}
+
+/** Says so in plain text when this device's zone is not the settings zone. */
+export function DeviceTimeZoneNote() {
+  const { timeZone, deviceTimeZone } = useDisplay();
+  if (!timeZone || !deviceTimeZone || sameTimeZone(timeZone, deviceTimeZone)) return null;
+  return (
+    <p className={styles.deviceNote} data-testid="device-time-zone-note">
+      This device is in {deviceTimeZone}. Dates and days are shown in {timeZone}, the zone in
+      Settings; new entries record the device zone.
     </p>
   );
 }

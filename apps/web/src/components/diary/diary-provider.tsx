@@ -238,7 +238,7 @@ function confirmOptions(
  */
 export function DiaryProvider({ children }: { readonly children: ReactNode }) {
   const pathname = usePathname();
-  const { timeZone, range } = useDisplay();
+  const { timeZone, deviceTimeZone, range } = useDisplay();
   const confirm = useConfirm();
   // `useConfirm()` is stable for the lifetime of `ConfirmProvider`.
   const [machine] = useState(() => {
@@ -259,25 +259,22 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
   const state = useSyncExternalStore(machine.subscribe, machine.getSnapshot, machine.getSnapshot);
 
   useEffect(() => {
-    machine.setEnvironment(timeZone, range);
-  }, [machine, range, timeZone]);
+    machine.setEnvironment(timeZone, deviceTimeZone, range);
+  }, [machine, range, timeZone, deviceTimeZone]);
 
-  // The entry form starts at "now" once the display time zone is known.
+  // A new entry starts at "now" on this device once the device zone is known.
   useEffect(() => {
-    if (!timeZone) {
+    if (!deviceTimeZone) {
       return;
     }
     const frame = window.requestAnimationFrame(() => machine.fillDefaultTime());
     return () => window.cancelAnimationFrame(frame);
-  }, [machine, timeZone]);
+  }, [machine, deviceTimeZone]);
 
   useEffect(() => {
-    if (!timeZone) {
-      return;
-    }
     const frame = window.requestAnimationFrame(() => void machine.initializeTracker());
     return () => window.cancelAnimationFrame(frame);
-  }, [machine, timeZone]);
+  }, [machine]);
 
   // A new range replaces the list: readings of the previous range never show under it.
   // History is still readable when every tracker is archived.

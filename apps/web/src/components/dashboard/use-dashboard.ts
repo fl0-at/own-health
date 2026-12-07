@@ -31,7 +31,7 @@ function problemMessage(value: unknown): string | null {
     case 'date_range_too_large':
       return 'Choose a date range of 365 days or fewer.';
     case 'invalid_time_zone':
-      return 'The browser time zone could not be used. Retry with a valid time zone.';
+      return 'The settings time zone could not be used. Choose another time zone in Settings.';
     case 'unauthenticated':
       return SESSION_EXPIRED;
     default:

@@ -5,6 +5,7 @@ import { useRef } from 'react';
 
 import { StatePanel } from '../ui/state-panel';
 import { AlertIcon, EmptyIcon, LockIcon } from '../ui/icons';
+import { SettingsUnavailable } from '../settings/settings-unavailable';
 import { useDiary } from './diary-provider';
 import styles from './history-view.module.css';
 import { GenericEntryRow } from './generic-entry-row';
@@ -53,7 +54,9 @@ export function HistoryView() {
   }
 
   let status = null;
-  if (historyError) {
+  if (!timeZone) {
+    status = <SettingsUnavailable />;
+  } else if (historyError) {
     const hasRows = entries.length > 0;
     status = (
       <StatePanel
@@ -118,7 +121,7 @@ export function HistoryView() {
         <button
           className="button button-secondary"
           type="button"
-          disabled={loadingEntries || !trackerReady}
+          disabled={loadingEntries || !trackerReady || !timeZone}
           onClick={() => void loadEntries()}
         >
           Refresh
@@ -131,7 +134,7 @@ export function HistoryView() {
           id="history-tracker"
           className="select"
           value={historyTrackerId ?? ''}
-          disabled={!trackerReady}
+          disabled={!trackerReady || !timeZone}
           onChange={(event) => void filterHistory(event.target.value || null)}
         >
           <option value="">All trackers</option>

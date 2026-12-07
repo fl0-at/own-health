@@ -16,9 +16,8 @@ import {
   expireBrowserSessions,
   testDb as browserTestDb,
   uniqueBrowserClientIp,
-  type BrowserAccount,
 } from './support/accounts';
-import { choosePreset, hasHorizontalOverflow, setRange, openBloodPressure } from './support/ui';
+import { choosePreset, hasHorizontalOverflow, setRange, signIn } from './support/ui';
 
 test.afterAll(async () => {
   await closeBrowserTestDb();
@@ -29,19 +28,6 @@ async function newIsolatedContext(browser: Browser, timeZone?: string): Promise<
     extraHTTPHeaders: { 'x-ownhealth-client-ip': uniqueBrowserClientIp() },
     ...(timeZone ? { timezoneId: timeZone, locale: 'en-US' } : {}),
   });
-}
-
-async function signIn(page: Page, account: BrowserAccount): Promise<void> {
-  await page.goto('/login', { waitUntil: 'domcontentloaded' });
-  await page.getByLabel('E-mail').fill(account.email);
-  await page.getByLabel('Password').fill(account.password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByTestId('signed-in-email')).toHaveText(account.email);
-  await expect(page.getByRole('button', { name: 'Add reading' })).toBeVisible();
-  await openBloodPressure(page);
-  // The tracker is provisioned after sign-in; the dashboard figures appear once it is ready
-  // and the first range has loaded.
-  await expect(page.getByTestId('dashboard-reading-count')).toBeVisible();
 }
 
 function entrySheet(page: Page, name = 'Add a blood-pressure reading'): Locator {
@@ -130,7 +116,7 @@ test('validates, creates, edits and deletes a blood-pressure reading', async ({ 
   await context.close();
 });
 
-test('preserves original time across browser zones and requires explicit corrections', async ({
+test('preserves original time across device zones and corrects in the original zone', async ({
   browser,
 }) => {
   const account = await createBrowserAccount('diary-timezones');
@@ -138,9 +124,13 @@ test('preserves original time across browser zones and requires explicit correct
   const utcContext = await newIsolatedContext(browser, 'UTC');
   const vienna = await viennaContext.newPage();
   const utc = await utcContext.newPage();
-  await signIn(vienna, account);
+  // One account, one settings zone; only the devices differ.
+  await signIn(vienna, account, { settingsTimeZone: 'Europe/Vienna' });
 
   await openEntrySheet(vienna);
+  await expect(vienna.getByTestId('entry-time-zone')).toHaveText(
+    'Time in Europe/Vienna (this device).',
+  );
   await vienna.getByLabel('Systolic (mmHg)').fill('128');
   await vienna.getByLabel('Diastolic (mmHg)').fill('82');
   await vienna.getByLabel('Measurement date and time', { exact: true }).fill('2026-04-15T12:34:56');
@@ -161,14 +151,24 @@ test('preserves original time across browser zones and requires explicit correct
     originalUtcOffsetMinutes: 120,
   });
 
-  await signIn(utc, account);
+  await signIn(utc, account, { settingsTimeZone: 'Europe/Vienna' });
+  await expect(utc.getByTestId('device-time-zone-note')).toHaveText(
+    'This device is in UTC. Dates and days are shown in Europe/Vienna, the zone in Settings; new entries record the device zone.',
+  );
   // History shows the shared range; widen it to cover both test readings.
   await setRange(utc, '2026-04-01', '2026-10-31');
   await openHistory(utc);
   const reading = utc.getByRole('listitem').filter({ hasText: '128/82 mmHg' });
+  // The row is in the settings zone, which is also the entry's original zone.
+  await expect(reading).toContainText(/Apr 15, 2026, 12:34\sPM/);
+  await expect(reading.getByTestId('original-time-zone')).toHaveCount(0);
   await reading.getByRole('button', { name: 'Edit' }).click();
+  // A correction is read in the entry's original zone, not this UTC device's zone.
   await expect(utc.getByLabel('Measurement date and time', { exact: true })).toHaveValue(
-    '2026-04-15T10:34:56',
+    '2026-04-15T12:34:56',
+  );
+  await expect(utc.getByTestId('entry-time-zone')).toHaveText(
+    'Time in Europe/Vienna (original zone of this entry). The original time and zone are preserved.',
   );
   await expect(utc.getByLabel('Measurement date and time', { exact: true })).toBeDisabled();
   await expect(utc.getByLabel('Correct measurement date and time')).not.toBeChecked();
@@ -200,8 +200,10 @@ test('preserves original time across browser zones and requires explicit correct
   const updatedReading = utc.getByRole('listitem').filter({ hasText: '130/82 mmHg' });
   await updatedReading.getByRole('button', { name: 'Edit' }).click();
   await utc.getByLabel('Correct measurement date and time').check();
-  await expect(utc.getByText('Times use your browser time zone: UTC')).toBeVisible();
-  await utc.getByLabel('Measurement date and time', { exact: true }).fill('2026-04-15T11:00:00');
+  await expect(utc.getByTestId('entry-time-zone')).toHaveText(
+    'Time in Europe/Vienna (original zone of this entry). The correction is saved in this zone.',
+  );
+  await utc.getByLabel('Measurement date and time', { exact: true }).fill('2026-04-15T13:00:00');
   const correctionResponse = utc.waitForResponse(
     (response) =>
       response.request().method() === 'PUT' && response.url().endsWith(`/entries/${created.id}`),
@@ -209,14 +211,16 @@ test('preserves original time across browser zones and requires explicit correct
   await utc.getByRole('button', { name: 'Save changes' }).click();
   const correction = await correctionResponse;
   expect(correction.request().postDataJSON()).toMatchObject({
-    payload: { measurementTime: { measuredAtLocal: '2026-04-15T11:00', timeZone: 'UTC' } },
+    payload: {
+      measurementTime: { measuredAtLocal: '2026-04-15T13:00', timeZone: 'Europe/Vienna' },
+    },
   });
   expect(
     GenericEntrySchema.parse(await (await utc.request.get(correction.url())).json()),
   ).toMatchObject({
     occurredAt: '2026-04-15T11:00:00.000Z',
-    originalTimezone: 'UTC',
-    originalUtcOffsetMinutes: 0,
+    originalTimezone: 'Europe/Vienna',
+    originalUtcOffsetMinutes: 120,
   });
 
   const tracker = await browserTestDb().tracker.findUniqueOrThrow({

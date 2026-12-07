@@ -9,7 +9,11 @@ import { LogoutButton } from '@/components/logout-button';
 import { BottomNav, SideNav } from '@/components/shell/navigation';
 import { DateRangeSelector } from '@/components/shell/date-range-selector';
 import { DisplayProvider } from '@/components/shell/display-provider';
-import { AddReadingButton, TimeZoneChip } from '@/components/shell/top-bar-actions';
+import {
+  AddReadingButton,
+  DeviceTimeZoneNote,
+  TimeZoneChip,
+} from '@/components/shell/top-bar-actions';
 import { ThemeSelect } from '@/components/theme-select';
 import { BrandMark } from '@/components/ui/icons';
 import { ConfirmProvider } from '@/components/ui/confirm-dialog';
@@ -73,6 +77,7 @@ export default async function AuthenticatedLayout({ children }: Readonly<{ child
                   </div>
                 </header>
                 <main id="main" className="app-content" tabIndex={-1}>
+                  <DeviceTimeZoneNote />
                   <TrackerStatus inPage />
                   <DiaryNotice />
                   {children}

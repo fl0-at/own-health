@@ -1,3 +1,4 @@
+import { SettingsSchema } from '@ownhealth/contracts';
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
 import { uniqueBrowserClientIp, type BrowserAccount } from './accounts';
@@ -24,12 +25,55 @@ export async function newIsolatedContext(
   });
 }
 
-export async function signIn(page: Page, account: BrowserAccount): Promise<void> {
+export interface SignInOptions {
+  /**
+   * The settings (display) time zone to save after sign-in. Defaults to the browser
+   * context's zone, so display and device zone agree unless a test separates them.
+   * Browsers report ICU aliases (America/Buenos_Aires) that the database may not know;
+   * such tests pass the current name explicitly.
+   */
+  readonly settingsTimeZone?: string;
+}
+
+export async function deviceTimeZone(page: Page): Promise<string> {
+  return page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+}
+
+/** Saves the settings time zone through the API; returns whether it changed. */
+export async function saveSettingsTimeZone(page: Page, timeZone: string): Promise<boolean> {
+  const current = SettingsSchema.parse(await (await page.request.get('/api/v1/settings')).json());
+  if (current.timeZone === timeZone) return false;
+  const response = await page.request.patch('/api/v1/settings', {
+    headers: { Origin: new URL(page.url()).origin },
+    data: { mode: 'user', schemaVersion: 1, baseVersion: current.version, changes: { timeZone } },
+  });
+  expect(response.status(), `saving the settings time zone ${timeZone}`).toBe(200);
+  return true;
+}
+
+/**
+ * Applies `settingsTimeZone` (or the device zone) right after the sign-in form. The page
+ * is reloaded when the zone changed, because the layout loads settings on the server.
+ */
+export async function applySettingsTimeZone(page: Page, options: SignInOptions = {}) {
+  const zone = options.settingsTimeZone ?? (await deviceTimeZone(page));
+  if (await saveSettingsTimeZone(page, zone)) {
+    await page.reload({ waitUntil: 'domcontentloaded' });
+  }
+  await expect(page.locator('.time-zone-chip .time-zone-name').first()).toHaveText(zone);
+}
+
+export async function signIn(
+  page: Page,
+  account: BrowserAccount,
+  options: SignInOptions = {},
+): Promise<void> {
   await page.goto('/login', { waitUntil: 'domcontentloaded' });
   await page.getByLabel('E-mail').fill(account.email);
   await page.getByLabel('Password').fill(account.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByTestId('signed-in-email')).toHaveText(account.email);
+  await applySettingsTimeZone(page, options);
   await expect(page.getByRole('button', { name: 'Add reading' })).toBeVisible();
   await openBloodPressure(page);
   // The tracker is provisioned after sign-in; the dashboard figures appear once it is ready

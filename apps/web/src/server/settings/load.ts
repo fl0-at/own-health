@@ -3,7 +3,7 @@ import 'server-only';
 import type { Loaded } from '@/settings-data';
 import { getDb } from '../db';
 import { log } from '../logging/logger';
-import { getProfile, getSettings } from './settings';
+import { getProfile, getSettings, listSelectableTimeZones } from './settings';
 
 export async function loadSettings(ownerId: string) {
   return load(() => getSettings(getDb(), ownerId), '/settings');
@@ -11,6 +11,11 @@ export async function loadSettings(ownerId: string) {
 
 export async function loadProfile(ownerId: string) {
   return load(() => getProfile(getDb(), ownerId), '/profile');
+}
+
+/** Holds no user data. On failure the Settings page still lists the saved zone. */
+export async function loadTimeZoneChoices(): Promise<readonly string[]> {
+  return (await load(() => listSelectableTimeZones(getDb()), '/settings')).value ?? [];
 }
 
 async function load<T>(read: () => Promise<T>, route: string): Promise<Loaded<T>> {

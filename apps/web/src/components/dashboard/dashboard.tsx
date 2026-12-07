@@ -5,6 +5,7 @@ import { formatExactMean } from '@ownhealth/domain';
 
 import { useDiary } from '../diary/diary-provider';
 import { formatInstant, formatLocalDate } from '../format';
+import { SettingsUnavailable } from '../settings/settings-unavailable';
 import { useDisplay } from '../shell/display-provider';
 import { AlertIcon, LockIcon } from '../ui/icons';
 import { StatePanel } from '../ui/state-panel';
@@ -302,6 +303,8 @@ export function Dashboard({ trackerId }: { readonly trackerId?: string }) {
     trackerId,
   );
   const ready = dashboard !== null && !loading && !error;
+
+  if (!timeZone) return <SettingsUnavailable />;
 
   return (
     <div className={styles.dashboard}>

@@ -163,14 +163,29 @@ Focus is always visible: a 2 px `--color-focus-ring` outline with an offset, nev
   Optional input bounds trigger confirmation, never clamping.
 - Settings is server-loaded: the authenticated layout loads settings only, and the
   `/settings` page independently checks the session and loads the profile. A client
-  settings provider updates immediately after a successful save. Display-zone and
-  capture-zone behavior is unchanged until checkpoint 5; there is no time-zone control.
+  settings provider updates immediately after a successful save.
+- Time zones (ADR 0011, option B). The settings zone is the display and day-boundary
+  zone for dashboards, charts, history, aggregates and date-range presets. It comes
+  from the server-loaded settings, so there is no "Detecting…" state. The top-bar
+  chip shows it and links to Settings ("Display time zone: X (change in Settings)").
+  When the device is in a different zone, a plain-text note under the top bar says so;
+  zones are compared by ICU canonical name, so an alias is not "different". New entries
+  read and record the device zone, labelled "Time in X (this device)."; a time
+  correction is read and saved in the entry's original zone, labelled as such. Rows add
+  "Recorded in Z: time (UTC offset ±N min)" only when the original zone differs from
+  the settings zone. Without settings, dashboards and history show the shared
+  `SettingsUnavailable` panel (`settings/settings-unavailable.tsx`) and no days.
+- The Settings time-zone control is a native select grouped by region (`optgroup`).
+  Its choices come from the server: zones both PostgreSQL and Node know; the saved and
+  draft values are always listed. "Use this device's zone (X)" selects the listed name
+  of the device's zone and is disabled when already selected. Saving only the zone keeps
+  the units source; changing it never rewrites stored entries.
 - Display and units and Profile are separate forms with separate optimistic versions.
   Weight (kg/lb), height (cm/ft/in) and sex use native radio groups with help text.
   Native radio targets are 24 px within labels at least 44 px high.
   "Detect from this browser" uses the first explicit region in `navigator.languages`,
   previews the result, and requires Save. Source text says default, detected or chosen
-  by you; a page save records a user choice. No explicit region leaves units unchanged.
+  by you; a page save that changes units records a user choice. No explicit region leaves units unchanged.
   Height accepts exact cm (up to three decimals), or whole feet and one-decimal inches
   (0–11.9). Untouched height is never rewritten from a rounded display. Sex includes
   Not specified, Female, Male, Diverse and Prefer not to say. Clearing either saved
@@ -279,7 +294,7 @@ Module and tokens only.
 | `Sheet` (`ui/sheet.tsx`)                                              | Modal panel for the entry form                                | `open`, `onClose`, `titleId`, `title`, `description?`, `children`                                   | closed, open                                                          | Native modal `<dialog>`; Escape and Close button; fields scroll while the action bar stays visible                                        | Bottom sheet on phones; full-screen modal on small heights                                                             |
 | `SideNav` / `BottomNav` (`shell/navigation.tsx`)                      | Primary navigation                                            | none                                                                                                | current item                                                          | `nav` landmarks named "Main"; `aria-current="page"`; current item marked by fill and, in forced colours, border and underline             | Bottom navigation bar with Dashboard, Add reading, History                                                             |
 | `DateRangeSelector` (`shell/date-range-selector.tsx`)                 | Active date range (presets and custom)                        | none (uses `DisplayProvider`)                                                                       | preset, custom, invalid custom                                        | Disclosure panel; Escape closes; invalid dates set `aria-invalid` and show an error in text                                               | Top-app-bar action opening a picker sheet                                                                              |
-| `TimeZoneChip` / `AddReadingButton` (`shell/top-bar-actions.tsx`)     | Display time zone; primary add action                         | none                                                                                                | —                                                                     | Chip text is the zone; Add reading is a labelled button                                                                                   | Top-bar text and a floating or bar action button                                                                       |
+| `TimeZoneChip` / `AddReadingButton` (`shell/top-bar-actions.tsx`)     | Settings (display) time zone; primary add action              | none                                                                                                | zone; Unavailable; device-zone note when the device differs           | Chip is a link to Settings named "Display time zone: X (change in Settings)"; Add reading is a labelled button                            | Top-bar text and a floating or bar action button                                                                       |
 | `ThemeSelect` (`theme-select.tsx`)                                    | System, dark or light                                         | `initial`                                                                                           | —                                                                     | Labelled native `<select>`                                                                                                                | The same three choices, stored only in platform preferences (ADR 0009)                                                 |
 
 Shared icons are inline SVGs in `ui/icons.tsx`: decorative, `aria-hidden`, and stroked
