@@ -40,6 +40,7 @@ jobs:
       - name: Install dependencies (frozen lockfile)
         run: pnpm install --frozen-lockfile
 
+      # Keep these fast steps in sync with the root pnpm check script.
       - name: Generate Prisma Client
         run: pnpm generate
 

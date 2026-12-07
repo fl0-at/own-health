@@ -140,27 +140,28 @@ documentation.
   settings are an obligation for 4b. Tests verify the boundaries implemented in 2c;
   final gate passes.
 
+### 2d. German localisation foundation
+
+- **Dependencies:** Milestones 2b and 2c.
+- **ADRs:** Planned ADR 0012, _Locale preference and message catalogs_, including the
+  locale cookie and Android catalog strategy.
+- **Exit criteria:** English and German message catalogs have matching keys/placeholders;
+  locale selection, strict localized decimal parsing, error-code mapping and German
+  browser smoke/accessibility coverage meet SPEC §17.4 for existing screens; final gate
+  passes. Future milestone 3 tracker screens must also meet these requirements.
+
 ## 3. Trackers and tracker management
 
-- **Dependencies:** Milestones 2a–2c.
+- **Dependencies:** Milestones 2a–2d.
 - **ADRs:** Planned ADR 0013, _Cigarette period-count allocation and overlap_; ADR 0014,
   _Mood scale and ordinal aggregation_; ADR 0015, _Custom tracker value and unit
   semantics_.
 - **Exit criteria:** Cigarettes, weight, mood, coffee and custom trackers meet SPEC §17.2;
   tracker management supports create, rename, archive/restore, reorder and dashboard
   visibility; shared domain aggregation fixtures agree across charts, accessible tables,
-  reports and exports; tests cover period-count overlap, decimal-safe weight, ordinal
-  mood aggregation and immutable tracker type; final gate passes.
-
-### 2d. German localisation foundation
-
-- **Dependencies:** Milestones 2b, 2c and 3.
-- **ADRs:** Planned ADR 0012, _Locale preference and message catalogs_, including the
-  locale cookie and Android catalog strategy.
-- **Exit criteria:** English and German message catalogs have matching keys/placeholders;
-  locale selection, strict localized decimal parsing, error-code mapping and German
-  browser smoke/accessibility coverage meet SPEC §17.4, including milestone 3 tracker
-  screens; final gate passes.
+  reports and exports; localized tracker screens meet SPEC §17.4; tests cover period-count
+  overlap, decimal-safe weight, ordinal mood aggregation and immutable tracker type;
+  final gate passes.
 
 ## 4. Android, synchronisation, reports/exports, hardening and release
 

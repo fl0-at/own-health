@@ -25,6 +25,7 @@ export interface ScalarDatum {
   readonly storedKilograms?: true;
 }
 
+// Chart coordinates are approximate by design; exact values come from text, tooltips and the table.
 export function scalarDataFor(detail: ScalarDetail, weightUnit: WeightUnit = 'kg'): ScalarDatum[] {
   const { tracker, chart } = detail;
   const pounds = displaysPounds(tracker, weightUnit);
