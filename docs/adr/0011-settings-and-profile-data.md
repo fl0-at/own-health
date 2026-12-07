@@ -67,6 +67,9 @@ Checkpoint 5 implements this split (option B), starting with domain DST tests:
   "Use this device's zone" picks the listed name of the device's zone. Zone
   names are compared by their ICU canonical form, so an alias is not reported
   as a different zone.
+  Entry original zones may still contain such legacy aliases; they are display
+  metadata only and are never passed to PostgreSQL for zone validation or
+  day-boundary queries.
 
 Weight remains stored in kg; height remains stored in cm. Display conversions
 to pounds and inches use one decimal, rounding half to even. Entering pounds is

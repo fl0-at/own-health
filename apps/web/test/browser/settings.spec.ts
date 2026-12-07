@@ -164,6 +164,36 @@ test('settings save updates provider immediately and profile preserves untouched
   }
 });
 
+test('settings retries profile height conversion after fixing an invalid draft', async ({
+  browser,
+}) => {
+  const account = await createBrowserAccount('settings-height-conversion-retry');
+  await metricSettings(account);
+  const context = await newIsolatedContext(browser, { timeZone: 'UTC' });
+  const page = await context.newPage();
+  try {
+    await signIn(page, account);
+    await goSettings(page);
+    const units = unitsForm(page);
+    const profile = profileForm(page);
+    await profile.getByLabel('Height (cm, optional)').fill('170.1234');
+    await units.getByRole('radio', { name: 'ft/in', exact: true }).check();
+    await units.getByRole('button', { name: 'Save display and units' }).click();
+    await expect(profile.locator('#height-error')).toHaveText(
+      'Review the height in its previous unit before changing its display.',
+    );
+    await expect(profile.getByLabel('Height (cm, optional)')).toBeVisible();
+    await profile.getByLabel('Height (cm, optional)').fill('170.125');
+    await expect(profile.getByLabel('Height (feet, optional)')).toBeVisible();
+    await expect(profile.getByLabel('Inches (0–11.9)')).toBeVisible();
+    await expect(
+      page.getByText('Review the height in its previous unit before changing its display.'),
+    ).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
+
 test('settings conflict between two windows applies only changed fields and can use current profile values', async ({
   browser,
 }) => {
@@ -201,6 +231,43 @@ test('settings conflict between two windows applies only changed fields and can 
     await expect(
       profileForm(second).getByRole('radio', { name: 'Female', exact: true }),
     ).toBeChecked();
+  } finally {
+    await context.close();
+  }
+});
+
+test('settings conflict panel shows empty local height draft as Not specified in both units', async ({
+  browser,
+}) => {
+  const account = await createBrowserAccount('settings-conflict-empty-height');
+  await metricSettings(account);
+  const context = await newIsolatedContext(browser, { timeZone: 'UTC' });
+  const first = await context.newPage();
+  const second = await context.newPage();
+  try {
+    await signIn(first, account);
+    await patchProfile(first, { sex: 'male' });
+    await goSettings(first);
+    await second.goto('/settings', { waitUntil: 'domcontentloaded' });
+
+    await profileForm(second).getByRole('radio', { name: 'Diverse' }).check();
+    await patchProfile(first, { sex: 'female' });
+    await profileForm(second).getByRole('button', { name: 'Save profile' }).click();
+    const firstConflict = second.getByTestId('settings-conflict');
+    await expect(firstConflict).toContainText('Height: Not specified; sex: Diverse');
+    await expect(firstConflict).not.toContainText('Not specified cm');
+    await second.getByRole('button', { name: 'Use current values' }).click();
+
+    await unitsForm(first).getByRole('radio', { name: 'ft/in', exact: true }).check();
+    await unitsForm(first).getByRole('button', { name: 'Save display and units' }).click();
+    await second.reload({ waitUntil: 'domcontentloaded' });
+    await expect(profileForm(second).getByLabel('Height (feet, optional)')).toBeVisible();
+    await profileForm(second).getByRole('radio', { name: 'Diverse' }).check();
+    await patchProfile(first, { sex: 'male' });
+    await profileForm(second).getByRole('button', { name: 'Save profile' }).click();
+    const secondConflict = second.getByTestId('settings-conflict');
+    await expect(secondConflict).toContainText('Height: Not specified; sex: Diverse');
+    await expect(secondConflict).not.toContainText('0 ft 0 in');
   } finally {
     await context.close();
   }

@@ -11,7 +11,7 @@ import {
   sameTimeZone,
   type HeightUnit,
 } from '@ownhealth/domain';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import type { Loaded } from '@/settings-data';
 import { useDisplay } from '../shell/display-provider';
@@ -466,15 +466,17 @@ function ProfileForm({
       onSaved(value);
     },
   );
-  if (unit !== seenUnit) {
-    setSeenUnit(unit);
+  useEffect(() => {
+    if (unit === seenUnit) return;
     try {
       setHeight(heightDraft(heightChanged ? readHeight(height) : resource.saved.heightCm, unit));
+      setSeenUnit(unit);
+      setFieldError('');
     } catch (error) {
       if (!(error instanceof TypeError)) throw error;
       setFieldError('Review the height in its previous unit before changing its display.');
     }
-  }
+  }, [height, heightChanged, resource.saved.heightCm, seenUnit, unit]);
   const dirty = heightChanged || sex !== (resource.saved.sex ?? '');
   const submit = async () => {
     let heightCm = resource.saved.heightCm;
@@ -627,8 +629,10 @@ function ProfileForm({
             <p>
               Height:{' '}
               {height.unit === 'cm'
-                ? `${height.cm || 'Not specified'} cm`
-                : `${height.feet || '0'} ft ${height.inches || '0'} in`}
+                ? (height.cm === '' ? 'Not specified' : `${height.cm} cm`)
+                : (height.feet === '' && height.inches === ''
+                    ? 'Not specified'
+                    : `${height.feet || '0'} ft ${height.inches || '0'} in`)}
               ; sex: {SEX_OPTIONS.find((option) => option.value === sex)?.label}
             </p>
           }
