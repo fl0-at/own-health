@@ -304,9 +304,9 @@ force: self-hosted, no AI interpretation, no diagnosis, no third-party services.
    b. UI generalisation: tracker registry, generic entry rows, add chooser,
       tracker-aware dashboard and history, per-type chart and KPI components.
    c. Settings and profile (17.3).
+   d. German localisation foundation (17.4).
 3. Trackers: cigarettes, weight, mood, coffee, custom trackers (17.2) and
    tracker management.
-2d. German localisation foundation (17.4), after step 3 and before step 4.
 4. Android offline app and synchronisation (original milestones 3 and 4), then
    reports and exports (milestone 5), then hardening and release (milestone 6).
 5. Lab reports: upload, local OCR, confirmed storage (17.5).

@@ -42,8 +42,7 @@ Requirements: Node.js 24 LTS, pnpm 12.23.0, Docker (for the integration tests).
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm generate               # Prisma Client; generated, never committed
-pnpm lint && pnpm typecheck && pnpm check:boundaries && pnpm test:unit
+pnpm check                  # fast checks, including Prisma Client generation
 pnpm build && pnpm check:bundle
 pnpm --filter @ownhealth/web exec playwright install chromium  # once, for local browser tests
 pnpm test:integration       # throwaway PostgreSQL 18 + HTTP and direct-app browser tests
@@ -51,7 +50,9 @@ pnpm test:compose           # builds and exercises the real deployment over HTTP
 pnpm test:restore           # isolated encrypted backup, restore and recovery drill
 ```
 
-`pnpm verify` runs everything except `test:compose` and `test:restore`.
+Keep `pnpm check` and the fast steps in `.github/workflows/ci.yml` in sync; a unit
+test checks their commands and order. `pnpm verify` runs everything except
+`test:compose` and `test:restore`.
 The Playwright suite uses the Next.js app directly over loopback HTTP; `test:compose`
 separately exercises the deployed Caddy stack over verified HTTPS.
 

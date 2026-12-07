@@ -237,6 +237,14 @@ their Android mirror, layout, chart conventions and accessibility rules.
 `pnpm verify` excludes both `test:compose` and `test:restore`; those deployment checks
 must be run separately.
 
+Housekeeping: `pnpm check` mirrors the six fast CI steps, with a Node test guarding
+their presence and order. The delivery plan now places localisation before trackers;
+the outstanding follow-ups are listed below. On 2026-12-07 `pnpm check` passed:
+generation, lint, formatting, types, boundaries and 371 unit tests (4 Node, 107 design
+tokens, 39 contracts, 114 domain and 107 web). The first attempt stopped at two lint
+errors in the new test; they were corrected before the passing run. The three final
+gates were not run for this housekeeping change.
+
 Fixture-based restore drill on 2026-12-06 (Windows, Docker Desktop Linux amd64):
 `pnpm test:restore` passed. The fixture matched the original git blob byte for byte;
 an altered copy was rejected by the SHA-256 check before Docker startup. Lint,
@@ -438,12 +446,12 @@ entries below for implemented work, verification and outstanding checkpoints.
 1. **Review fixes:** close any remaining findings; observe a real CI run, add the update
    and rollback guide (SPEC §12), and add `jsx-a11y` linting when compatible with the
    pinned ESLint version.
-2. **Multi-tracker preparation:** generalise the UI; add settings and optional profile.
+2. **Multi-tracker preparation:** generalise the UI; add settings and optional profile,
+   then the German localisation foundation (2d).
    The generic typed/versioned entry model and shared
    mutation core are implemented in milestone 2a.
 3. **Trackers:** implement cigarettes, weight, mood, coffee and custom trackers, including
    tracker management and shared aggregation.
-   2d. **German localisation:** deliver after trackers and before Android.
 4. **Android, synchronisation, reports/exports, hardening and release:** deliver the
    Android offline app, then synchronisation/enrolment, then PDF/CSV/JSON, then hardening
    and release readiness. Public deployment remains blocked pending required MFA/passkey
@@ -455,7 +463,7 @@ entries below for implemented work, verification and outstanding checkpoints.
 ### Milestone 2c checkpoints 1–3
 
 The approved settings and profile design is recorded in ADR 0011; localisation
-is ordered after milestone 3. Owner-scoped, separately versioned settings and
+is ordered before milestone 3. Owner-scoped, separately versioned settings and
 optional profile records, database constraints and privileges, provisioning,
 upgrade and backup/restore coverage are implemented. GET and PATCH endpoints
 use strict contracts and optimistic versions; region inference and exact unit
@@ -778,6 +786,16 @@ verification gates.
 - Lab files in the database or on a volume, the OCR engine, and whether lab data syncs to
   Android or stays server-side with upload only.
 - Whether Health Connect raw heart-rate series is ever stored.
+
+## Follow-ups
+
+- Overview sparklines: decide whether to use bounded buckets over the selected range.
+- Exercise the 1,001-entry daily chart in one browser test with real entries instead of the response fixture.
+- The accessible-table disclosure closes when the range changes; revisit that behavior.
+- Canonicalise alias time zones when recording an entry; ADR 0011 currently treats original zones as display metadata only.
+- Settings has no unsaved-edit warning when leaving the page.
+- CI: split browser tests into their own job, cache pnpm and Playwright, and upload Playwright traces on failure; cancellation of superseded runs only on pull requests is already configured.
+- Milestone 3 decisions: cigarette period-count allocation and overlap, mood scale labels and aggregation, and the zero-day rule for totals remain pending.
 
 ## Known limitations of what is implemented
 

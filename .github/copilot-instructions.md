@@ -84,13 +84,23 @@ Decisions are recorded in `docs/adr/`; add or amend an ADR when you change one.
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm generate            # Prisma Client (never committed)
-pnpm lint && pnpm typecheck && pnpm check:boundaries && pnpm test:unit
+pnpm check               # fast CI checks; generates Prisma Client (never committed)
 pnpm build && pnpm check:bundle
 pnpm test:integration    # needs Docker; starts a throwaway PostgreSQL 18
 pnpm test:compose        # needs Docker; builds and exercises the real deployment
 pnpm openapi             # regenerate packages/contracts/openapi/openapi.v1.json
 ```
+
+## Branches and checkpoints
+
+- Use one branch per milestone or checkpoint group, named `milestone-<id>-<slug>`.
+- Never push to main. Merge through a pull request with a merge commit only after
+  both CI jobs are green. Delete the branch afterwards, then tag the merge commit
+  `milestone-<id>`.
+- Run `pnpm check` before every push. Before declaring a checkpoint done, unset
+  `OWNHEALTH_BROWSER_GREP` and run `pnpm verify`, `pnpm test:compose` and
+  `pnpm test:restore` one after another.
+- Do not commit unless asked. Report exact results for each gate.
 
 Update `docs/STATUS.md` whenever you implement, verify or defer something. Never claim a
 feature or security property without a test or a recorded manual verification.
