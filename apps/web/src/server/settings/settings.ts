@@ -10,8 +10,10 @@ import {
 } from '@ownhealth/contracts';
 import type { Prisma, PrismaClient } from '@ownhealth/database';
 import { inferRegionalUnits, isOutsideInputBounds, isSupportedTimeZone } from '@ownhealth/domain';
+import { negotiateLocale, parseAcceptLanguage, type LocaleSource } from '@ownhealth/i18n';
 
 import { DiaryServiceError } from '../diary/errors';
+import { getCatalogueRegistry } from '../i18n/catalogues';
 import { log } from '../logging/logger';
 
 export class SettingsConflict extends Error {
@@ -27,6 +29,8 @@ function settingsDto(row: {
   weightUnit: string;
   heightUnit: string;
   unitsSource: string;
+  locale: string;
+  localeSource: string;
 }): Settings {
   return SettingsSchema.parse({
     schemaVersion: row.settingsSchemaVersion,
@@ -35,6 +39,8 @@ function settingsDto(row: {
     weightUnit: row.weightUnit,
     heightUnit: row.heightUnit,
     unitsSource: row.unitsSource,
+    locale: row.locale,
+    localeSource: row.localeSource,
   });
 }
 
@@ -62,45 +68,58 @@ export async function getProfile(db: PrismaClient, ownerId: string): Promise<Pro
   return profileDto(row);
 }
 
-function preferredLanguages(acceptLanguage: string | null): string[] {
-  return (acceptLanguage ?? '')
-    .split(',')
-    .map((item, index) => {
-      const [tag = '', ...parameters] = item.trim().split(';');
-      const quality =
-        parameters.length === 0 ? 1 : Number(parameters[0]?.trim().replace(/^q=/i, ''));
-      return { tag, quality, index };
-    })
-    .filter(({ tag, quality }) => tag !== '*' && tag !== '' && quality > 0 && quality <= 1)
-    .sort((a, b) => b.quality - a.quality || a.index - b.index)
-    .map(({ tag }) => tag);
+export interface LocaleState {
+  readonly locale: string;
+  readonly localeSource: LocaleSource;
 }
 
 /**
- * Best-effort unit inference after a successful sign-in. It writes only when an
- * explicit region tag is present and the units source is still default. It never
- * throws, so it cannot change the sign-in response; failures are logged without
- * the header, units or owner.
+ * Best-effort inference after a successful sign-in, in one statement and one version
+ * increment. Units are written only when an explicit region tag is present and the
+ * units source is still default; the language only when its source is still default
+ * and a catalogue matches Accept-Language. It never throws, so it cannot change the
+ * sign-in response; failures are logged without the header, values or owner.
+ * Returns the stored language afterwards, or null when that is unknown.
  */
 export async function inferSettingsOnLogin(
   db: PrismaClient,
   ownerId: string,
   acceptLanguage: string | null,
-): Promise<void> {
+): Promise<LocaleState | null> {
   try {
-    const units = inferRegionalUnits(preferredLanguages(acceptLanguage));
-    if (!units) return;
-    await db.userSettings.updateMany({
-      where: { ownerId, unitsSource: 'default' },
-      data: { ...units, unitsSource: 'inferred', version: { increment: 1 } },
+    const languages = parseAcceptLanguage(acceptLanguage);
+    const units = inferRegionalUnits(languages);
+    const locale = negotiateLocale(languages, getCatalogueRegistry().tags);
+    await db.$executeRaw`
+      UPDATE user_settings SET
+        weight_unit = CASE WHEN units_source = 'default' AND ${units !== null}::boolean
+          THEN ${units?.weightUnit ?? null}::text ELSE weight_unit END,
+        height_unit = CASE WHEN units_source = 'default' AND ${units !== null}::boolean
+          THEN ${units?.heightUnit ?? null}::text ELSE height_unit END,
+        units_source = CASE WHEN units_source = 'default' AND ${units !== null}::boolean
+          THEN 'inferred' ELSE units_source END,
+        locale = CASE WHEN locale_source = 'default' AND locale <> ${locale}::text
+          THEN ${locale}::text ELSE locale END,
+        locale_source = CASE WHEN locale_source = 'default' AND locale <> ${locale}::text
+          THEN 'inferred' ELSE locale_source END,
+        version = version + 1,
+        updated_at = CURRENT_TIMESTAMP
+      WHERE owner_id = ${ownerId}::uuid
+        AND ((units_source = 'default' AND ${units !== null}::boolean)
+          OR (locale_source = 'default' AND locale <> ${locale}::text))
+    `;
+    const row = await db.userSettings.findUniqueOrThrow({
+      where: { ownerId },
+      select: { locale: true, localeSource: true },
     });
+    return { locale: row.locale, localeSource: row.localeSource as LocaleSource };
   } catch (error) {
     log('warn', 'settings.inference.failed', {
       errorName: error instanceof Error ? error.name : 'unknown',
     });
+    return null;
   }
 }
-
 const SELECTABLE_ZONE =
   /^(?:Africa|America|Antarctica|Arctic|Asia|Atlantic|Australia|Europe|Indian|Pacific)\/|^UTC$/;
 
@@ -131,6 +150,10 @@ export async function patchSettings(
     `;
     if (!found[0]?.supported) throw new DiaryServiceError('invalid_time_zone', 400);
   }
+  const locale = input.mode === 'user' ? input.changes.locale : undefined;
+  if (locale !== undefined && getCatalogueRegistry().info(locale) === undefined) {
+    throw new DiaryServiceError('unsupported_locale', 400);
+  }
   const rows = await db.userSettings.updateManyAndReturn({
     where: {
       ownerId,
@@ -143,6 +166,11 @@ export async function patchSettings(
         : {}),
       ...(input.changes.weightUnit !== undefined ? { weightUnit: input.changes.weightUnit } : {}),
       ...(input.changes.heightUnit !== undefined ? { heightUnit: input.changes.heightUnit } : {}),
+      ...(locale !== undefined ? { locale, localeSource: 'user' } : {}),
+      // Following the browser again keeps the stored tag; only its source changes.
+      ...(input.mode === 'user' && input.changes.localeSource === 'default'
+        ? { localeSource: 'default' }
+        : {}),
       // A time-zone-only save is not a units choice.
       ...(input.mode === 'infer'
         ? { unitsSource: 'inferred' }

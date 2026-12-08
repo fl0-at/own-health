@@ -143,8 +143,27 @@ documentation.
 ### 2d. German localisation foundation
 
 - **Dependencies:** Milestones 2b and 2c.
-- **ADRs:** Planned ADR 0012, _Locale preference and message catalogs_, including the
-  locale cookie and Android catalog strategy.
+- **ADRs:** [ADR 0012](adr/0012-localisation.md), _Locale preference and message
+  catalogues_ (use-intl, the locale cookie, the shared catalogue package; Android
+  conversion is left to the Android ADR).
+- **Checkpoints:**
+  - 2d.1 package and checks, 2d.2 locale setting and cookie, 2d.3 shell, login and
+    navigation. These are implemented without string extraction:
+    - the catalogue package and its checks;
+    - locale-aware decimal helpers;
+    - settings schema version 2 with locale inference;
+    - the locale cookie, `html lang`, and the login and Settings language controls;
+    - the literal-text lint baseline;
+    - refusal of the test locales in the image;
+    - the German Compose smoke check.
+      The text extraction for shell, login and navigation is still open.
+  - 2d.4 dashboard and charts; 2d.5 diary and forms (strict localised decimal input
+    and display); 2d.6 settings; 2d.7 errors (problem-code mapping, removal of
+    raw-message fallbacks). Built-in tracker names come from catalogue keys with a
+    nullable stored name. Duplicate tracker names get a non-blocking,
+    case-insensitive warning. Each area shrinks the literal-text baseline to zero.
+  - 2d.8: German flows, axe in en and de, `en-XA` at phone width and 320 px,
+    screenshots and the final gate.
 - **Exit criteria:** English and German message catalogs have matching keys/placeholders;
   locale selection, strict localized decimal parsing, error-code mapping and German
   browser smoke/accessibility coverage meet SPEC §17.4 for existing screens; final gate

@@ -13,6 +13,8 @@ export interface LogFields {
   readonly status?: number;
   readonly reason?: string;
   readonly errorName?: string;
+  /** A message catalogue file name such as de.json; never message text. */
+  readonly catalogue?: string;
 }
 
 export type LogLevel = 'info' | 'warn' | 'error';
@@ -26,6 +28,8 @@ export type LogEvent =
   | 'auth.library'
   | 'health.not_ready'
   | 'settings.inference.failed'
+  | 'i18n.catalogue.skipped'
+  | 'i18n.catalogue.fatal'
   | 'request.failed';
 
 export function log(level: LogLevel, event: LogEvent, fields: LogFields = {}): void {
@@ -37,6 +41,7 @@ export function log(level: LogLevel, event: LogEvent, fields: LogFields = {}): v
     ...(fields.status !== undefined ? { status: fields.status } : {}),
     ...(fields.reason !== undefined ? { reason: fields.reason } : {}),
     ...(fields.errorName !== undefined ? { errorName: fields.errorName } : {}),
+    ...(fields.catalogue !== undefined ? { catalogue: fields.catalogue } : {}),
   });
   process.stdout.write(`${line}\n`);
 }

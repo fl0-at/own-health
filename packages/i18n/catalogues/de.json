@@ -1,0 +1,58 @@
+{
+  "$meta": {
+    "locale": "de",
+    "name": "Deutsch",
+    "englishName": "German",
+    "direction": "ltr"
+  },
+  "language": {
+    "label": "Sprache",
+    "browser": "Sprache des Browsers",
+    "help": "Gilt für Menüs, Beschriftungen und Meldungen. Messwerte werden immer unverändert gespeichert.",
+    "source": {
+      "default": "Noch nicht gewählt: Die Sprache des Browsers wird verwendet.",
+      "inferred": "Bei der Anmeldung aus dem Browser übernommen.",
+      "user": "Selbst gewählt."
+    },
+    "conflict": "Sprache: {language}"
+  },
+  "errors": {
+    "invalid_request": "Die Anfrage ist fehlerhaft.",
+    "unsupported_media_type": "Der Inhalt der Anfrage muss application/json sein.",
+    "payload_too_large": "Der Inhalt der Anfrage ist zu groß.",
+    "unauthenticated": "Anmeldung erforderlich.",
+    "invalid_credentials": "E-Mail-Adresse oder Passwort ist falsch.",
+    "forbidden_origin": "Die Herkunft der Anfrage ist nicht erlaubt.",
+    "rate_limited": "Zu viele Versuche. Bitte später erneut versuchen.",
+    "not_found": "Der angeforderte Eintrag wurde nicht gefunden.",
+    "tracker_not_initialized": "Der Blutdruck-Tracker ist noch nicht eingerichtet.",
+    "version_conflict": "Dieser Messwert wurde in einer anderen Sitzung geändert. Bitte die aktuelle Version prüfen.",
+    "entry_id_conflict": "Diese Eintragskennung wurde bereits für andere Daten verwendet.",
+    "mutation_id_conflict": "Diese Änderungskennung wurde bereits für andere Daten verwendet.",
+    "tracker_id_conflict": "Diese Tracker-Kennung oder dieser vordefinierte Tracker wird bereits verwendet.",
+    "unusual_value_confirmation_required": "Dieser Wert liegt außerhalb der eingestellten Grenzen. Bestätigen, um ihn unverändert zu speichern.",
+    "ambiguous_local_time": "Diese Ortszeit kommt zweimal vor. Bitte eine eindeutige Zeit wählen.",
+    "nonexistent_local_time": "Diese Ortszeit gibt es wegen einer Zeitumstellung nicht.",
+    "invalid_time_zone": "Die Zeitzone ist ungültig oder wird nicht unterstützt.",
+    "unsupported_locale": "Diese Sprache ist nicht verfügbar.",
+    "date_range_too_large": "Der gewählte Zeitraum überschreitet die unterstützte Grenze.",
+    "internal_error": "Ein unerwarteter Fehler ist aufgetreten.",
+    "service_unavailable": "Der Dienst ist vorübergehend nicht verfügbar."
+  },
+  "trackers": {
+    "blood_pressure": { "name": "Blutdruck" },
+    "cigarettes": { "name": "Zigaretten" },
+    "weight": { "name": "Gewicht" },
+    "sleep_duration": { "name": "Schlafdauer" },
+    "coffee": { "name": "Kaffee" }
+  },
+  "units": {
+    "kg": { "short": "kg" },
+    "lb": { "short": "lb" },
+    "cm": { "short": "cm" },
+    "ft_in": { "short": "ft/in" },
+    "mmHg": { "short": "mmHg" },
+    "bpm": { "short": "S/min" },
+    "s": { "short": "s" }
+  }
+}

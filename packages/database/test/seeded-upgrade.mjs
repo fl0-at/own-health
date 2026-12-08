@@ -180,15 +180,18 @@ try {
   await migrate('deploy');
   for (const owner of owners) {
     const settings = await client.query(
-      'SELECT time_zone, weight_unit, height_unit, units_source, version FROM user_settings WHERE owner_id = $1',
+      'SELECT settings_schema_version, time_zone, weight_unit, height_unit, units_source, locale, locale_source, version FROM user_settings WHERE owner_id = $1',
       [owner],
     );
     assert.deepEqual(settings.rows, [
       {
+        settings_schema_version: 2,
         time_zone: 'Europe/Vienna',
         weight_unit: 'kg',
         height_unit: 'cm',
         units_source: 'default',
+        locale: 'en',
+        locale_source: 'default',
         version: 1,
       },
     ]);

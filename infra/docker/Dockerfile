@@ -27,6 +27,7 @@ COPY apps/web/package.json apps/web/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/database/package.json packages/database/
 COPY packages/domain/package.json packages/domain/
+COPY packages/i18n/package.json packages/i18n/
 RUN pnpm install --frozen-lockfile
 
 # ---------------------------------------------------------------------------
@@ -62,6 +63,8 @@ ENV NODE_ENV=production \
 WORKDIR /app
 COPY --from=build --chown=node:node /repo/apps/web/.next/standalone ./
 COPY --from=build --chown=node:node /repo/apps/web/.next/static ./apps/web/.next/static
+# Message catalogues are read at start-up (relative to apps/web), read-only for node.
+COPY --from=build /repo/packages/i18n/catalogues ./packages/i18n/catalogues
 USER node
 EXPOSE 3000
 CMD ["node", "apps/web/server.js"]

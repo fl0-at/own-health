@@ -138,6 +138,11 @@ or implemented here. A future bounded series must label its own dates and semant
 remain in the overview's snapshot and avoid one request per tracker. Any sparkline
 is decorative (`aria-hidden`) with a text summary, following the existing BP component.
 
+Built-in tracker names are display text and will come from the message catalogues
+(`trackers.<registry key>.name`, [ADR 0012](0012-localisation.md)). Milestone 2d
+makes the stored name nullable for built-in trackers, so a stored name is shown only
+for custom trackers or a user's rename.
+
 ## Consequences
 
 Adding a kind requires a typed contract and domain rules before a web renderer.

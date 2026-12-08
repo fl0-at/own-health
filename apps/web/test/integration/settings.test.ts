@@ -84,6 +84,8 @@ describe('settings and profile', () => {
       unitsSource: 'inferred',
       weightUnit: 'kg',
       heightUnit: 'cm',
+      locale: 'de',
+      localeSource: 'inferred',
     });
   });
 
@@ -100,6 +102,76 @@ describe('settings and profile', () => {
       unitsSource: 'default',
       weightUnit: 'kg',
       heightUnit: 'cm',
+      locale: 'en',
+      localeSource: 'default',
+    });
+  });
+
+  it('infers the language once, keeps a chosen one and sends it to signed-out pages', async () => {
+    const account = await createTestAccount('settings-language');
+    const signIn = (language: string) =>
+      login(credentials(account), { headers: { 'accept-language': language } });
+    const localeCookies = (response: Response) =>
+      parseSetCookies(response).filter((cookie) => cookie.name === 'ownhealth-locale');
+
+    const inferred = await signIn('de');
+    expect(localeCookies(inferred)).toEqual([]);
+    expect(await settingsRow(account.id)).toMatchObject({
+      version: 2,
+      unitsSource: 'default',
+      locale: 'de',
+      localeSource: 'inferred',
+    });
+    // Inferred once: a later browser language does not override it.
+    await signIn('en');
+    expect(await settingsRow(account.id)).toMatchObject({ version: 2, locale: 'de' });
+
+    const session = await signInAs(account);
+    const send = (json: unknown) =>
+      request('/api/v1/settings', {
+        method: 'PATCH',
+        cookie: session.cookie,
+        origin: origin(),
+        json: { mode: 'user', schemaVersion: 2, baseVersion: 2, ...(json as object) },
+      });
+    const unsupported = await send({ changes: { locale: 'fr' } });
+    expect(unsupported.status).toBe(400);
+    expect(await unsupported.json()).toMatchObject({ code: 'unsupported_locale' });
+    for (const invalid of [
+      { changes: { locale: 'DE' } },
+      { changes: { locale: 'de', localeSource: 'default' } },
+      { changes: { localeSource: 'user' } },
+      { schemaVersion: 1, changes: { locale: 'de' } },
+    ]) {
+      const response = await send(invalid);
+      expect(response.status, JSON.stringify(invalid)).toBe(400);
+      expect(await response.json()).toMatchObject({ code: 'invalid_request' });
+    }
+
+    const chosen = await send({ changes: { locale: 'en' } });
+    expect(chosen.status).toBe(200);
+    expect(SettingsSchema.parse(await chosen.json())).toMatchObject({
+      schemaVersion: 2,
+      version: 3,
+      locale: 'en',
+      localeSource: 'user',
+    });
+    const withChoice = await signIn('de');
+    expect(localeCookies(withChoice).map((cookie) => cookie.value)).toEqual(['en']);
+    expect(await settingsRow(account.id)).toMatchObject({ version: 3, localeSource: 'user' });
+
+    const forgotten = await send({ baseVersion: 3, changes: { localeSource: 'default' } });
+    expect(forgotten.status).toBe(200);
+    expect(SettingsSchema.parse(await forgotten.json())).toMatchObject({
+      version: 4,
+      locale: 'en',
+      localeSource: 'default',
+    });
+    expect(localeCookies(await signIn('de-CH'))).toEqual([]);
+    expect(await settingsRow(account.id)).toMatchObject({
+      version: 5,
+      locale: 'de',
+      localeSource: 'inferred',
     });
   });
 
@@ -156,11 +228,14 @@ describe('settings and profile', () => {
       const body = await response.json();
       if (path.endsWith('settings')) {
         expect(SettingsSchema.parse(body)).toMatchObject({
+          schemaVersion: 2,
           version: 1,
           timeZone: 'Europe/Vienna',
           weightUnit: 'kg',
           heightUnit: 'cm',
           unitsSource: 'default',
+          locale: 'en',
+          localeSource: 'default',
         });
       } else {
         expect(ProfileSchema.parse(body)).toMatchObject({ version: 1, heightCm: null, sex: null });

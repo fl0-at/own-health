@@ -1,12 +1,103 @@
 # Status
 
-Last updated: milestone 2c checkpoint 5 (verified).
+Last updated: milestone 2d checkpoints 1–3 (implemented; final gates not yet run).
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
 specification do not imply that a feature exists.
 
 ## Implemented
+
+### Milestone 2d checkpoints 1–3: localisation foundation (ADR 0012)
+
+Implemented without string extraction. Most UI text is still English literals.
+
+- `packages/i18n` (platform-neutral) holds the English and German ICU catalogues
+  (`catalogues/<tag>.json`) and the German glossary (du, neutral wording). The package
+  provides:
+  - validation, with a registry built only from the catalogue files;
+  - `Accept-Language` parsing and negotiation;
+  - the resolution chain;
+  - the pseudo-locale `en-XA` and the plural test locale `ru-x-test`;
+  - generated key types used by use-intl.
+- Catalogue keys exist for the language controls, every problem code, the five built-in
+  trackers and the units.
+- At start-up, an invalid non-English catalogue is skipped and logged
+  (`i18n.catalogue.skipped`). An invalid English catalogue stops the server
+  (`i18n.catalogue.fatal`, `instrumentation.ts`).
+  - The test locales are enabled only by `OWNHEALTH_TEST_LOCALES=1`.
+  - Any other value, or the flag in the container image build, is refused by
+    `next.config.ts` and again at start-up.
+- `packages/domain` adds strict localised decimal parsing (only the language's decimal
+  separator, no grouping) and exact localised display. It also adds `durationParts`,
+  and `decimalPluralCategory` for exact plural selection. Forms do not use them yet
+  (2d.5).
+- Settings schema version 2 (migration `20261208000000_settings_locale`) adds `locale`
+  and `localeSource` (`default`, `inferred`, `user`).
+  - Sign-in infers the language once, while the source is `default`, in the same
+    atomic update as the units.
+  - `PATCH /api/v1/settings` with `schemaVersion: 2` accepts `changes.locale` (must have
+    a catalogue, otherwise `400 unsupported_locale`) or `changes.localeSource: 'default'`
+    for "browser language".
+  - The OpenAPI document is regenerated.
+- The locale is resolved per request: the account choice, then the `ownhealth-locale`
+  cookie, then the inferred account language, then `Accept-Language`, then English. The
+  root layout renders `<html lang dir="ltr">` and provides the messages and the Settings
+  time zone to use-intl.
+- The language controls:
+  - The login page has a language picker below the sign-in card. It writes the
+    cookie.
+  - Settings ("Display and units") has a language field with its source hint. Saving
+    writes or deletes the cookie and refreshes the page.
+  - The login response sets the cookie when the account language was chosen by the
+    user.
+- Checks:
+  - every key in every locale, with no extra or unused keys;
+  - placeholder, selector and tag parity;
+  - ICU syntax;
+  - the exact CLDR plural categories per language, including `ru` and `pl`;
+  - no shipped tag in source;
+  - a catalogue-only language added from a temporary directory;
+  - the plural test locale through use-intl, with counts 0, 1, 2, 5, 11, 21, 22, 25,
+    111 and fractions;
+  - ESLint `ownhealth/no-literal-ui-string`, with a shrinking per-file baseline
+    (33 files, 387 texts);
+  - a test that no Compose file or Dockerfile sets `OWNHEALTH_TEST_LOCALES`.
+  - The Compose smoke suite renders the login page from the built image in German
+    (`lang="de"`, "Sprache") and in English with the cookie.
+- Docs:
+  - [ADR 0012](adr/0012-localisation.md), with use-intl and the trigger for switching to
+    next-intl;
+  - amendments to ADRs 0009, 0011 and 0022;
+  - SPEC §17.3, §17.4 and §17.7;
+  - design-system copy guidelines;
+  - [adding a language](i18n/adding-a-language.md).
+- Remaining: 2d.3 text extraction (shell, login, navigation) and 2d.4–2d.8
+  ([implementation plan](implementation-plan.md)).
+- Verification (2026-12-08, Windows, Node 26.12, Docker Desktop; no commit):
+  - `pnpm check` passed. It ran lint, formatting, typecheck and boundaries, then 23 root
+    `node --test` checks and 461 unit tests: 107 design tokens, 39 contracts,
+    150 domain, 38 i18n and 127 web.
+  - `pnpm build` passed without warnings. `pnpm check:bundle` passed (26 files, 22 markers).
+  - `pnpm test:integration` passed:
+    - the seeded upgrade with the new migration, a no-op redeploy and no drift;
+    - 18 bootstrap, 64 PostgreSQL database and 119 HTTP tests;
+    - 89 browser tests, with 5 screenshot captures skipped because no
+      `OWNHEALTH_SCREENSHOTS` was set.
+      The first run failed one database test: the list of applied migrations lacked the
+      new migration. The list was updated.
+  - Manual check: `next start` exits with code 1 on an invalid English catalogue
+    (`i18n.catalogue.fatal`) and on `OWNHEALTH_TEST_LOCALES=2`.
+  - `pnpm test:compose` (2026-12-08, `OWNHEALTH_BROWSER_GREP` unset): 51 of 51 checks
+    passed. These include the German login page from the built image (`lang="de"`,
+    "Sprache"), the device cookie overriding the browser language, and the web
+    container not enabling the test locales.
+  - `pnpm test:restore`, run after it: the restore drill passed all 12 stages,
+    including its intentional negative probes. The runner reports no numerical test
+    count. No Compose or restore-drill containers, volumes, networks or images were
+    left behind.
+  - Not run: `pnpm verify` with screenshots. No German browser flows or axe runs in
+    German exist yet (2d.8).
 
 ### Milestone 2c checkpoint 5: time-zone semantics (ADR 0011 option B)
 
@@ -780,7 +871,7 @@ verification gates.
 
 ### Open decisions (SPEC §17.7)
 
-- German form of address: du or Sie.
+- German form of address: decided as du, with neutral wording (ADR 0012).
 - Mood scale labels and aggregation.
 - Allocation of cigarette period counts to days.
 - Lab files in the database or on a volume, the OCR engine, and whether lab data syncs to
@@ -789,6 +880,8 @@ verification gates.
 
 ## Follow-ups
 
+- Localisation: a regional or 24-hour format setting (dates, times and numbers follow the language only; tags are language-only).
+- Localisation: Android catalogue conversion is left to the Android ADR; right-to-left languages are out of scope (new CSS uses logical properties).
 - Overview sparklines: decide whether to use bounded buckets over the selected range.
 - Exercise the 1,001-entry daily chart in one browser test with real entries instead of the response fixture.
 - The accessible-table disclosure closes when the range changes; revisit that behavior.
@@ -799,6 +892,7 @@ verification gates.
 
 ## Known limitations of what is implemented
 
+- Until string extraction (milestone 2d.3–2d.7) is done, a German page has `lang="de"` but mostly English text. Only the language controls are translated.
 - A page request with an invalid session cookie is answered with status `200` and an
   in-response redirect, not an HTTP redirect (ADR 0004). No protected content is sent.
 - Session tokens are stored unhashed in the database (ADR 0003).

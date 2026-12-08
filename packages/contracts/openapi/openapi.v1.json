@@ -2673,8 +2673,16 @@
                 "const": "user"
               },
               "schemaVersion": {
-                "type": "number",
-                "const": 1
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "const": 1
+                  },
+                  {
+                    "type": "number",
+                    "const": 2
+                  }
+                ]
               },
               "baseVersion": {
                 "type": "integer",
@@ -2702,6 +2710,17 @@
                       "cm",
                       "ft_in"
                     ]
+                  },
+                  "locale": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 35,
+                    "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$"
+                  },
+                  "localeSource": {
+                    "description": "Forget the chosen language and follow the browser again.",
+                    "type": "string",
+                    "const": "default"
                   }
                 },
                 "additionalProperties": false
@@ -2723,8 +2742,16 @@
                 "const": "infer"
               },
               "schemaVersion": {
-                "type": "number",
-                "const": 1
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "const": 1
+                  },
+                  {
+                    "type": "number",
+                    "const": 2
+                  }
+                ]
               },
               "baseVersion": {
                 "type": "integer",
@@ -2849,7 +2876,7 @@
         "properties": {
           "schemaVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "version": {
             "type": "integer",
@@ -2882,6 +2909,21 @@
               "inferred",
               "user"
             ]
+          },
+          "locale": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 35,
+            "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$",
+            "description": "UI language. Meaningful only when localeSource is not default."
+          },
+          "localeSource": {
+            "type": "string",
+            "enum": [
+              "default",
+              "inferred",
+              "user"
+            ]
           }
         },
         "required": [
@@ -2890,7 +2932,9 @@
           "timeZone",
           "weightUnit",
           "heightUnit",
-          "unitsSource"
+          "unitsSource",
+          "locale",
+          "localeSource"
         ],
         "additionalProperties": false
       },
@@ -2917,6 +2961,7 @@
               "ambiguous_local_time",
               "nonexistent_local_time",
               "invalid_time_zone",
+              "unsupported_locale",
               "date_range_too_large",
               "internal_error",
               "service_unavailable"

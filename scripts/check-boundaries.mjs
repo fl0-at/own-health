@@ -4,7 +4,7 @@
 // import what it declares, so the declared graph is the real one.
 //
 //   contracts, domain,  platform-neutral: no server, Node-only or framework
-//   design-tokens       dependency, and never the database package
+//   design-tokens, i18n dependency, and never the database package
 //   database            server-only: nothing but Prisma and the driver
 //   mobile (later)      never the database package or any server dependency
 //   web                 test tooling (Playwright, axe, Vitest) only as dev dependencies
@@ -35,6 +35,13 @@ const RULES = [
   {
     manifest: 'packages/design-tokens/package.json',
     allowedRuntime: [],
+    forbidden: SERVER_ONLY,
+  },
+  {
+    // Message catalogues and their checks: shared by the web app, the PDF renderer
+    // and later the Android app (docs/adr/0012).
+    manifest: 'packages/i18n/package.json',
+    allowedRuntime: ['@formatjs/icu-messageformat-parser'],
     forbidden: SERVER_ONLY,
   },
   {

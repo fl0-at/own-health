@@ -205,12 +205,14 @@ describe('migrations', () => {
     const owner = await createOwner('settings');
     const initial = await db.userSettings.findUniqueOrThrow({ where: { ownerId: owner } });
     expect(initial).toMatchObject({
-      settingsSchemaVersion: 1,
+      settingsSchemaVersion: 2,
       version: 1,
       timeZone: 'Europe/Vienna',
       weightUnit: 'kg',
       heightUnit: 'cm',
       unitsSource: 'default',
+      locale: 'en',
+      localeSource: 'default',
     });
     expect(await db.userProfile.findUniqueOrThrow({ where: { ownerId: owner } })).toMatchObject({
       profileSchemaVersion: 1,
@@ -247,6 +249,23 @@ describe('migrations', () => {
     );
     await expectRejected(
       app.query("UPDATE user_settings SET time_zone = '/invalid' WHERE owner_id = $1", [owner]),
+      CHECK_VIOLATION,
+    );
+    for (const locale of ['', 'DE', 'de_AT', 'de-', 'x'.repeat(36), "de-AT'; --"]) {
+      await expectRejected(
+        app.query('UPDATE user_settings SET locale = $2 WHERE owner_id = $1', [owner, locale]),
+        CHECK_VIOLATION,
+      );
+    }
+    await app.query("UPDATE user_settings SET locale = 'ru-x-test' WHERE owner_id = $1", [owner]);
+    await expectRejected(
+      app.query("UPDATE user_settings SET locale_source = 'bad' WHERE owner_id = $1", [owner]),
+      CHECK_VIOLATION,
+    );
+    await expectRejected(
+      app.query('UPDATE user_settings SET settings_schema_version = 1 WHERE owner_id = $1', [
+        owner,
+      ]),
       CHECK_VIOLATION,
     );
   });
@@ -313,6 +332,7 @@ describe('migrations', () => {
         finished: true,
         rolled_back: false,
       },
+      { migration_name: '20261208000000_settings_locale', finished: true, rolled_back: false },
     ]);
   });
 

@@ -88,9 +88,12 @@ unsaved edits has no warning or persistent draft. Load/save failures retain edit
 and offer retry/sign-in; clearing saved profile values requires confirmation.
 Checkpoint 4 included no time-zone control; checkpoint 5 adds it (above).
 
-Language is deferred to milestone 2d. A later schema version may add a locale
-field; ADR 0012 must define its versioning and preference cookie. No locale
-setting or placeholder control is implemented in 2c.
+Language was deferred to milestone 2d. Settings schema version 2 adds `locale`
+and `localeSource` (`default`, `inferred`, `user`). The inference reuses the
+sign-in step above in the same atomic update and also writes only while the source
+is `default`. Versioning, validation against the catalogue registry and the
+`ownhealth-locale` cookie are defined in
+[ADR 0012](0012-localisation.md).
 
 Profile values are never logged. Backups include them. Milestone 4c must include
 them in versioned JSON export and include them in a report only with explicit

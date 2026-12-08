@@ -1,13 +1,16 @@
 import 'server-only';
 
+import { cache } from 'react';
+
 import type { Loaded } from '@/settings-data';
 import { getDb } from '../db';
 import { log } from '../logging/logger';
 import { getProfile, getSettings, listSelectableTimeZones } from './settings';
 
-export async function loadSettings(ownerId: string) {
+/** React's per-request memoisation: the root and app layouts share one read. */
+export const loadSettings = cache(async (ownerId: string) => {
   return load(() => getSettings(getDb(), ownerId), '/settings');
-}
+});
 
 export async function loadProfile(ownerId: string) {
   return load(() => getProfile(getDb(), ownerId), '/profile');

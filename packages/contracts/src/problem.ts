@@ -22,6 +22,7 @@ export const PROBLEM_CODES = [
   'ambiguous_local_time',
   'nonexistent_local_time',
   'invalid_time_zone',
+  'unsupported_locale',
   'date_range_too_large',
   'internal_error',
   'service_unavailable',

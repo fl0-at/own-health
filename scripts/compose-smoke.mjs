@@ -332,6 +332,25 @@ async function main() {
     const beforeAccount = await login();
     check('nobody can sign in before the account is created', beforeAccount.status === 401);
 
+    step('Language');
+    const htmlLang = (body) => /<html\b[^>]*\slang="([^"]+)"/.exec(body)?.[1] ?? null;
+    const german = await request('GET', '/login', {
+      headers: { 'accept-language': 'de-AT, en;q=0.5' },
+    });
+    check(
+      'the login page renders in German from the built image for a German browser',
+      german.status === 200 && htmlLang(german.body) === 'de' && german.body.includes('Sprache'),
+      `${german.status} ${htmlLang(german.body)}`,
+    );
+    const chosen = await request('GET', '/login', {
+      headers: { 'accept-language': 'de', cookie: 'ownhealth-locale=en' },
+    });
+    check(
+      'a language stored on the device overrides the browser language',
+      chosen.status === 200 && htmlLang(chosen.body) === 'en',
+      `${chosen.status} ${htmlLang(chosen.body)}`,
+    );
+
     step('Administrative account creation');
     // The documented interactive path, on a real pseudo-terminal: `script`
     // allocates one inside the container, so the hidden password prompt is
@@ -487,6 +506,10 @@ async function main() {
       !webEnv.includes(secrets.migrator) &&
         !webEnv.includes(secrets.superuser) &&
         !webEnv.includes('MIGRATION_DATABASE_URL'),
+    );
+    check(
+      'the web container does not enable the test-only locales',
+      !webEnv.includes('OWNHEALTH_TEST_LOCALES'),
     );
     const tooling = await exec('web', [
       'sh',

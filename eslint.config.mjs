@@ -8,11 +8,21 @@
 //
 // eslint-config-next is not used: it bundles plugins that do not support
 // ESLint 10 yet. The Next.js and React Hooks plugins are configured directly.
+import { readFileSync } from 'node:fs';
+
 import js from '@eslint/js';
 import nextPlugin from '@next/eslint-plugin-next';
 import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
+
+import noLiteralUiString, { UNTRANSLATED } from './eslint-rules/no-literal-ui-string.mjs';
+
+// Literal UI text that predates localisation (docs/adr/0012). Regenerate with
+// `pnpm lint:literal-baseline`; the counts may only go down.
+const LITERAL_UI_BASELINE = JSON.parse(
+  readFileSync(new URL('./eslint-rules/literal-ui-string-baseline.json', import.meta.url), 'utf8'),
+);
 
 const NO_OPT_IN_CACHING = {
   selector: 'ExpressionStatement[directive=/^use cache/]',
@@ -109,6 +119,7 @@ export default tseslint.config(
       'packages/contracts/src/**/*.ts',
       'packages/domain/src/**/*.ts',
       'packages/design-tokens/src/**/*.ts',
+      'packages/i18n/src/**/*.ts',
     ],
     rules: {
       'no-restricted-imports': [
@@ -129,7 +140,7 @@ export default tseslint.config(
                 'better-auth/*',
               ],
               message:
-                'packages/contracts, packages/domain and packages/design-tokens must stay platform-neutral.',
+                'packages/contracts, domain, design-tokens and i18n must stay platform-neutral.',
             },
           ],
         },
@@ -168,6 +179,18 @@ export default tseslint.config(
     },
   },
   {
+    // User-visible text comes from the message catalogues (docs/adr/0012).
+    files: ['apps/web/src/**/*.tsx'],
+    ignores: ['apps/web/src/**/*.test.tsx'],
+    plugins: { ownhealth: { rules: { 'no-literal-ui-string': noLiteralUiString } } },
+    rules: {
+      'ownhealth/no-literal-ui-string': [
+        'error',
+        { allow: UNTRANSLATED, baseline: LITERAL_UI_BASELINE },
+      ],
+    },
+  },
+  {
     // Application code logs only through the allow-listed logger.
     files: ['apps/web/src/**/*.{ts,tsx}'],
     ignores: ['apps/web/src/**/*.test.ts'],
@@ -203,6 +226,8 @@ export default tseslint.config(
       'apps/web/src/components/**/*.{ts,tsx}',
       'apps/web/src/proxy.ts',
       'apps/web/src/session-cookie.ts',
+      'apps/web/src/locale-cookie.ts',
+      'apps/web/src/test-locales.ts',
     ],
     rules: {
       'no-restricted-imports': [

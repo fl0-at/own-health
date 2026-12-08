@@ -1,0 +1,28 @@
+{
+  "name": "@ownhealth/i18n",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Platform-neutral OwnHealth message catalogues (ICU MessageFormat), catalogue validation, locale negotiation, pseudo-locale and plural test locale. Shared by the web UI, the PDF renderer and, later, the Android app.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./source-messages": "./src/generated/source-messages.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p scripts/tsconfig.json",
+    "test:unit": "vitest run",
+    "messages:types": "tsx scripts/generate-types.ts"
+  },
+  "dependencies": {
+    "@formatjs/icu-messageformat-parser": "catalog:"
+  },
+  "devDependencies": {
+    "@ownhealth/contracts": "workspace:*",
+    "@ownhealth/domain": "workspace:*",
+    "@types/node": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

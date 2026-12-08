@@ -1,7 +1,9 @@
 import { redirect } from 'next/navigation';
 
+import { LanguageSelect } from '@/components/i18n/language-select';
 import { LoginForm } from '@/components/login-form';
 import { getCurrentSession } from '@/server/auth/current-session';
+import { getLanguageChoices } from '@/server/i18n/request-locale';
 
 export const instant = false;
 
@@ -9,6 +11,7 @@ export default async function LoginPage() {
   if (await getCurrentSession()) {
     redirect('/');
   }
+  const { languages, stored } = await getLanguageChoices();
   return (
     <main className="page">
       <h1 className="brand">OwnHealth</h1>
@@ -17,6 +20,7 @@ export default async function LoginPage() {
         <h2 id="sign-in-heading">Sign in</h2>
         <LoginForm />
       </section>
+      <LanguageSelect languages={languages} initial={stored} />
     </main>
   );
 }

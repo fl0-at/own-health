@@ -11,9 +11,13 @@ import {
   sameTimeZone,
   type HeightUnit,
 } from '@ownhealth/domain';
+import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useTranslations } from 'use-intl';
 
 import type { Loaded } from '@/settings-data';
+import { writeLocaleCookie } from '../i18n/i18n-provider';
+import type { LanguageOption } from '../i18n/language-select';
 import { useDisplay } from '../shell/display-provider';
 import { StatePanel } from '../ui/state-panel';
 import { useConfirm } from '../ui/confirm-dialog';
@@ -177,7 +181,66 @@ const SEX_OPTIONS = [
   { value: 'prefer_not_to_say', label: 'Prefer not to say' },
 ] as const;
 type SexDraft = (typeof SEX_OPTIONS)[number]['value'];
-type UnitsChanges = Partial<Pick<Settings, 'weightUnit' | 'heightUnit' | 'timeZone'>>;
+type UnitsChanges = Partial<Pick<Settings, 'weightUnit' | 'heightUnit' | 'timeZone' | 'locale'>> & {
+  localeSource?: 'default';
+};
+
+/** The language select's value: a tag chosen by the user, or '' to follow the browser. */
+function languageChoice(value: Pick<Settings, 'locale' | 'localeSource'>): string {
+  return value.localeSource === 'user' ? value.locale : '';
+}
+
+function LanguageField({
+  languages,
+  value,
+  saved,
+  disabled,
+  onChange,
+}: {
+  readonly languages: readonly LanguageOption[];
+  readonly value: string;
+  readonly saved: Settings;
+  readonly disabled: boolean;
+  readonly onChange: (value: string) => void;
+}) {
+  const t = useTranslations();
+  const offered = languages.some((language) => language.tag === value) || value === '';
+  return (
+    <div className="field">
+      <label htmlFor="settings-language">{t('language.label')}</label>
+      <select
+        id="settings-language"
+        className="select"
+        value={value}
+        disabled={disabled}
+        aria-describedby="settings-language-help settings-language-source"
+        onChange={(event) => onChange(event.target.value)}
+      >
+        <option value="">{t('language.browser')}</option>
+        {languages.map((language) => (
+          <option key={language.tag} value={language.tag} lang={language.tag}>
+            {language.name}
+          </option>
+        ))}
+        {offered ? null : (
+          <option value={value} lang={value}>
+            {value}
+          </option>
+        )}
+      </select>
+      <p className="field-hint" id="settings-language-help">
+        {t('language.help')}
+      </p>
+      <p className="field-hint" id="settings-language-source">
+        {saved.localeSource === 'user'
+          ? t('language.source.user')
+          : saved.localeSource === 'inferred'
+            ? t('language.source.inferred')
+            : t('language.source.default')}
+      </p>
+    </div>
+  );
+}
 type ProfileChanges = Partial<Pick<Profile, 'heightCm' | 'sex'>>;
 
 function TimeZoneField({
@@ -247,25 +310,39 @@ function TimeZoneField({
 function UnitsForm({
   initial,
   zones,
+  languages,
 }: {
   readonly initial: Settings;
   readonly zones: readonly string[];
+  readonly languages: readonly LanguageOption[];
 }) {
   const { update } = useSettings();
+  const t = useTranslations();
+  const router = useRouter();
   const [draft, setDraft] = useState(initial);
+  const [language, setLanguage] = useState(() => languageChoice(initial));
   const [detection, setDetection] = useState('');
+  const appliedLanguage = useRef(languageChoice(initial));
   const resource = useVersionedResource<Settings, UnitsChanges>(
     initial,
     '/api/v1/settings',
     SettingsSchema,
-    (baseVersion, changes) => ({ schemaVersion: 1, mode: 'user', baseVersion, changes }),
+    (baseVersion, changes) => ({ schemaVersion: 2, mode: 'user', baseVersion, changes }),
     (value) => {
       update(value);
       setDraft(value);
+      setLanguage(languageChoice(value));
       setDetection('');
+      // The account choice also applies to this device's signed-out pages.
+      if (value.localeSource !== 'inferred') writeLocaleCookie(languageChoice(value) || null);
+      if (languageChoice(value) !== appliedLanguage.current) {
+        appliedLanguage.current = languageChoice(value);
+        router.refresh();
+      }
     },
     (value, changes) =>
-      !('weightUnit' in changes || 'heightUnit' in changes) || value.unitsSource === 'user',
+      (!('weightUnit' in changes || 'heightUnit' in changes) || value.unitsSource === 'user') &&
+      (!('locale' in changes) || value.localeSource === 'user'),
   );
   const unitChanges = {
     ...(draft.weightUnit !== resource.saved.weightUnit ? { weightUnit: draft.weightUnit } : {}),
@@ -277,18 +354,30 @@ function UnitsForm({
       ? unitChanges
       : { weightUnit: draft.weightUnit, heightUnit: draft.heightUnit }),
     ...(draft.timeZone !== resource.saved.timeZone ? { timeZone: draft.timeZone } : {}),
+    ...(language === languageChoice(resource.saved)
+      ? {}
+      : language === ''
+        ? { localeSource: 'default' as const }
+        : { locale: language }),
   };
   const dirty = Object.keys(saveChanges).length > 0;
-  const unitsText = (value: Settings) => (
-    <p>
-      Weight: {value.weightUnit}; height: {value.heightUnit === 'cm' ? 'cm' : 'ft/in'}; time zone:{' '}
-      {value.timeZone}; source:{' '}
-      {value.unitsSource === 'user'
-        ? 'chosen by you'
-        : value.unitsSource === 'inferred'
-          ? 'detected'
-          : 'default'}
-    </p>
+  const languageName = (choice: string) =>
+    choice === ''
+      ? t('language.browser')
+      : (languages.find((option) => option.tag === choice)?.name ?? choice);
+  const unitsText = (value: Settings, choice: string) => (
+    <>
+      <p>
+        Weight: {value.weightUnit}; height: {value.heightUnit === 'cm' ? 'cm' : 'ft/in'}; time zone:{' '}
+        {value.timeZone}; source:{' '}
+        {value.unitsSource === 'user'
+          ? 'chosen by you'
+          : value.unitsSource === 'inferred'
+            ? 'detected'
+            : 'default'}
+      </p>
+      <p>{t('language.conflict', { language: languageName(choice) })}</p>
+    </>
   );
   return (
     <form
@@ -351,6 +440,16 @@ function UnitsForm({
         Detect from this browser
       </button>
       <p role="status">{detection}</p>
+      <LanguageField
+        languages={languages}
+        value={language}
+        saved={resource.saved}
+        disabled={resource.saving || resource.conflict !== null}
+        onChange={(next) => {
+          setLanguage(next);
+          resource.edited();
+        }}
+      />
       <TimeZoneField
         zones={zones}
         value={draft.timeZone}
@@ -363,14 +462,17 @@ function UnitsForm({
       />
       {resource.conflict ? (
         <Conflict
-          mine={unitsText({
-            ...draft,
-            unitsSource:
-              'weightUnit' in saveChanges || 'heightUnit' in saveChanges
-                ? 'user'
-                : draft.unitsSource,
-          })}
-          current={unitsText(resource.conflict)}
+          mine={unitsText(
+            {
+              ...draft,
+              unitsSource:
+                'weightUnit' in saveChanges || 'heightUnit' in saveChanges
+                  ? 'user'
+                  : draft.unitsSource,
+            },
+            language,
+          )}
+          current={unitsText(resource.conflict, languageChoice(resource.conflict))}
           useCurrent={resource.useCurrent}
           apply={() => void resource.apply()}
           saving={resource.saving}
@@ -664,9 +766,11 @@ function ProfileForm({
 export function SettingsPage({
   initialProfile,
   timeZones,
+  languages,
 }: {
   readonly initialProfile: Loaded<Profile>;
   readonly timeZones: readonly string[];
+  readonly languages: readonly LanguageOption[];
 }) {
   const settings = useSettings();
   const [profile, setProfile] = useState(initialProfile.value);
@@ -690,7 +794,12 @@ export function SettingsPage({
     <div className={styles.page}>
       <p>Leaving this page with unsaved edits discards them without a warning.</p>
       {settings.settings ? (
-        <UnitsForm key={`units-${settings.visit}`} initial={settings.settings} zones={timeZones} />
+        <UnitsForm
+          key={`units-${settings.visit}`}
+          initial={settings.settings}
+          zones={timeZones}
+          languages={languages}
+        />
       ) : (
         <Failure
           title="Settings unavailable"

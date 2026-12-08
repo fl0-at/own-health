@@ -314,6 +314,44 @@ with `currentColor`.
 | Settings conflict panel        | Current resource and local changed fields                      | Side-by-side labelled values, explicit use-current/apply-on-top buttons; no silent overwrite              | TalkBack-labelled comparison and the same two actions                                                    |
 | Weight display                 | Built-in key, saved unit, exact kg or rational mean            | lb conversion one decimal half to even; entry remains kg with live equivalent                             | Same domain conversion and rounding; native charts/table project the same kg data                        |
 
+## Copy and localisation
+
+User-visible text lives in the message catalogues of `packages/i18n`
+([ADR 0012](adr/0012-localisation.md)). Write copy with these rules:
+
+- Write short, plain sentences. Describe what happened and what the user can do. No
+  exclamation marks, humour, advice or medical judgement.
+- Address the user as "you" in English and "du" in German. Prefer neutral wording that
+  needs no address at all ("Sign-in required", "Anmeldung erforderlich").
+- One message is one whole sentence or label. Never build text by concatenating
+  messages, and never splice values into translated fragments. Word order differs
+  between languages.
+- Values are ICU arguments: `{name}`, `{count, plural, …}`, `{kind, select, …}`. Use a
+  plural for every count, even if English looks fine without one; other languages
+  have up to six categories. Use `=0` only for a sentence that differs, not to replace
+  the `zero` category.
+- User-supplied text (tracker names, notes, file names) is always an argument, shown
+  as written and never translated. Messages must read correctly with any name, so do
+  not inflect it (no German case endings or articles attached to `{name}`).
+- Markup inside a message uses ICU tags (`<b>{name}</b>`), rendered by components.
+  Never put HTML in catalogues.
+- Keys are lowercase dotted paths by area and purpose: `settings.units.title`, not
+  `settings.text3` or the English wording. Call `t()` with the full literal key.
+- Numbers, dates and units are formatted from canonical values with the locale
+  helpers; never format a decimal through a JavaScript number. Keep units as their
+  own labels (`units.*`).
+- Leave room for about 40 % longer text. Layouts must not depend on English widths:
+  wrap rather than truncate. The pseudo-locale `en-XA` checks this at 320 px.
+- Use logical CSS properties (`margin-inline-start`, `padding-block`, `inset-inline`)
+  in new styles, so right-to-left languages remain possible.
+- Set `lang` on text in another language than the page, such as the language names in
+  the language picker.
+- Each language has a glossary (`packages/i18n/glossary/<tag>.md`). Use its terms.
+
+Literal text in JSX fails linting (`ownhealth/no-literal-ui-string`). Text written
+before localisation is listed in a shrinking per-file baseline. To add a language,
+follow [adding a language](i18n/adding-a-language.md).
+
 ## Rules for contributors
 
 - Confirm with `useConfirm()` (`ConfirmDialog`). Never use `window.confirm`, `alert` or
@@ -327,3 +365,4 @@ with `currentColor`.
 - No clinical colours, thresholds or bands, and no meaning carried by colour alone.
 - Test new states with the axe, reflow, reduced-motion and forced-colours checks in
   `apps/web/test/browser/accessibility.spec.ts`.
+- Take user-visible text from the catalogues ([Copy and localisation](#copy-and-localisation)).

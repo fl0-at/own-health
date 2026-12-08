@@ -3,6 +3,8 @@ import { cookies } from 'next/headers';
 import { connection } from 'next/server';
 import type { ReactNode } from 'react';
 
+import { I18nProvider } from '@/components/i18n/i18n-provider';
+import { getRequestLocale } from '@/server/i18n/request-locale';
 import { parseThemeCookie, THEME_COOKIE_NAME } from '@/theme-cookie';
 
 import '@ownhealth/design-tokens/tokens.css';
@@ -31,9 +33,16 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // flash of the wrong theme nor an inline script under the CSP. Without the
   // cookie, CSS follows prefers-color-scheme. See docs/adr/0009.
   const theme = parseThemeCookie((await cookies()).get(THEME_COOKIE_NAME)?.value);
+  // The language is resolved per request as well (docs/adr/0012). Shipped and
+  // test catalogues are left-to-right; the layout uses logical CSS properties only.
+  const { locale, messages, timeZone } = await getRequestLocale();
   return (
-    <html lang="en" data-theme={theme ?? undefined}>
-      <body>{children}</body>
+    <html lang={locale} dir="ltr" data-theme={theme ?? undefined}>
+      <body>
+        <I18nProvider locale={locale} messages={messages} timeZone={timeZone}>
+          {children}
+        </I18nProvider>
+      </body>
     </html>
   );
 }
