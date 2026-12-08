@@ -60,9 +60,11 @@ describe('source catalogue', () => {
     );
   });
 
-  it('has a message for every API problem code and nothing else under errors', () => {
+  it('has a message for every API problem code, one for unknown codes, and nothing else under errors', () => {
     const errorKeys = sourceKeys.filter((key) => key.startsWith('errors.'));
-    expect(errorKeys.sort()).toEqual(PROBLEM_CODES.map((code) => `errors.${code}`).sort());
+    expect(errorKeys.sort()).toEqual(
+      [...PROBLEM_CODES.map((code) => `errors.${code}`), 'errors.unknown'].sort(),
+    );
   });
 
   it('names every built-in tracker', () => {

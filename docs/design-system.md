@@ -348,9 +348,11 @@ User-visible text lives in the message catalogues of `packages/i18n`
   the language picker.
 - Each language has a glossary (`packages/i18n/glossary/<tag>.md`). Use its terms.
 
-Literal text in JSX fails linting (`ownhealth/no-literal-ui-string`). Text written
-before localisation is listed in a shrinking per-file baseline. To add a language,
-follow [adding a language](i18n/adding-a-language.md).
+Literal text in JSX fails linting (`ownhealth/no-literal-ui-string`) in every linted file,
+tests included; there is no baseline. Keep messages as descriptors (key and values) in state and
+translate them when rendering; API errors are shown from `errors.<code>`, never from the
+server's English `message`. To add a language, follow
+[adding a language](i18n/adding-a-language.md).
 
 ## Rules for contributors
 

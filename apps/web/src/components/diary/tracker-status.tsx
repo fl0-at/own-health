@@ -3,9 +3,10 @@
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'use-intl';
 
+import { useMessageText } from '../i18n/formatters';
 import { StatePanel } from '../ui/state-panel';
 import { AlertIcon, LockIcon } from '../ui/icons';
-import { isSessionExpiredMessage, useDiary } from './diary-provider';
+import { useDiary } from './diary-provider';
 
 /**
  * Shows tracker setup progress or failure; renders nothing once ready. The
@@ -13,6 +14,7 @@ import { isSessionExpiredMessage, useDiary } from './diary-provider';
  */
 export function TrackerStatus({ inPage = false }: { readonly inPage?: boolean }) {
   const t = useTranslations();
+  const message = useMessageText();
   const pathname = usePathname();
   const {
     initializing,
@@ -41,7 +43,7 @@ export function TrackerStatus({ inPage = false }: { readonly inPage?: boolean })
       </StatePanel>
     );
   }
-  const expired = error !== null && isSessionExpiredMessage(error);
+  const expired = error?.sessionExpired === true;
   return (
     <StatePanel
       tone="error"
@@ -61,7 +63,7 @@ export function TrackerStatus({ inPage = false }: { readonly inPage?: boolean })
         </>
       }
     >
-      <p>{error ?? t('setup.notReady')}</p>
+      <p>{error ? message(error) : t('setup.notReady')}</p>
       <p>{t('setup.blocked')}</p>
     </StatePanel>
   );

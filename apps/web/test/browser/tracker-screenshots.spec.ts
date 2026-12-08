@@ -1,12 +1,11 @@
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 
-import { expect, test } from '@playwright/test';
-
 import { closeBrowserTestDb, createBrowserAccount } from './support/accounts';
 import { newIsolatedContext, signIn, finiteAnimationsFinished } from './support/ui';
 import { SCALAR_FIXTURES, seedTrackers } from './support/trackers';
 import { seed, utcDaysAgo } from './support/seed';
+import { expect, test } from './support/fixtures';
 
 const label = process.env['OWNHEALTH_SCREENSHOTS'];
 test.skip(!label, 'Set OWNHEALTH_SCREENSHOTS to capture production-build tracker views.');

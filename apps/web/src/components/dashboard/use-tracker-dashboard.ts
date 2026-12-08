@@ -6,11 +6,11 @@ import {
   API_V1_PATHS,
   TrackerOverviewResponseSchema,
   TrackerDetailResponseSchema,
-  ProblemSchema,
   type TrackerOverviewResponse,
   type TrackerDetailResponse,
 } from '@ownhealth/contracts';
 
+import { problemKey, type ProblemKey } from '../i18n/ui-message';
 import { useDisplay } from '../shell/display-provider';
 import { useDiary } from '../diary/diary-provider';
 
@@ -19,7 +19,8 @@ export type TrackerDashboardError =
   | 'trackerViews.error.sessionExpired'
   | 'trackerViews.error.tooLarge'
   | 'trackerViews.error.loadFailed'
-  | 'trackerViews.error.unreachable';
+  | 'trackerViews.error.unreachable'
+  | ProblemKey;
 
 export function useTrackerDashboard(trackerId?: string) {
   const pathname = usePathname();
@@ -68,15 +69,15 @@ export function useTrackerDashboard(trackerId?: string) {
           });
           const body: unknown = await response.json();
           if (!response.ok) {
-            const problem = ProblemSchema.safeParse(body);
+            const problem = problemKey(body);
             if (!controller.signal.aborted) {
               setSessionExpired(response.status === 401);
               setError(
                 response.status === 401
                   ? 'trackerViews.error.sessionExpired'
-                  : problem.success && problem.data.code === 'date_range_too_large'
+                  : problem === 'errors.date_range_too_large'
                     ? 'trackerViews.error.tooLarge'
-                    : 'trackerViews.error.loadFailed',
+                    : (problem ?? 'trackerViews.error.loadFailed'),
               );
             }
             return;

@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page, type Request } from '@playwright/test';
+import type { Page, Request } from '@playwright/test';
 
 import {
   closeBrowserTestDb,
@@ -11,6 +11,7 @@ import {
 } from './support/accounts';
 import { seed, utcDaysAgo, type SeedReading } from './support/seed';
 import { choosePreset, newIsolatedContext, signIn, openBloodPressure } from './support/ui';
+import { expect, test } from './support/fixtures';
 
 const DESKTOP = { width: 1440, height: 900 } as const;
 const PHONE = { width: 390, height: 844 } as const;

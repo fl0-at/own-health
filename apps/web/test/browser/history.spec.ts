@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import {
   closeBrowserTestDb,
@@ -14,6 +14,7 @@ import {
   newIsolatedContext,
   signIn,
 } from './support/ui';
+import { expect, test } from './support/fixtures';
 
 const DESKTOP = { width: 1440, height: 900 } as const;
 const PHONE = { width: 390, height: 844 } as const;

@@ -23,12 +23,12 @@ export async function loadTimeZoneChoices(): Promise<readonly string[]> {
 
 async function load<T>(read: () => Promise<T>, route: string): Promise<Loaded<T>> {
   try {
-    return { value: await read(), error: null };
+    return { value: await read(), failed: false };
   } catch (error) {
     log('error', 'request.failed', {
       route,
       errorName: error instanceof Error ? error.name : 'unknown',
     });
-    return { value: null, error: 'Loading failed. Your data is not shown.' };
+    return { value: null, failed: true };
   }
 }

@@ -21,11 +21,6 @@ tester.run('no-literal-ui-string', rule, {
     { code: '<span>OwnHealth</span>', filename, options },
     { code: '<input aria-label={t("label")} />', filename, options },
     { code: 'void confirm({ title: t("a"), tone: "danger" })', filename, options },
-    {
-      code: '<p>Legacy</p>',
-      filename,
-      options: [{ baseline: { 'apps/web/src/example.jsx': 1 } }],
-    },
   ],
   invalid: [
     { code: '<p>Sign in</p>', filename, options, errors: [{ messageId: 'literal' }] },
@@ -40,18 +35,6 @@ tester.run('no-literal-ui-string', rule, {
       filename,
       options,
       errors: 2,
-    },
-    {
-      code: '<><p>Legacy</p><p>New</p></>',
-      filename,
-      options: [{ baseline: { 'apps/web/src/example.jsx': 1 } }],
-      errors: 2,
-    },
-    {
-      code: '<p>{t("x")}</p>',
-      filename,
-      options: [{ baseline: { 'apps/web/src/example.jsx': 2 } }],
-      errors: [{ messageId: 'stale' }],
     },
   ],
 });

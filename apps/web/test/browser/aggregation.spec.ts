@@ -2,7 +2,7 @@ import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 
-import { expect, test, type Request } from '@playwright/test';
+import type { Request } from '@playwright/test';
 import { TrackerListResponseSchema, TrackerDetailResponseSchema } from '@ownhealth/contracts';
 import {
   formatLocalDateTime,
@@ -29,6 +29,7 @@ import { utcDaysAgo } from './support/seed';
 import { scalarDataFor } from '../../src/components/dashboard/scalar-data';
 import { trackerDisplayName } from '../../src/components/tracker-name';
 import { englishFormatters, englishT } from '../support/english';
+import { expect, test } from './support/fixtures';
 
 test.afterAll(closeBrowserTestDb);
 

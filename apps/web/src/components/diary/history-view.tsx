@@ -4,6 +4,7 @@ import type { GenericEntry } from '@ownhealth/contracts';
 import { useRef } from 'react';
 import { useTranslations } from 'use-intl';
 import { trackerDisplayName } from '../tracker-name';
+import { useMessageText } from '../i18n/formatters';
 
 import { StatePanel } from '../ui/state-panel';
 import { AlertIcon, EmptyIcon, LockIcon } from '../ui/icons';
@@ -13,9 +14,10 @@ import styles from './history-view.module.css';
 import { GenericEntryRow } from './generic-entry-row';
 
 function LoadingRows() {
+  const t = useTranslations();
   return (
     <div className={styles.loading}>
-      <p role="status">Loading readings…</p>
+      <p role="status">{t('history.loading')}</p>
       <div aria-hidden="true">
         {[0, 1, 2].map((key) => (
           <div className={styles.skeletonRow} key={key}>
@@ -31,6 +33,7 @@ function LoadingRows() {
 /** Full reading history, newest first, with edit and delete per reading. */
 export function HistoryView() {
   const t = useTranslations();
+  const message = useMessageText();
   const {
     timeZone,
     directoryReady: trackerReady,
@@ -68,10 +71,10 @@ export function HistoryView() {
         icon={historyError.sessionExpired ? <LockIcon /> : <AlertIcon />}
         title={
           historyError.sessionExpired
-            ? 'Session expired'
+            ? t('common.sessionExpired')
             : hasRows
-              ? 'More readings could not be loaded'
-              : 'History unavailable'
+              ? t('history.moreFailed')
+              : t('history.unavailable')
         }
         actions={
           <>
@@ -81,30 +84,26 @@ export function HistoryView() {
               disabled={loadingEntries}
               onClick={() => void retryHistory()}
             >
-              {loadingEntries ? 'Retrying…' : 'Retry history'}
+              {loadingEntries ? t('history.retrying') : t('history.retry')}
             </button>
             {historyError.sessionExpired ? (
               <a className="button button-secondary" href="/login" target="_blank" rel="noreferrer">
-                Open sign in in a new tab
+                {t('common.openSignIn')}
               </a>
             ) : null}
           </>
         }
       >
-        <p>{historyError.message}</p>
-        <p>
-          {hasRows
-            ? 'The readings below loaded correctly; Retry history loads the next page.'
-            : 'No readings are shown because loading failed; this does not mean your diary is empty.'}
-        </p>
+        <p>{message(historyError.message)}</p>
+        <p>{hasRows ? t('history.partialHint') : t('history.failedHint')}</p>
       </StatePanel>
     );
   } else if (loadingEntries && entries.length === 0) {
     status = <LoadingRows />;
   } else if (!loadingEntries && entries.length === 0 && trackerReady) {
     status = (
-      <StatePanel testId="history-empty" icon={<EmptyIcon />} title="No readings in this range">
-        <p>Choose a longer date range, or use Add reading to record one.</p>
+      <StatePanel testId="history-empty" icon={<EmptyIcon />} title={t('history.empty')}>
+        <p>{t('history.emptyHint')}</p>
       </StatePanel>
     );
   }
@@ -114,12 +113,9 @@ export function HistoryView() {
       <div className="card-header">
         <div>
           <h2 id="history-heading" className="card-title" ref={headingRef} tabIndex={-1}>
-            Reading history
+            {t('history.title')}
           </h2>
-          <p className="card-subtitle">
-            Newest measurement first, within the selected date range. Each reading is kept
-            individually.
-          </p>
+          <p className="card-subtitle">{t('history.subtitle')}</p>
         </div>
         <button
           className="button button-secondary"
@@ -127,12 +123,12 @@ export function HistoryView() {
           disabled={loadingEntries || !trackerReady || !timeZone}
           onClick={() => void loadEntries()}
         >
-          Refresh
+          {t('history.refresh')}
         </button>
       </div>
 
       <div className={styles.filter}>
-        <label htmlFor="history-tracker">Tracker</label>
+        <label htmlFor="history-tracker">{t('history.tracker')}</label>
         <select
           id="history-tracker"
           className="select"
@@ -140,7 +136,7 @@ export function HistoryView() {
           disabled={!trackerReady || !timeZone}
           onChange={(event) => void filterHistory(event.target.value || null)}
         >
-          <option value="">All trackers</option>
+          <option value="">{t('history.allTrackers')}</option>
           {trackers.map((tracker) => (
             <option key={tracker.id} value={tracker.id}>
               {t('entry.row.tracker', {
@@ -159,8 +155,8 @@ export function HistoryView() {
             if (!tracker)
               return (
                 <li key={entry.id}>
-                  <StatePanel tone="error" title="Tracker unavailable">
-                    <p>This entry cannot be displayed. Refresh tracker setup.</p>
+                  <StatePanel tone="error" title={t('history.trackerUnavailable')}>
+                    <p>{t('history.trackerUnavailableHint')}</p>
                   </StatePanel>
                 </li>
               );
@@ -186,7 +182,7 @@ export function HistoryView() {
           disabled={loadingEntries}
           onClick={() => void loadEntries(nextCursor, false)}
         >
-          {loadingEntries ? 'Loading…' : 'Load more'}
+          {loadingEntries ? t('history.loadingMore') : t('history.loadMore')}
         </button>
       ) : null}
     </section>

@@ -1,9 +1,10 @@
 import type { GenericEntry, GenericTracker } from '@ownhealth/contracts';
 import type { ReactNode } from 'react';
 import { sameTimeZone } from '@ownhealth/domain';
-import { useLocale, useTranslations } from 'use-intl';
+import { useTranslations } from 'use-intl';
 
 import { formatInstant } from '../format';
+import { useFormatters } from '../i18n/formatters';
 import { trackerDisplayName } from '../tracker-name';
 import { EditIcon, TrashIcon } from '../ui/icons';
 import { bloodPressureEntry } from './blood-pressure-adapter';
@@ -29,7 +30,8 @@ export function GenericEntryRow({
   readonly onDelete: () => void;
 }) {
   const t = useTranslations();
-  const locale = useLocale();
+  const fmt = useFormatters();
+  const locale = fmt.locale;
   const { settings } = useSettings();
   const trackerName = trackerDisplayName(tracker, t);
   const archived = tracker.archivedAt !== null;
@@ -73,7 +75,7 @@ export function GenericEntryRow({
   const summary =
     !settings && tracker.builtinKey === 'weight'
       ? t('entry.row.weightUnavailable')
-      : entrySummary(entry, tracker, settings?.weightUnit);
+      : entrySummary(entry, t, fmt, tracker, settings?.weightUnit);
   const when = timeZone ? formatInstant(entry.occurredAt, timeZone, locale) : entry.occurredAt;
   const name = t('entry.row.entryName', { tracker: trackerName, summary, when });
   const hidden = (chunks: ReactNode) => <span className="visually-hidden">{chunks}</span>;

@@ -3,13 +3,12 @@
 import {
   API_V1_PATHS,
   TrackerDetailResponseSchema,
-  ProblemSchema,
   type DashboardResponse,
-  type ProblemCode,
 } from '@ownhealth/contracts';
 import { useCallback, useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 
+import { problemKey, type ProblemKey } from '../i18n/ui-message';
 import type { DisplayRange } from '../shell/display-provider';
 import { useDiary } from '../diary/diary-provider';
 
@@ -29,24 +28,21 @@ export type DashboardError =
   | 'dashboard.error.loadFailed'
   | 'dashboard.error.unverified'
   | 'dashboard.error.unreachable'
-  | `errors.${ProblemCode}`;
+  | ProblemKey;
 
 const SESSION_EXPIRED = 'dashboard.error.sessionExpired';
 
 function problemMessage(value: unknown): DashboardError | null {
-  const parsed = ProblemSchema.safeParse(value);
-  if (!parsed.success) {
-    return null;
-  }
-  switch (parsed.data.code) {
-    case 'date_range_too_large':
+  const key = problemKey(value);
+  switch (key) {
+    case 'errors.date_range_too_large':
       return 'dashboard.error.tooLarge';
-    case 'invalid_time_zone':
+    case 'errors.invalid_time_zone':
       return 'dashboard.error.invalidTimeZone';
-    case 'unauthenticated':
+    case 'errors.unauthenticated':
       return SESSION_EXPIRED;
     default:
-      return `errors.${parsed.data.code}`;
+      return key;
   }
 }
 

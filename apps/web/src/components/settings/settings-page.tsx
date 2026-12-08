@@ -4,10 +4,12 @@ import { ProfileSchema, SettingsSchema, type Profile, type Settings } from '@own
 import {
   centimetresToFeetInches,
   feetInchesToCentimetres,
+  formatExactDecimal,
+  formatFixedDecimal,
   groupTimeZonesByRegion,
   inferRegionalUnits,
   isOutsideInputBounds,
-  parseDecimal,
+  parseLocalizedDecimal,
   sameTimeZone,
   type HeightUnit,
 } from '@ownhealth/domain';
@@ -16,8 +18,11 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { Loaded } from '@/settings-data';
+import { useFormatters, useMessageText } from '../i18n/formatters';
 import { writeLocaleCookie } from '../i18n/i18n-provider';
 import type { LanguageOption } from '../i18n/language-select';
+import { unitLabel } from '../i18n/unit-label';
+import { uiMessage, type MessageKey, type UiMessage } from '../i18n/ui-message';
 import { useDisplay } from '../shell/display-provider';
 import { StatePanel } from '../ui/state-panel';
 import { useConfirm } from '../ui/confirm-dialog';
@@ -34,15 +39,17 @@ function Failure({
   loading = false,
 }: {
   readonly title: string;
-  readonly error: string;
+  readonly error: UiMessage;
   readonly expired: boolean;
   readonly retry: () => void;
   readonly loading?: boolean;
 }) {
+  const t = useTranslations();
+  const message = useMessageText();
   return (
     <StatePanel
       tone="error"
-      title={expired ? 'Session expired' : title}
+      title={expired ? t('common.sessionExpired') : title}
       actions={
         <>
           <button
@@ -51,17 +58,17 @@ function Failure({
             disabled={loading}
             onClick={retry}
           >
-            {loading ? 'Retrying…' : 'Retry'}
+            {loading ? t('settings.retrying') : t('settings.retry')}
           </button>
           {expired ? (
             <a href="/login" target="_blank" rel="noreferrer">
-              Open sign in in a new tab
+              {t('common.openSignIn')}
             </a>
           ) : null}
         </>
       }
     >
-      <p>{error}</p>
+      <p>{message(error)}</p>
     </StatePanel>
   );
 }
@@ -126,9 +133,10 @@ function Conflict({
   readonly apply: () => void;
   readonly saving: boolean;
 }) {
+  const t = useTranslations();
   return (
     <StatePanel
-      title="Values changed in another window"
+      title={t('settings.conflict.title')}
       tone="error"
       testId="settings-conflict"
       actions={
@@ -139,25 +147,22 @@ function Conflict({
             disabled={saving}
             onClick={useCurrent}
           >
-            Use current values
+            {t('settings.conflict.useCurrent')}
           </button>
           <button className="button" type="button" disabled={saving} onClick={apply}>
-            Apply my changes on top
+            {t('settings.conflict.apply')}
           </button>
         </div>
       }
     >
-      <p>
-        Nothing has been overwritten. Only your changed fields will be applied to the current
-        version.
-      </p>
+      <p>{t('settings.conflict.body')}</p>
       <div className={styles.comparison}>
         <div>
-          <h3>Your values</h3>
+          <h3>{t('settings.conflict.yours')}</h3>
           {mine}
         </div>
         <div>
-          <h3>Current values</h3>
+          <h3>{t('settings.conflict.current')}</h3>
           {current}
         </div>
       </div>
@@ -165,26 +170,30 @@ function Conflict({
   );
 }
 
-const HEIGHT_OPTIONS = [
-  { value: 'cm', label: 'cm' },
-  { value: 'ft_in', label: 'ft/in' },
-] as const;
-const WEIGHT_OPTIONS = [
-  { value: 'kg', label: 'kg' },
-  { value: 'lb', label: 'lb' },
-] as const;
-const SEX_OPTIONS = [
-  { value: '', label: 'Not specified' },
-  { value: 'female', label: 'Female' },
-  { value: 'male', label: 'Male' },
-  { value: 'diverse', label: 'Diverse' },
-  { value: 'prefer_not_to_say', label: 'Prefer not to say' },
-] as const;
-type SexDraft = (typeof SEX_OPTIONS)[number]['value'];
+const HEIGHT_UNITS = ['cm', 'ft_in'] as const;
+const WEIGHT_UNITS = ['kg', 'lb'] as const;
+const SEX_OPTIONS = {
+  '': 'settings.profile.sexUnspecified',
+  female: 'settings.profile.sexFemale',
+  male: 'settings.profile.sexMale',
+  diverse: 'settings.profile.sexDiverse',
+  prefer_not_to_say: 'settings.profile.sexPreferNotToSay',
+} as const satisfies Record<string, MessageKey>;
+type SexDraft = keyof typeof SEX_OPTIONS;
 type UnitsChanges = Partial<Pick<Settings, 'weightUnit' | 'heightUnit' | 'timeZone' | 'locale'>> & {
   localeSource?: 'default';
 };
+/** The outcome of "Detect from this browser", shown until the next save. */
+type Detection =
+  | null
+  | { readonly found: true; readonly weightUnit: 'kg' | 'lb'; readonly heightUnit: HeightUnit }
+  | { readonly found: false };
 
+const UNITS_SOURCE = {
+  user: 'settings.units.sourceUser',
+  inferred: 'settings.units.sourceInferred',
+  default: 'settings.units.sourceDefault',
+} as const satisfies Record<Settings['unitsSource'], MessageKey>;
 /** The language select's value: a tag chosen by the user, or '' to follow the browser. */
 function languageChoice(value: Pick<Settings, 'locale' | 'localeSource'>): string {
   return value.localeSource === 'user' ? value.locale : '';
@@ -256,6 +265,7 @@ function TimeZoneField({
   readonly disabled: boolean;
   readonly onChange: (value: string) => void;
 }) {
+  const t = useTranslations();
   const { deviceTimeZone } = useDisplay();
   const groups = useMemo(() => groupTimeZonesByRegion(zones, saved, value), [zones, saved, value]);
   // Browsers often report an old alias (Asia/Calcutta); offer the listed name of that zone.
@@ -270,7 +280,7 @@ function TimeZoneField({
   );
   return (
     <div className="field">
-      <label htmlFor="settings-time-zone">Time zone</label>
+      <label htmlFor="settings-time-zone">{t('settings.timeZone.label')}</label>
       <select
         id="settings-time-zone"
         className="select"
@@ -290,8 +300,7 @@ function TimeZoneField({
         ))}
       </select>
       <p className="field-hint" id="settings-time-zone-help">
-        Dashboards, charts, history and date ranges use this zone for times and calendar days. New
-        entries record this device&apos;s zone. Changing it never changes stored entries.
+        {t('settings.timeZone.help')}
       </p>
       {deviceChoice ? (
         <button
@@ -300,13 +309,12 @@ function TimeZoneField({
           disabled={disabled || value === deviceChoice}
           onClick={() => onChange(deviceChoice)}
         >
-          Use this device&apos;s zone ({deviceChoice})
+          {t('settings.timeZone.useDevice', { zone: deviceChoice })}
         </button>
       ) : null}
     </div>
   );
 }
-
 function UnitsForm({
   initial,
   zones,
@@ -318,10 +326,11 @@ function UnitsForm({
 }) {
   const { update } = useSettings();
   const t = useTranslations();
+  const message = useMessageText();
   const router = useRouter();
   const [draft, setDraft] = useState(initial);
   const [language, setLanguage] = useState(() => languageChoice(initial));
-  const [detection, setDetection] = useState('');
+  const [detection, setDetection] = useState<Detection>(null);
   const appliedLanguage = useRef(languageChoice(initial));
   const resource = useVersionedResource<Settings, UnitsChanges>(
     initial,
@@ -332,7 +341,7 @@ function UnitsForm({
       update(value);
       setDraft(value);
       setLanguage(languageChoice(value));
-      setDetection('');
+      setDetection(null);
       // The account choice also applies to this device's signed-out pages.
       if (value.localeSource !== 'inferred') writeLocaleCookie(languageChoice(value) || null);
       if (languageChoice(value) !== appliedLanguage.current) {
@@ -348,7 +357,7 @@ function UnitsForm({
     ...(draft.weightUnit !== resource.saved.weightUnit ? { weightUnit: draft.weightUnit } : {}),
     ...(draft.heightUnit !== resource.saved.heightUnit ? { heightUnit: draft.heightUnit } : {}),
   };
-  const confirmsDetection = detection.startsWith('Detected:');
+  const confirmsDetection = detection?.found === true;
   const saveChanges: UnitsChanges = {
     ...(Object.keys(unitChanges).length || !confirmsDetection
       ? unitChanges
@@ -368,17 +377,18 @@ function UnitsForm({
   const unitsText = (value: Settings, choice: string) => (
     <>
       <p>
-        Weight: {value.weightUnit}; height: {value.heightUnit === 'cm' ? 'cm' : 'ft/in'}; time zone:{' '}
-        {value.timeZone}; source:{' '}
-        {value.unitsSource === 'user'
-          ? 'chosen by you'
-          : value.unitsSource === 'inferred'
-            ? 'detected'
-            : 'default'}
+        {t('settings.units.summary', {
+          weight: unitLabel(value.weightUnit, t),
+          height: unitLabel(value.heightUnit, t),
+          zone: value.timeZone,
+          source: t(UNITS_SOURCE[value.unitsSource]),
+        })}
       </p>
       <p>{t('language.conflict', { language: languageName(choice) })}</p>
     </>
   );
+  const unitOptions = <U extends string>(values: readonly U[]) =>
+    values.map((value) => ({ value, label: unitLabel(value, t) }));
   return (
     <form
       className={styles.form}
@@ -388,14 +398,14 @@ function UnitsForm({
         void resource.submit(saveChanges);
       }}
     >
-      <h2 id="units-title">Display and units</h2>
+      <h2 id="units-title">{t('settings.units.title')}</h2>
       <Choices
         id="weight-unit"
-        label="Weight unit"
+        label={t('settings.units.weightLabel')}
         value={draft.weightUnit}
-        options={WEIGHT_OPTIONS}
+        options={unitOptions(WEIGHT_UNITS)}
         disabled={resource.saving || resource.conflict !== null}
-        help="Changes how weight readings are shown. Readings are stored in kilograms."
+        help={t('settings.units.weightHelp')}
         onChange={(weightUnit) => {
           setDraft({ ...draft, weightUnit });
           resource.edited();
@@ -403,43 +413,40 @@ function UnitsForm({
       />
       <Choices
         id="height-unit"
-        label="Height unit"
+        label={t('settings.units.heightLabel')}
         value={draft.heightUnit}
-        options={HEIGHT_OPTIONS}
+        options={unitOptions(HEIGHT_UNITS)}
         disabled={resource.saving || resource.conflict !== null}
-        help="Changes how height is entered and shown on this page."
+        help={t('settings.units.heightHelp')}
         onChange={(heightUnit) => {
           setDraft({ ...draft, heightUnit });
           resource.edited();
         }}
       />
-      <p>
-        Current units:{' '}
-        {resource.saved.unitsSource === 'user'
-          ? 'chosen by you'
-          : resource.saved.unitsSource === 'inferred'
-            ? 'detected'
-            : 'default'}
-        .
-      </p>
+      <p>{t('settings.units.current', { source: t(UNITS_SOURCE[resource.saved.unitsSource]) })}</p>
       <button
         className="button button-secondary"
         type="button"
         disabled={resource.saving || resource.conflict !== null}
         onClick={() => {
           const units = inferRegionalUnits(navigator.languages);
-          setDetection(
-            units
-              ? `Detected: ${units.weightUnit} and ${units.heightUnit === 'cm' ? 'cm' : 'ft/in'}. Review and save to apply.`
-              : 'No explicit browser region was found. Units have not changed.',
-          );
+          setDetection(units ? { found: true, ...units } : { found: false });
           if (units) setDraft({ ...draft, ...units });
           resource.edited();
         }}
       >
-        Detect from this browser
+        {t('settings.units.detect')}
       </button>
-      <p role="status">{detection}</p>
+      <p role="status">
+        {detection === null
+          ? null
+          : detection.found
+            ? t('settings.units.detected', {
+                weight: unitLabel(detection.weightUnit, t),
+                height: unitLabel(detection.heightUnit, t),
+              })
+            : t('settings.units.notDetected')}
+      </p>
       <LanguageField
         languages={languages}
         value={language}
@@ -480,20 +487,26 @@ function UnitsForm({
       ) : null}
       {resource.error ? (
         <Failure
-          title="Settings not saved"
+          title={t('settings.units.notSaved')}
           error={resource.error}
           expired={resource.expired}
           retry={() => void resource.submit(saveChanges)}
           loading={resource.saving}
         />
       ) : null}
-      <p role="status">{resource.status || (dirty ? 'Unsaved changes' : '')}</p>
+      <p role="status">
+        {resource.status
+          ? message(uiMessage(resource.status))
+          : dirty
+            ? t('settings.status.unsaved')
+            : null}
+      </p>
       <button
         className="button"
         type="submit"
         disabled={!dirty || resource.saving || resource.conflict !== null}
       >
-        {resource.saving ? 'Saving…' : 'Save display and units'}
+        {resource.saving ? t('settings.status.saving') : t('settings.units.save')}
       </button>
     </form>
   );
@@ -507,29 +520,55 @@ interface HeightDraft {
   preservedCm: string | null | undefined;
 }
 
-function heightDraft(heightCm: string | null, unit: HeightUnit): HeightDraft {
+/** Prefills the height fields in the language's number format. */
+function heightDraft(heightCm: string | null, unit: HeightUnit, locale: string): HeightDraft {
+  const imperial = heightCm ? centimetresToFeetInches(heightCm) : null;
   return {
     unit,
-    cm: heightCm ?? '',
+    cm: heightCm ? formatExactDecimal(heightCm, locale) : '',
     preservedCm: heightCm,
-    ...(heightCm ? centimetresToFeetInches(heightCm) : { feet: '', inches: '' }),
+    feet: imperial?.feet ?? '',
+    // Inches always carry one decimal ("7.0"), which is fixed-point, not canonical.
+    inches: imperial ? formatFixedDecimal(imperial.inches, locale) : '',
   };
 }
 
-function readHeight(draft: HeightDraft): string | null {
-  if (draft.preservedCm !== undefined) return draft.preservedCm;
+type HeightRead =
+  | { readonly ok: true; readonly cm: string | null }
+  | { readonly ok: false; readonly error: MessageKey };
+
+/** Reads a typed decimal strictly: the language's separator, no padding or grouping. */
+function readDecimal(text: string, locale: string, invalid: MessageKey) {
+  const parsed = text !== '' && text === text.trim() ? parseLocalizedDecimal(text, locale) : null;
+  if (parsed?.ok) return { ok: true as const, value: parsed.value };
+  return {
+    ok: false as const,
+    error: parsed?.error === 'not_a_decimal' ? ('common.decimalFormat' as const) : invalid,
+  };
+}
+
+function readHeight(draft: HeightDraft, locale: string): HeightRead {
+  if (draft.preservedCm !== undefined) return { ok: true, cm: draft.preservedCm };
+  const outOfRange = { ok: false, error: 'settings.profile.heightOutOfRange' } as const;
   if (draft.unit === 'cm') {
-    if (draft.cm === '') return null;
-    const parsed = parseDecimal(draft.cm);
-    if (!parsed.ok || !ProfileSchema.shape.heightCm.safeParse(parsed.value).success)
-      throw new TypeError('Enter a positive height in cm with at most three decimal places.');
-    return parsed.value;
+    if (draft.cm === '') return { ok: true, cm: null };
+    const parsed = readDecimal(draft.cm, locale, 'settings.profile.heightInvalidCm');
+    if (!parsed.ok) return parsed;
+    if (!ProfileSchema.shape.heightCm.safeParse(parsed.value).success)
+      return { ok: false, error: 'settings.profile.heightInvalidCm' };
+    return { ok: true, cm: parsed.value };
   }
-  if (draft.feet === '' && draft.inches === '') return null;
-  const cm = feetInchesToCentimetres(draft.feet, draft.inches);
-  if (!ProfileSchema.shape.heightCm.safeParse(cm).success)
-    throw new TypeError('Height must be positive and less than 1000 cm.');
-  return cm;
+  if (draft.feet === '' && draft.inches === '') return { ok: true, cm: null };
+  const inches = readDecimal(draft.inches, locale, 'settings.profile.heightInvalidFeetInches');
+  if (!inches.ok) return inches;
+  let cm: string;
+  try {
+    cm = feetInchesToCentimetres(draft.feet, inches.value);
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+    return { ok: false, error: 'settings.profile.heightInvalidFeetInches' };
+  }
+  return ProfileSchema.shape.heightCm.safeParse(cm).success ? { ok: true, cm } : outOfRange;
 }
 
 function ProfileForm({
@@ -542,11 +581,15 @@ function ProfileForm({
   readonly onSaved: (value: Profile) => void;
 }) {
   const confirm = useConfirm();
-  const [height, setHeight] = useState(() => heightDraft(initial.heightCm, unit));
+  const t = useTranslations();
+  const fmt = useFormatters();
+  const message = useMessageText();
+  const locale = fmt.locale;
+  const [height, setHeight] = useState(() => heightDraft(initial.heightCm, unit, locale));
   const [sex, setSex] = useState<SexDraft>(initial.sex ?? '');
   const [heightChanged, setHeightChanged] = useState(false);
   const [seenUnit, setSeenUnit] = useState(unit);
-  const [fieldError, setFieldError] = useState('');
+  const [fieldError, setFieldError] = useState<MessageKey | null>(null);
   const summaryRef = useRef<HTMLDivElement>(null);
   const confirmedUnusual = useRef(false);
   const resource = useVersionedResource<Profile, ProfileChanges>(
@@ -560,39 +603,40 @@ function ProfileForm({
       confirmUnusualValue: confirmedUnusual.current,
     }),
     (value) => {
-      setHeight(heightDraft(value.heightCm, unit));
+      setHeight(heightDraft(value.heightCm, unit, locale));
       setSeenUnit(unit);
       setHeightChanged(false);
       setSex(value.sex ?? '');
-      setFieldError('');
+      setFieldError(null);
       onSaved(value);
     },
   );
   useEffect(() => {
     if (unit === seenUnit) return;
-    try {
-      setHeight(heightDraft(heightChanged ? readHeight(height) : resource.saved.heightCm, unit));
-      setSeenUnit(unit);
-      setFieldError('');
-    } catch (error) {
-      if (!(error instanceof TypeError)) throw error;
-      setFieldError('Review the height in its previous unit before changing its display.');
+    const read = heightChanged
+      ? readHeight(height, locale)
+      : ({ ok: true, cm: resource.saved.heightCm } as const);
+    if (!read.ok) {
+      setFieldError('settings.profile.reviewPrevious');
+      return;
     }
-  }, [height, heightChanged, resource.saved.heightCm, seenUnit, unit]);
+    setHeight(heightDraft(read.cm, unit, locale));
+    setSeenUnit(unit);
+    setFieldError(null);
+  }, [height, heightChanged, locale, resource.saved.heightCm, seenUnit, unit]);
   const dirty = heightChanged || sex !== (resource.saved.sex ?? '');
   const submit = async () => {
     let heightCm = resource.saved.heightCm;
     if (heightChanged) {
-      try {
-        heightCm = readHeight(height);
-      } catch (error) {
-        if (!(error instanceof TypeError)) throw error;
-        setFieldError(error.message);
+      const read = readHeight(height, locale);
+      if (!read.ok) {
+        setFieldError(read.error);
         requestAnimationFrame(() => summaryRef.current?.focus());
         return;
       }
+      heightCm = read.cm;
     }
-    setFieldError('');
+    setFieldError(null);
     const changes: ProfileChanges = {
       ...(heightChanged && heightCm !== resource.saved.heightCm ? { heightCm } : {}),
       ...(sex !== (resource.saved.sex ?? '') ? { sex: sex === '' ? null : sex } : {}),
@@ -607,10 +651,10 @@ function ProfileForm({
     ) {
       if (
         !(await confirm({
-          title: 'Clear profile values?',
-          body: 'The selected height or sex will be removed from your profile. Earlier backups may still contain them.',
-          confirmLabel: 'Clear values',
-          cancelLabel: 'Keep editing',
+          title: t('settings.profile.clearTitle'),
+          body: t('settings.profile.clearBody'),
+          confirmLabel: t('settings.profile.clearConfirm'),
+          cancelLabel: t('settings.profile.keepEditing'),
           destructive: true,
         }))
       )
@@ -623,10 +667,13 @@ function ProfileForm({
       isOutsideInputBounds(heightCm, '50', '250')
     ) {
       confirmedUnusual.current = await confirm({
-        title: 'Save a height outside the input bounds?',
-        body: 'This height is outside the non-clinical input bounds of 50–250 cm. It will not be changed.',
-        confirmLabel: 'Save height',
-        cancelLabel: 'Review height',
+        title: t('settings.profile.unusualTitle'),
+        body: t('settings.profile.unusualBody', {
+          min: fmt.decimal('50'),
+          max: fmt.decimal('250'),
+        }),
+        confirmLabel: t('settings.profile.unusualConfirm'),
+        cancelLabel: t('settings.profile.unusualCancel'),
       });
       if (!confirmedUnusual.current) return;
     }
@@ -654,20 +701,32 @@ function ProfileForm({
       />
     </div>
   );
+  const sexText = (value: SexDraft) => t(SEX_OPTIONS[value]);
   const profileText = (heightCm: string | null, value: SexDraft) => {
     const display = heightCm && unit === 'ft_in' ? centimetresToFeetInches(heightCm) : null;
-    return (
-      <p>
-        Height:{' '}
-        {heightCm === null
-          ? 'Not specified'
-          : display
-            ? `${display.feet} ft ${display.inches} in`
-            : `${heightCm} cm`}
-        ; sex: {SEX_OPTIONS.find((option) => option.value === value)?.label}
-      </p>
-    );
+    const heightText =
+      heightCm === null
+        ? t('settings.profile.heightNone')
+        : display
+          ? t('settings.profile.heightFeetValue', {
+              feet: fmt.decimal(display.feet),
+              inches: fmt.decimal(display.inches),
+            })
+          : t('settings.profile.heightCmValue', { cm: fmt.decimal(heightCm) });
+    return <p>{t('settings.profile.summary', { height: heightText, sex: sexText(value) })}</p>;
   };
+  const typedHeight =
+    height.unit === 'cm'
+      ? height.cm === ''
+        ? t('settings.profile.heightNone')
+        : t('settings.profile.heightCmValue', { cm: height.cm })
+      : height.feet === '' && height.inches === ''
+        ? t('settings.profile.heightNone')
+        : t('settings.profile.heightFeetValue', {
+            feet: height.feet || fmt.decimal('0'),
+            inches: height.inches || fmt.decimal('0'),
+          });
+  const fieldErrorText = fieldError ? message(uiMessage(fieldError)) : null;
   return (
     <form
       className={styles.form}
@@ -678,17 +737,17 @@ function ProfileForm({
         void submit();
       }}
     >
-      <h2 id="profile-title">Profile</h2>
-      <p>Optional health data. No calculations are made from these values.</p>
-      {fieldError ? (
+      <h2 id="profile-title">{t('settings.profile.title')}</h2>
+      <p>{t('settings.profile.intro')}</p>
+      {fieldErrorText ? (
         <div
           className={styles.summary}
           tabIndex={-1}
           ref={summaryRef}
           role="alert"
-          aria-label="Review profile errors"
+          aria-label={t('settings.profile.errorsLabel')}
         >
-          <h3>Review the height</h3>
+          <h3>{t('settings.profile.reviewHeight')}</h3>
           <a
             href={`#height-${height.unit === 'cm' ? 'cm' : 'feet'}`}
             onClick={(event) => {
@@ -696,30 +755,32 @@ function ProfileForm({
               document.getElementById(`height-${height.unit === 'cm' ? 'cm' : 'feet'}`)?.focus();
             }}
           >
-            {fieldError}
+            {fieldErrorText}
           </a>
         </div>
       ) : null}
       {height.unit === 'cm' ? (
-        input('cm', 'Height (cm, optional)')
+        input('cm', t('settings.profile.heightCm'))
       ) : (
         <div className="field-row">
-          {input('feet', 'Height (feet, optional)')}
-          {input('inches', 'Inches (0–11.9)')}
+          {input('feet', t('settings.profile.heightFeet'))}
+          {input('inches', t('settings.profile.inches'))}
         </div>
       )}
       <p id="height-help" className="field-hint">
-        Height is stored in centimetres. Inches are shown with one decimal. Leave height empty for
-        Not specified.
+        {t('settings.profile.heightHelp')}
       </p>
-      {fieldError ? <p id="height-error">{fieldError}</p> : null}
+      {fieldErrorText ? <p id="height-error">{fieldErrorText}</p> : null}
       <Choices
         id="profile-sex"
-        label="Sex (medical context)"
+        label={t('settings.profile.sexLabel')}
         value={sex}
-        options={SEX_OPTIONS}
+        options={(Object.keys(SEX_OPTIONS) as SexDraft[]).map((value) => ({
+          value,
+          label: sexText(value),
+        }))}
         disabled={disabled}
-        help="Never used in calculations. It will appear in a report only when you choose to include it."
+        help={t('settings.profile.sexHelp')}
         onChange={(value) => {
           setSex(value);
           resource.edited();
@@ -727,19 +788,7 @@ function ProfileForm({
       />
       {resource.conflict ? (
         <Conflict
-          mine={
-            <p>
-              Height:{' '}
-              {height.unit === 'cm'
-                ? height.cm === ''
-                  ? 'Not specified'
-                  : `${height.cm} cm`
-                : height.feet === '' && height.inches === ''
-                  ? 'Not specified'
-                  : `${height.feet || '0'} ft ${height.inches || '0'} in`}
-              ; sex: {SEX_OPTIONS.find((option) => option.value === sex)?.label}
-            </p>
-          }
+          mine={<p>{t('settings.profile.summary', { height: typedHeight, sex: sexText(sex) })}</p>}
           current={profileText(resource.conflict.heightCm, resource.conflict.sex ?? '')}
           useCurrent={resource.useCurrent}
           apply={() => void resource.apply()}
@@ -748,16 +797,22 @@ function ProfileForm({
       ) : null}
       {resource.error ? (
         <Failure
-          title="Profile not saved"
+          title={t('settings.profile.notSaved')}
           error={resource.error}
           expired={resource.expired}
           retry={() => void submit()}
           loading={resource.saving}
         />
       ) : null}
-      <p role="status">{resource.status || (dirty ? 'Unsaved changes' : '')}</p>
+      <p role="status">
+        {resource.status
+          ? message(uiMessage(resource.status))
+          : dirty
+            ? t('settings.status.unsaved')
+            : null}
+      </p>
       <button className="button" type="submit" disabled={!dirty || disabled}>
-        {resource.saving ? 'Saving…' : 'Save profile'}
+        {resource.saving ? t('settings.status.saving') : t('settings.profile.save')}
       </button>
     </form>
   );
@@ -773,18 +828,19 @@ export function SettingsPage({
   readonly languages: readonly LanguageOption[];
 }) {
   const settings = useSettings();
+  const t = useTranslations();
   const [profile, setProfile] = useState(initialProfile.value);
-  const [profileError, setProfileError] = useState(initialProfile.error);
+  const [profileFailed, setProfileFailed] = useState(initialProfile.failed);
   const [expired, setExpired] = useState(false);
   const [loading, setLoading] = useState(false);
   const retryProfile = async () => {
     setLoading(true);
     try {
       setProfile(await readResource('/api/v1/profile', ProfileSchema));
-      setProfileError(null);
+      setProfileFailed(false);
       setExpired(false);
     } catch (error) {
-      setProfileError('Profile could not be loaded. This is not an empty profile.');
+      setProfileFailed(true);
       setExpired(error instanceof ResourceFailure && error.expired);
     } finally {
       setLoading(false);
@@ -792,7 +848,7 @@ export function SettingsPage({
   };
   return (
     <div className={styles.page}>
-      <p>Leaving this page with unsaved edits discards them without a warning.</p>
+      <p>{t('settings.page.unsavedWarning')}</p>
       {settings.settings ? (
         <UnitsForm
           key={`units-${settings.visit}`}
@@ -802,8 +858,8 @@ export function SettingsPage({
         />
       ) : (
         <Failure
-          title="Settings unavailable"
-          error={settings.error ?? 'Settings have not loaded.'}
+          title={t('settings.page.unavailable')}
+          error={settings.error ?? uiMessage('settings.error.notLoaded')}
           expired={settings.expired}
           retry={() => void settings.retry()}
           loading={settings.loading}
@@ -816,10 +872,10 @@ export function SettingsPage({
           unit={settings.settings.heightUnit}
           onSaved={setProfile}
         />
-      ) : profileError ? (
+      ) : profileFailed ? (
         <Failure
-          title="Profile unavailable"
-          error={profileError}
+          title={t('settings.profile.unavailable')}
+          error={uiMessage('settings.error.profileLoadFailed')}
           expired={expired}
           retry={() => void retryProfile()}
           loading={loading}

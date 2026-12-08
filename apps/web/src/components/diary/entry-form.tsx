@@ -4,9 +4,9 @@ import { formatLocalDateTime } from '@ownhealth/domain';
 import type { ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
-import { entryDateTime, isSessionExpiredMessage, useDiary } from './diary-provider';
+import { entryDateTime, useDiary } from './diary-provider';
 import { entrySummary } from './entry-summary';
-import { useFormatters } from '../i18n/formatters';
+import { useFormatters, useMessageText } from '../i18n/formatters';
 import { useSettings } from '../settings/settings-provider';
 import { useDisplay } from '../shell/display-provider';
 
@@ -21,6 +21,21 @@ export function EntryForm({
   const locale = useLocale();
   const t = useTranslations();
   const fmt = useFormatters();
+  const armLabel = (arm: string | null | undefined) =>
+    arm === 'left'
+      ? t('entry.form.armLeft')
+      : arm === 'right'
+        ? t('entry.form.armRight')
+        : t('entry.form.notRecorded');
+  const postureLabel = (posture: string | null | undefined) =>
+    posture === 'sitting'
+      ? t('entry.form.postureSitting')
+      : posture === 'standing'
+        ? t('entry.form.postureStanding')
+        : posture === 'lying'
+          ? t('entry.form.postureLying')
+          : t('entry.form.notRecorded');
+  const message = useMessageText();
   const { settings } = useSettings();
   const { deviceTimeZone } = useDisplay();
   const {
@@ -56,9 +71,9 @@ export function EntryForm({
       {measurementFields ??
         ('systolicMmhg' in form ? (
           <fieldset className="measurement-grid">
-            <legend className="visually-hidden">Measurement</legend>
+            <legend className="visually-hidden">{t('entry.form.measurement')}</legend>
             <div className="field">
-              <label htmlFor="systolic">Systolic (mmHg)</label>
+              <label htmlFor="systolic">{t('entry.form.systolic')}</label>
               <input
                 id="systolic"
                 name="systolicMmhg"
@@ -76,7 +91,7 @@ export function EntryForm({
               />
             </div>
             <div className="field">
-              <label htmlFor="diastolic">Diastolic (mmHg)</label>
+              <label htmlFor="diastolic">{t('entry.form.diastolic')}</label>
               <input
                 id="diastolic"
                 name="diastolicMmhg"
@@ -93,7 +108,7 @@ export function EntryForm({
               />
             </div>
             <div className="field">
-              <label htmlFor="pulse">Pulse (bpm, optional)</label>
+              <label htmlFor="pulse">{t('entry.form.pulse')}</label>
               <input
                 id="pulse"
                 name="pulseBpm"
@@ -120,11 +135,11 @@ export function EntryForm({
             disabled={formLocked}
             onChange={(event) => setEditingTime(event.target.checked)}
           />
-          <span>Correct measurement date and time</span>
+          <span>{t('entry.form.correctTime')}</span>
         </label>
       ) : null}
       <div className="field">
-        <label htmlFor="measuredAtLocal">Measurement date and time</label>
+        <label htmlFor="measuredAtLocal">{t('entry.form.time')}</label>
         <input
           id="measuredAtLocal"
           name="measuredAtLocal"
@@ -143,21 +158,20 @@ export function EntryForm({
         />
         <span className="field-hint" id="measuredAtLocal-zone" data-testid="entry-time-zone">
           {editing
-            ? `Time in ${editing.originalTimezone} (original zone of this entry). ${
-                editingTime
-                  ? 'The correction is saved in this zone.'
-                  : 'The original time and zone are preserved.'
-              }`
+            ? t('entry.form.zoneOriginal', {
+                zone: editing.originalTimezone,
+                editingTime: editingTime ? 'yes' : 'no',
+              })
             : deviceTimeZone
-              ? `Time in ${deviceTimeZone} (this device).`
-              : 'Reading this device’s time zone…'}
+              ? t('entry.form.zoneDevice', { zone: deviceTimeZone })
+              : t('entry.form.zoneLoading')}
         </span>
       </div>
 
       {!scalar && 'arm' in form ? (
         <div className="field-row">
           <div className="field">
-            <label htmlFor="arm">Arm (optional)</label>
+            <label htmlFor="arm">{t('entry.form.arm')}</label>
             <select
               id="arm"
               className="select"
@@ -165,13 +179,13 @@ export function EntryForm({
               disabled={formLocked}
               onChange={(event) => updateForm('arm', event.target.value)}
             >
-              <option value="">Not recorded</option>
-              <option value="left">Left</option>
-              <option value="right">Right</option>
+              <option value="">{t('entry.form.notRecorded')}</option>
+              <option value="left">{t('entry.form.armLeft')}</option>
+              <option value="right">{t('entry.form.armRight')}</option>
             </select>
           </div>
           <div className="field">
-            <label htmlFor="posture">Posture (optional)</label>
+            <label htmlFor="posture">{t('entry.form.posture')}</label>
             <select
               id="posture"
               className="select"
@@ -179,17 +193,17 @@ export function EntryForm({
               disabled={formLocked}
               onChange={(event) => updateForm('posture', event.target.value)}
             >
-              <option value="">Not recorded</option>
-              <option value="sitting">Sitting</option>
-              <option value="standing">Standing</option>
-              <option value="lying">Lying</option>
+              <option value="">{t('entry.form.notRecorded')}</option>
+              <option value="sitting">{t('entry.form.postureSitting')}</option>
+              <option value="standing">{t('entry.form.postureStanding')}</option>
+              <option value="lying">{t('entry.form.postureLying')}</option>
             </select>
           </div>
         </div>
       ) : null}
 
       <div className="field">
-        <label htmlFor="note">Note (optional)</label>
+        <label htmlFor="note">{t('entry.form.note')}</label>
         <textarea
           id="note"
           name="note"
@@ -204,72 +218,65 @@ export function EntryForm({
 
       {error ? (
         <div className="callout callout-error" role="alert">
-          <p className="callout-title">{error}</p>
-          {isSessionExpiredMessage(error) ? (
+          <p className="callout-title">{message(error)}</p>
+          {error.sessionExpired ? (
             <a href="/login" target="_blank" rel="noreferrer">
-              Open sign in in a new tab
+              {t('common.openSignIn')}
             </a>
           ) : null}
           {conflictCurrent ? (
             <div className="callout-body">
               <p>
-                Current saved value:{' '}
-                <span className="numeric">
-                  {conflictCurrent.data.kind === 'blood_pressure'
-                    ? `${String(conflictCurrent.data.values.systolicMmhg)}/${String(conflictCurrent.data.values.diastolicMmhg)}`
-                    : entrySummary(
-                        conflictCurrent,
-                        draftTracker ?? undefined,
-                        settings?.weightUnit,
-                      )}
-                </span>{' '}
-                {conflictCurrent.data.kind === 'blood_pressure' ? 'mmHg, ' : ', '}version{' '}
-                {conflictCurrent.version}.
+                {t.rich('entry.form.currentValue', {
+                  summary: entrySummary(
+                    conflictCurrent,
+                    t,
+                    fmt,
+                    draftTracker ?? undefined,
+                    settings?.weightUnit,
+                  ),
+                  version: String(conflictCurrent.version),
+                  value: (chunks) => <span className="numeric">{chunks}</span>,
+                })}
               </p>
               <button
                 className="button button-secondary"
                 type="button"
                 onClick={() => void loadCurrentVersion()}
               >
-                Load saved version
+                {t('notice.loadSaved')}
               </button>
             </div>
           ) : null}
         </div>
       ) : null}
-      {operationId ? (
-        <p className="field-hint">
-          Inputs are locked so a retry uses the same identifier and unchanged values.
-        </p>
-      ) : null}
+      {operationId ? <p className="field-hint">{t('entry.form.locked')}</p> : null}
       {createConflict ? (
         <div className="callout">
-          <p>
-            Check the saved reading and compare it with your entered values before deciding whether
-            they describe the same measurement.
-          </p>
+          <p>{t('entry.reconcile.compare')}</p>
           <button
             className="button button-secondary"
             type="button"
             disabled={saving || reconciling}
             onClick={() => void checkSavedReading()}
           >
-            {reconciling ? 'Checking…' : 'Check saved reading'}
+            {reconciling ? t('entry.reconcile.checking') : t('entry.reconcile.check')}
           </button>
           {reconciliation ? (
             <div className="callout-body" aria-live="polite">
               {reconciliation.kind === 'saved' ? (
                 <>
                   <p>
-                    Saved reading:{' '}
-                    {reconciliation.entry.data.kind === 'blood_pressure'
-                      ? `${String(reconciliation.entry.data.values.systolicMmhg)}/${String(reconciliation.entry.data.values.diastolicMmhg)} mmHg`
-                      : entrySummary(
-                          reconciliation.entry,
-                          draftTracker ?? undefined,
-                          settings?.weightUnit,
-                        )}
-                    , version {reconciliation.entry.version}.
+                    {t('entry.reconcile.saved', {
+                      summary: entrySummary(
+                        reconciliation.entry,
+                        t,
+                        fmt,
+                        draftTracker ?? undefined,
+                        settings?.weightUnit,
+                      ),
+                      version: String(reconciliation.entry.version),
+                    })}
                   </p>
                   <p>
                     {t('entry.reconcile.recorded', {
@@ -282,39 +289,41 @@ export function EntryForm({
                     {reconciliation.entry.data.kind === 'blood_pressure' ? (
                       <>
                         {' '}
-                        Pulse: {reconciliation.entry.data.values.pulseBpm ?? 'not recorded'}; arm:{' '}
-                        {reconciliation.entry.data.values.arm ?? 'not recorded'}; posture:{' '}
-                        {reconciliation.entry.data.values.posture ?? 'not recorded'}.
+                        {t('entry.reconcile.arm', {
+                          arm: armLabel(reconciliation.entry.data.values.arm),
+                        })}{' '}
+                        {t('entry.reconcile.posture', {
+                          posture: postureLabel(reconciliation.entry.data.values.posture),
+                        })}
                       </>
                     ) : null}
                   </p>
-                  <p>Saved note: {reconciliation.entry.note ?? 'None'}</p>
+                  <p>
+                    {t('entry.reconcile.note', {
+                      hasNote: reconciliation.entry.note ? 'yes' : 'no',
+                      note: reconciliation.entry.note ?? '',
+                    })}
+                  </p>
                   <button
                     className="button button-secondary"
                     type="button"
                     disabled={saving || reconciling}
                     onClick={editReconciledReading}
                   >
-                    Edit saved reading
+                    {t('entry.reconcile.edit')}
                   </button>
                 </>
               ) : (
-                <p>
-                  No active saved reading is available for this identifier. It may have been deleted
-                  or may not be accessible, so a previous save cannot be ruled out.
-                </p>
+                <p>{t('entry.reconcile.unavailable')}</p>
               )}
-              <p>
-                Start a new reading only if these values describe a different measurement; otherwise
-                you could create a duplicate.
-              </p>
+              <p>{t('entry.reconcile.startNewHint')}</p>
               <button
                 className="button button-secondary"
                 type="button"
                 disabled={saving || reconciling}
                 onClick={startNewReading}
               >
-                Start a new reading with these values
+                {t('entry.reconcile.startNew')}
               </button>
             </div>
           ) : null}
@@ -322,19 +331,19 @@ export function EntryForm({
       ) : null}
       {success ? (
         <p className="callout callout-success" role="status">
-          {success}
+          {message(success)}
         </p>
       ) : null}
 
       <div className="form-actions">
         <button className="button" type="submit" disabled={saving || reconciling || !entryZone}>
           {saving
-            ? 'Saving…'
+            ? t('entry.form.saving')
             : operationId
-              ? 'Retry save'
+              ? t('entry.form.retry')
               : editing
-                ? 'Save changes'
-                : 'Save reading'}
+                ? t('entry.form.saveChanges')
+                : t('entry.form.save')}
         </button>
         {editing ? (
           <button
@@ -349,7 +358,7 @@ export function EntryForm({
               });
             }}
           >
-            Cancel edit
+            {t('entry.form.cancelEdit')}
           </button>
         ) : null}
       </div>

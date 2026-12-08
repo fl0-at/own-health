@@ -6,12 +6,6 @@
 // placeholder, alt, label) and in confirm({ title, body, confirmLabel, cancelLabel }).
 // Punctuation, digits and whitespace are allowed, as are the words in `allow` (the
 // product name).
-//
-// Text that predates localisation is listed per file in a baseline. A file may
-// not exceed its baseline count, and a baseline above the current count must be
-// lowered, so the list only shrinks as text moves into the catalogues.
-import path from 'node:path';
-
 const TEXT_ATTRIBUTES = new Set([
   'alt',
   'aria-label',
@@ -46,7 +40,6 @@ export default {
         type: 'object',
         properties: {
           allow: { type: 'array', items: { type: 'string' } },
-          baseline: { type: 'object', additionalProperties: { type: 'integer', minimum: 1 } },
         },
         additionalProperties: false,
       },
@@ -54,23 +47,24 @@ export default {
     messages: {
       literal:
         'Literal UI text "{{text}}". Add a key to packages/i18n/catalogues/en.json and use t() (docs/i18n/adding-a-language.md).',
-      stale:
-        'This file has {{count}} literal UI text(s) but its baseline allows {{baseline}}. Lower the baseline in eslint-rules/literal-ui-string-baseline.json to {{count}}.',
     },
   },
   create(context) {
     const options = context.options[0] ?? {};
     const allowed = new Set(options.allow ?? []);
-    const relative = path.relative(context.cwd, context.filename).split(path.sep).join('/');
-    const baseline = options.baseline?.[relative] ?? 0;
-    const found = [];
 
     const isText = (value) => {
       const trimmed = value.trim();
       return trimmed !== '' && LETTER.test(trimmed) && !allowed.has(trimmed);
     };
     const check = (node, value) => {
-      if (typeof value === 'string' && isText(value)) found.push({ node, text: value.trim() });
+      if (typeof value !== 'string' || !isText(value)) return;
+      const text = value.trim();
+      context.report({
+        node,
+        messageId: 'literal',
+        data: { text: text.length > 40 ? `${text.slice(0, 37)}…` : text },
+      });
     };
     const checkExpression = (expression) => {
       if (!expression) return;
@@ -117,23 +111,6 @@ export default {
           ) {
             checkExpression(property.value);
           }
-        }
-      },
-      'Program:exit'(program) {
-        if (found.length > baseline) {
-          for (const { node, text } of found) {
-            context.report({
-              node,
-              messageId: 'literal',
-              data: { text: text.length > 40 ? `${text.slice(0, 37)}…` : text },
-            });
-          }
-        } else if (found.length < baseline) {
-          context.report({
-            node: program,
-            messageId: 'stale',
-            data: { count: String(found.length), baseline: String(baseline) },
-          });
         }
       },
     };

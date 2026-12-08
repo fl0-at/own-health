@@ -2,8 +2,9 @@
 
 import { useTranslations } from 'use-intl';
 
+import { useMessageText } from '../i18n/formatters';
 import { CloseIcon } from '../ui/icons';
-import { isSessionExpiredMessage, useDiary } from './diary-provider';
+import { useDiary } from './diary-provider';
 
 /**
  * Page-level outcome of the last save or deletion. The live region is always
@@ -11,6 +12,7 @@ import { isSessionExpiredMessage, useDiary } from './diary-provider';
  */
 export function DiaryNotice() {
   const t = useTranslations();
+  const message = useMessageText();
   const { notice, conflictCurrent, dismissNotice, loadCurrentVersion } = useDiary();
   const isError = notice?.tone === 'error';
   return (
@@ -20,8 +22,8 @@ export function DiaryNotice() {
           className={isError ? 'notice callout callout-error' : 'notice callout callout-success'}
         >
           <div className="notice-content">
-            <p className="callout-title">{notice.message}</p>
-            {isError && isSessionExpiredMessage(notice.message) ? (
+            <p className="callout-title">{message(notice.message)}</p>
+            {isError && notice.message.sessionExpired ? (
               <a href="/login" target="_blank" rel="noreferrer">
                 {t('common.openSignIn')}
               </a>

@@ -125,6 +125,7 @@ function harness(trackers: readonly GenericTracker[] = [bpTracker], options = BP
         confirms.push(request);
         return Promise.resolve(answers.shift() ?? true);
       },
+      locale: () => 'en',
       randomUUID: () => `90000000-0000-4000-8000-${String(++uuid).padStart(12, '0')}`,
       now: () => '2026-03-01T09:30:00.000Z',
     },
@@ -203,7 +204,7 @@ describe('cross-tracker history and scalar bounds', () => {
     expect(await h.machine.deleteEntry(countEntry(COUNT_ENTRY))).toBe(false);
     expect(h.confirms).toHaveLength(0);
     expect(h.mutations()).toHaveLength(0);
-    expect(h.machine.getSnapshot().notice?.message).toContain('read-only');
+    expect(h.machine.getSnapshot().notice?.message.key).toBe('diary.archivedReadOnly');
     const allArchived = await ready([{ ...bpTracker, archivedAt: STAMP }, archived], MIXED_OPTIONS);
     allArchived.listed.push(countEntry(COUNT_ENTRY));
     await allArchived.machine.loadEntries();
@@ -251,7 +252,7 @@ describe('diary machine: blood-pressure behaviour', () => {
     expect(machine.getSnapshot()).toMatchObject({
       trackerReady: false,
       initializing: false,
-      error: 'Blood-pressure setup failed. Retry.',
+      error: { key: 'diary.bloodPressure.setupFailed' },
     });
   });
 
@@ -274,7 +275,7 @@ describe('diary machine: blood-pressure behaviour', () => {
     });
     expect(h.machine.getSnapshot()).toMatchObject({
       sheetOpen: false,
-      notice: { tone: 'success', message: 'Reading saved.' },
+      notice: { tone: 'success', message: { key: 'diary.mutation.saved' } },
       dashboardRefreshVersion: 1,
       operationId: null,
       formLocked: false,
@@ -288,9 +289,7 @@ describe('diary machine: blood-pressure behaviour', () => {
     h.machine.updateForm('systolicMmhg', '12.5');
     await h.machine.submit();
     expect(h.mutations()).toHaveLength(0);
-    expect(h.machine.getSnapshot().error).toBe(
-      'Enter whole-number blood-pressure values within the storage limits.',
-    );
+    expect(h.machine.getSnapshot().error?.key).toBe('diary.bloodPressure.invalidValues');
   });
 
   it('forgets a create the server definitely rejected', async () => {
@@ -309,7 +308,7 @@ describe('diary machine: blood-pressure behaviour', () => {
     expect(h.machine.getSnapshot()).toMatchObject({
       operationId: '90000000-0000-4000-8000-000000000001',
       formLocked: true,
-      error: 'The save outcome is uncertain. Retry with the unchanged values to avoid duplicates.',
+      error: { key: 'diary.mutation.createUncertainNetwork' },
     });
 
     h.queue.push(() => problem('internal_error', 503));
@@ -338,7 +337,7 @@ describe('diary machine: blood-pressure behaviour', () => {
     expect(h.machine.getSnapshot()).toMatchObject({
       operationId: id,
       createConflict: true,
-      error: 'The save outcome needs review. Check the saved reading before continuing.',
+      error: { key: 'diary.mutation.needsReview' },
     });
   });
 
@@ -361,8 +360,7 @@ describe('diary machine: blood-pressure behaviour', () => {
       createConflict: false,
       formLocked: false,
       form: { systolicMmhg: '133' },
-      success:
-        'Saved reading loaded for editing. Your entered values remain; its measurement time is unchanged unless you correct it.',
+      success: { key: 'diary.mutation.reconciledEdit' },
     });
   });
 
@@ -378,7 +376,7 @@ describe('diary machine: blood-pressure behaviour', () => {
     expect(h.machine.getSnapshot()).toMatchObject({
       operationId: null,
       formLocked: false,
-      success: 'No new reading has been saved. Review the retained values before saving.',
+      success: { key: 'diary.mutation.reconciledNew' },
     });
   });
 
@@ -403,7 +401,7 @@ describe('diary machine: blood-pressure behaviour', () => {
       conflictCurrent: { version: 2 },
       updatePending: false,
       form: { systolicMmhg: '140' },
-      error: 'This reading changed in another session. Your proposed edit is preserved.',
+      error: { key: 'diary.mutation.updateConflict' },
     });
 
     await h.machine.loadCurrentVersion();
@@ -424,7 +422,7 @@ describe('diary machine: blood-pressure behaviour', () => {
     expect(h.machine.getSnapshot()).toMatchObject({
       updatePending: true,
       formLocked: true,
-      error: 'The update outcome is uncertain. Your proposed edit is preserved; retry safely.',
+      error: { key: 'diary.mutation.updateUncertain' },
     });
     expect(await h.machine.cancelEdit()).toBe(false);
 
@@ -436,7 +434,7 @@ describe('diary machine: blood-pressure behaviour', () => {
     expect(h.machine.getSnapshot()).toMatchObject({
       updatePending: false,
       editing: null,
-      notice: { message: 'Reading updated.' },
+      notice: { message: { key: 'diary.mutation.updated' } },
     });
   });
 
@@ -483,16 +481,14 @@ describe('diary machine: blood-pressure behaviour', () => {
 
     h.queue.push(networkDown);
     expect(await h.machine.deleteEntry(bpEntry(SAVED_ID))).toBe(false);
-    expect(h.machine.getSnapshot().notice?.message).toBe(
-      'The delete outcome is uncertain. Retry the same version; deletion is safe to repeat.',
-    );
+    expect(h.machine.getSnapshot().notice?.message.key).toBe('diary.mutation.deleteUncertain');
     h.queue.push(() => result(SAVED_ID, 'deleted', 2));
     expect(await h.machine.deleteEntry(bpEntry(SAVED_ID))).toBe(true);
     const [first, retry] = h.mutations();
     expect(retry?.body).toEqual(first?.body);
     expect(h.machine.getSnapshot()).toMatchObject({
       saving: false,
-      notice: { tone: 'success', message: 'Reading deleted.' },
+      notice: { tone: 'success', message: { key: 'diary.mutation.deleted' } },
     });
   });
 
@@ -513,7 +509,7 @@ describe('diary machine: blood-pressure behaviour', () => {
     expect(await h.machine.deleteEntry(bpEntry(SAVED_ID))).toBe(false);
     expect(h.machine.getSnapshot().notice).toEqual({
       tone: 'error',
-      message: 'This reading changed in another session. Load its current version before retrying.',
+      message: { key: 'diary.mutation.deleteConflict' },
       offerCurrentVersion: true,
     });
 
@@ -540,7 +536,7 @@ describe('diary machine: blood-pressure behaviour', () => {
       entries: [],
       loadingEntries: false,
       historyError: {
-        message: 'The server could not be reached. History is not shown as empty.',
+        message: { key: 'diary.history.unreachable' },
         sessionExpired: false,
       },
     });
@@ -649,13 +645,13 @@ const countAdapter: KindAdapter<CountForm> = {
   kind: 'count',
   messages: FAKE_MESSAGES,
   emptyForm: () => ({ measuredAtLocal: '', count: '', note: '' }),
-  formForEntry: (entry, timeZone) => ({
+  formForEntry: (entry, timeZone, _locale) => ({
     measuredAtLocal: formatLocalDateTime(entry.occurredAt, timeZone),
     count: entry.data.kind === 'count' ? String(entry.data.values.count) : '',
     note: entry.note ?? '',
   }),
   isDirty: (form, editing, _editingTime, timeZone) => {
-    const saved = editing && timeZone ? countAdapter.formForEntry(editing, timeZone) : null;
+    const saved = editing && timeZone ? countAdapter.formForEntry(editing, timeZone, 'en') : null;
     return form.count !== (saved?.count ?? '') || form.note !== (saved?.note ?? '');
   },
   boundarySignature: () => null,
@@ -684,7 +680,6 @@ const countAdapter: KindAdapter<CountForm> = {
           payload: { data: countPayload(form), note: form.note || null, measurementSessionId },
         })
       : null,
-  valuesText: (entry) => (entry.data.kind === 'count' ? String(entry.data.values.count) : ''),
 };
 
 const MIXED_OPTIONS: DiaryOptions = {
@@ -706,7 +701,7 @@ describe('diary machine: kind adapters', () => {
 
     h.machine.updateForm('count', 'x');
     await h.machine.submit();
-    expect(h.machine.getSnapshot().error).toBe('fake invalidValues');
+    expect(h.machine.getSnapshot().error?.key).toBe('fake invalidValues');
 
     h.machine.updateForm('count', '3');
     h.queue.push(() => result(h.mutations()[0]?.body?.entityId ?? '', 'created'));
@@ -716,7 +711,7 @@ describe('diary machine: kind adapters', () => {
       body: { payload: { data: { kind: 'count', values: { count: 3 } } } },
     });
     expect(h.machine.getSnapshot()).toMatchObject({
-      notice: { message: 'fake saved' },
+      notice: { message: { key: 'fake saved' } },
       form: { count: '' },
     });
   });
@@ -756,7 +751,7 @@ describe('diary machine: per-envelope locks and the single draft', () => {
     h.queue.push(echo(h, 'created'));
     expect(await h.machine.recordEntry(COUNT_TRACKER, oneTap)).toMatchObject({
       outcome: 'created',
-      message: 'fake saved',
+      message: { key: 'fake saved' },
     });
     h.queue.push(() => result(COUNT_ENTRY, 'deleted', 2));
     expect(await h.machine.deleteEntry(countEntry(COUNT_ENTRY))).toBe(true);
@@ -764,7 +759,7 @@ describe('diary machine: per-envelope locks and the single draft', () => {
       operationId: pendingId,
       formLocked: true,
       form: { systolicMmhg: '131' },
-      notice: { message: 'fake deleted' },
+      notice: { message: { key: 'fake deleted' } },
     });
 
     h.queue.push(() => result(pendingId ?? '', 'created'));
@@ -796,7 +791,7 @@ describe('diary machine: per-envelope locks and the single draft', () => {
     await bloodPressureSave;
     expect(h.machine.getSnapshot()).toMatchObject({
       saving: false,
-      notice: { message: 'Reading saved.' },
+      notice: { message: { key: 'diary.mutation.saved' } },
     });
   });
 
@@ -810,9 +805,7 @@ describe('diary machine: per-envelope locks and the single draft', () => {
 
     expect(await h.machine.deleteEntry(bpEntry(SAVED_ID))).toBe(false);
     expect(h.mutations()).toHaveLength(sent);
-    expect(h.machine.getSnapshot().notice?.message).toBe(
-      'Another mutation for this reading is pending. Resolve it before continuing.',
-    );
+    expect(h.machine.getSnapshot().notice?.message.key).toBe('diary.mutation.locked');
 
     h.queue.push(() => result(OTHER_ID, 'deleted', 2));
     expect(await h.machine.deleteEntry(bpEntry(OTHER_ID))).toBe(true);
@@ -823,7 +816,10 @@ describe('diary machine: per-envelope locks and the single draft', () => {
     const h = await ready([bpTracker, countTracker], MIXED_OPTIONS);
     h.queue.push(networkDown);
     const first = await h.machine.recordEntry(COUNT_TRACKER, oneTap);
-    expect(first).toMatchObject({ outcome: 'uncertain', message: 'fake createUncertainNetwork' });
+    expect(first).toMatchObject({
+      outcome: 'uncertain',
+      message: { key: 'fake createUncertainNetwork' },
+    });
 
     h.queue.push(() => problem('internal_error', 503));
     const changed = { ...oneTap, count: '9' };
@@ -899,6 +895,6 @@ describe('diary machine: per-envelope locks and the single draft', () => {
       url: `/api/v1/trackers/${COUNT_TRACKER}/entries/${COUNT_ENTRY}`,
       body: { baseVersion: 1, payload: { data: { kind: 'count', values: { count: 5 } } } },
     });
-    expect(h.machine.getSnapshot().notice?.message).toBe('fake updated');
+    expect(h.machine.getSnapshot().notice?.message.key).toBe('fake updated');
   });
 });

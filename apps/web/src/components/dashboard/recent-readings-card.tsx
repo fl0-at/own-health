@@ -6,10 +6,11 @@ import { useEffect, useId, useState } from 'react';
 import { API_V1_PATHS, type BloodPressureEntry } from '@ownhealth/contracts';
 import { useTranslations } from 'use-intl';
 
-import { useDiary } from '../diary/diary-provider';
+import { useDiary, type HistoryError } from '../diary/diary-provider';
 import { bloodPressureEntry } from '../diary/blood-pressure-adapter';
-import { DIARY_MESSAGES } from '../diary/diary-messages';
 import { HistoryLoadError, readEntryPage } from '../diary/read-entry-page';
+import { useMessageText } from '../i18n/formatters';
+import { uiMessage } from '../i18n/ui-message';
 import { useDisplay } from '../shell/display-provider';
 import { ReadingRow } from '../diary/reading-row';
 import { AlertIcon, ArrowRightIcon, LockIcon } from '../ui/icons';
@@ -24,6 +25,7 @@ const RECENT_LIMIT = 5;
  */
 export function RecentReadingsCard({ className }: { readonly className?: string | undefined }) {
   const t = useTranslations();
+  const message = useMessageText();
   const pathname = usePathname();
   const diary = useDiary();
   const { range } = useDisplay();
@@ -35,7 +37,7 @@ export function RecentReadingsCard({ className }: { readonly className?: string 
   const [page, setPage] = useState<{
     readonly entries: readonly BloodPressureEntry[];
     readonly loading: boolean;
-    readonly error: { readonly message: string; readonly sessionExpired: boolean } | null;
+    readonly error: HistoryError | null;
   }>({ entries: [], loading: true, error: null });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -72,8 +74,8 @@ export function RecentReadingsCard({ className }: { readonly className?: string 
               error: {
                 message:
                   error instanceof HistoryLoadError
-                    ? error.message
-                    : DIARY_MESSAGES.historyUnreachable,
+                    ? error.uiMessage
+                    : uiMessage('diary.history.unreachable'),
                 sessionExpired: error instanceof HistoryLoadError && error.sessionExpired,
               },
             });
@@ -120,7 +122,7 @@ export function RecentReadingsCard({ className }: { readonly className?: string 
           </>
         }
       >
-        <p>{historyError.message}</p>
+        <p>{message(historyError.message)}</p>
         <p>{t('recent.notLoaded')}</p>
       </StatePanel>
     );

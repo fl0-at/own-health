@@ -131,7 +131,9 @@ The messages stay in the same ICU format, so a switch changes only the wiring.
 - Input is strict per language (`parseLocalizedDecimal` in `packages/domain`). Only the
   language's decimal separator is accepted, with no thousands separators. Every failure
   shows one generic message: "use the decimal separator of your language, no thousands
-  separators". The catalogue key arrives with the diary forms (2d.5).
+  separators" (`common.decimalFormat`). Diary entry forms (numeric weight and custom
+  trackers) and the Settings height fields use it, and edit forms prefill in the
+  language's format. Surrounding spaces are rejected like other malformed input.
 - Display uses `formatExactDecimal`, which formats the integer part through
   `Intl.NumberFormat` on a `BigInt`. Stored values never pass through floats.
   `decimalPluralCategory` selects plural forms from the exact displayed value.
@@ -141,7 +143,11 @@ The messages stay in the same ICU format, so a switch changes only the wiring.
 ### API errors, tracker names, reports and exports
 
 - API problem responses keep a canonical English `message` for logs and API clients.
-  Clients show `errors.<code>` from the catalogue.
+  Clients show `errors.<code>` from the catalogue through one mapper (`problemKey`);
+  a code the client does not know maps to `errors.unknown`. The server's English
+  `message` is never shown. A unit test renders every `ProblemCode` in each shipped
+  language. Client state keeps message descriptors (key and values), not text, and
+  components translate them at render time.
 - Built-in tracker names are shown from `trackers.<registry key>.name`. A stored name
   is used only for custom trackers or when a user renames a built-in tracker. The
   stored name is nullable for built-in trackers (2d.5, migration
@@ -156,18 +162,29 @@ The messages stay in the same ICU format, so a switch changes only the wiring.
 
 ### Guarding against untranslated text
 
-The ESLint rule `ownhealth/no-literal-ui-string` (`eslint-rules/`) flags user-visible
-literals in JSX:
+The ESLint rule `ownhealth/no-literal-ui-string` (`eslint-rules/`) is an error for every
+file ESLint lints, tests and scripts included, with no baseline and no exemptions. It
+flags user-visible literals:
 
 - text;
 - text in expression containers;
 - text-bearing attributes;
 - `confirm({ … })` texts.
 
-Text that existed before extraction is listed per file in
-`eslint-rules/literal-ui-string-baseline.json`. A file may not exceed its count, and a
-count above the current number must be lowered. The list only shrinks
-(`pnpm lint:literal-baseline` regenerates it).
+There is no baseline or per-file exception. During extraction (2d.4 to 2d.7) a
+shrinking per-file baseline listed the text that predated localisation; it reached zero
+and was deleted at 2d.7. The only allowed word is the product name.
+
+### Localised page titles and `htmlLimitedBots`
+
+Page titles come from the catalogue in `generateMetadata`, which is asynchronous. By
+default Next.js streams such metadata into `<body>` for browsers and blocks only for
+known bots. During client navigation and date-range changes the streamed `<title>` could
+be missing for a moment, and axe reported `document-title`. `next.config.ts` sets
+`htmlLimitedBots: /.*/`, so metadata is resolved before the response is sent for every
+user agent and `<title>` always sits in `<head>`. The cost is that the first byte waits for
+the title, which needs only the request locale and the in-memory catalogue. Revisit this if
+a page title ever needs slow data.
 
 ### Out of scope
 
@@ -183,8 +200,8 @@ count above the current number must be lowered. The list only shrinks
   ([guide](../i18n/adding-a-language.md)). No code, migration or configuration changes.
 - Every new UI string needs an English key and a translation in each shipped catalogue,
   or CI fails.
-- Until extraction finishes, a German user sees `lang="de"` with mostly English
-  text; STATUS records this interim state.
+- Every web UI string is in the catalogues (2d.7); a German user sees German text
+  throughout. Measurements, zone names and user-entered names are shown as stored.
 - Tests: `packages/i18n` (validation, plurals, negotiation, registry,
   `scripts/catalogues.test.ts`); `apps/web/src/server/i18n/*.test.ts` (disk loader,
   catalogue-only language, test-locale refusal, plural test locale through use-intl);

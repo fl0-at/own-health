@@ -153,16 +153,17 @@ documentation.
     - locale-aware decimal helpers;
     - settings schema version 2 with locale inference;
     - the locale cookie, `html lang`, and the login and Settings language controls;
-    - the literal-text lint baseline;
+    - the literal-text lint rule, with a temporary per-file baseline;
     - refusal of the test locales in the image;
     - the German Compose smoke check.
   - 2d.4 shell, navigation, login, `StatePanel`, `ConfirmDialog`, setup and
     expired-session states; 2d.5 dashboard, charts, legends, KPI cards and accessible
     tables, with built-in tracker names from catalogue keys and a nullable stored
-    name; 2d.6 diary and forms (strict localised decimal input and display, the
-    non-blocking, case-insensitive duplicate-name warning); 2d.7 settings and errors
-    (problem-code mapping, removal of raw-message fallbacks). Each area shrinks the
-    literal-text baseline; it reaches zero by 2d.7.
+    name; 2d.6 diary and forms (strict localised decimal input and display); 2d.7
+    settings and errors (problem-code mapping, removal of raw-message fallbacks). Each
+    area shrank the literal-text baseline; it reached zero at 2d.7 and was deleted.
+    The non-blocking, case-insensitive duplicate-name warning moves to milestone 3,
+    which adds the first UI that names trackers.
   - 2d.8: German flows, axe in en and de, `en-XA` at phone width and 320 px,
     screenshots and the final gate.
 - **Exit criteria:** English and German message catalogs have matching keys/placeholders;
@@ -178,7 +179,9 @@ documentation.
   semantics_.
 - **Exit criteria:** Cigarettes, weight, mood, coffee and custom trackers meet SPEC §17.2;
   tracker management supports create, rename, archive/restore, reorder and dashboard
-  visibility; shared domain aggregation fixtures agree across charts, accessible tables,
+  visibility; naming or renaming a tracker warns, without blocking, when the name matches
+  another tracker or a built-in name in the current language (case-insensitive, decided in
+  milestone 2d); shared domain aggregation fixtures agree across charts, accessible tables,
   reports and exports; localized tracker screens meet SPEC §17.4; tests cover period-count
   overlap, decimal-safe weight, ordinal mood aggregation and immutable tracker type;
   final gate passes.

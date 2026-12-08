@@ -1,14 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { GenericEntrySchema, MutationResultSchema } from '@ownhealth/contracts';
-import {
-  expect,
-  test,
-  type Browser,
-  type BrowserContext,
-  type Locator,
-  type Page,
-} from '@playwright/test';
+import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 
 import {
   closeBrowserTestDb,
@@ -18,6 +11,7 @@ import {
   uniqueBrowserClientIp,
 } from './support/accounts';
 import { choosePreset, hasHorizontalOverflow, setRange, signIn } from './support/ui';
+import { expect, test } from './support/fixtures';
 
 test.afterAll(async () => {
   await closeBrowserTestDb();
@@ -308,7 +302,7 @@ test('retries a lost create response with the same identifier and payload', asyn
       if (requests.length === 2) {
         await route.fulfill({
           status: 403,
-          json: { code: 'forbidden_origin', message: 'The request origin was rejected.' },
+          json: { code: 'forbidden_origin', message: 'Server text that is never shown.' },
         });
         return;
       }
@@ -322,7 +316,9 @@ test('retries a lost create response with the same identifier and payload', asyn
   await page.getByRole('button', { name: 'Save reading' }).click();
   await expect(page.getByRole('button', { name: 'Retry save' })).toBeVisible();
   await page.getByRole('button', { name: 'Retry save' }).click();
-  await expect(page.getByText('The request origin was rejected.')).toBeVisible();
+  // The problem code is shown from the catalogue, never the server's message.
+  await expect(page.getByText('The request origin is not allowed.')).toBeVisible();
+  await expect(page.getByText('Server text that is never shown.')).toHaveCount(0);
   await expect(page.getByLabel('Systolic (mmHg)')).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Retry save' })).toBeVisible();
 

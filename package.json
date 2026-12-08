@@ -12,7 +12,6 @@
   "scripts": {
     "generate": "pnpm --filter @ownhealth/database generate",
     "lint": "eslint . --max-warnings 0",
-    "lint:literal-baseline": "node scripts/literal-ui-baseline.mjs",
     "messages:types": "pnpm --filter @ownhealth/i18n messages:types",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

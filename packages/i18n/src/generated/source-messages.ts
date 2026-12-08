@@ -19,6 +19,7 @@ export interface SourceMessages {
     readonly sessionExpired: "Session expired";
     readonly unavailable: "Unavailable";
     readonly noActiveTrackers: "No active trackers";
+    readonly decimalFormat: "Use the decimal separator of your language, without thousands separators.";
   };
   readonly shell: {
     readonly skipToContent: "Skip to content";
@@ -137,6 +138,17 @@ export interface SourceMessages {
     };
     readonly reconcile: {
       readonly recorded: "{hasZone, select, yes {{time} in {zone}; recorded} other {Recorded}} in {originalZone} (UTC offset {offset} min).";
+      readonly compare: "Check the saved reading and compare it with your entered values before deciding whether they describe the same measurement.";
+      readonly checking: "Checking…";
+      readonly check: "Check saved reading";
+      readonly saved: "Saved reading: {summary}, version {version}.";
+      readonly arm: "Arm: {arm}.";
+      readonly posture: "Posture: {posture}.";
+      readonly note: "{hasNote, select, yes {Saved note: {note}} other {Saved note: none}}";
+      readonly edit: "Edit saved reading";
+      readonly unavailable: "No active saved reading is available for this identifier. It may have been deleted or may not be accessible, so a previous save cannot be ruled out.";
+      readonly startNewHint: "Start a new reading only if these values describe a different measurement; otherwise you could create a duplicate.";
+      readonly startNew: "Start a new reading with these values";
     };
     readonly row: {
       readonly pulse: "{value} bpm";
@@ -163,6 +175,41 @@ export interface SourceMessages {
       readonly bounds: "Optional input bounds: {unitKind, select, seconds {{min} to {max} seconds} unit {{min} to {max} {unit}} other {{min} to {max}}}. Values outside these bounds need confirmation and are never changed.";
       readonly noMinimum: "no minimum";
       readonly noMaximum: "no maximum";
+      readonly precision: "Values are saved exactly, without rounding. Configured display precision: {precision}.";
+      readonly poundsEquivalent: "Enter weight in kg. Equivalent: {pounds} lb (one decimal, half to even).";
+      readonly poundsInvalid: "Enter weight in kg. Enter a valid kg value to see its lb equivalent.";
+    };
+    readonly summary: {
+      readonly bloodPressure: "{systolic}/{diastolic} mmHg{hasPulse, select, yes {, pulse {pulse} bpm} other {}}";
+      readonly value: "{value}{hasUnit, select, yes { {unit}} other {}}";
+      readonly count: "{hasUnit, select, yes {{count} {unit}} other {Count: {count}}}";
+    };
+    readonly form: {
+      readonly measurement: "Measurement";
+      readonly systolic: "Systolic (mmHg)";
+      readonly diastolic: "Diastolic (mmHg)";
+      readonly pulse: "Pulse (bpm, optional)";
+      readonly correctTime: "Correct measurement date and time";
+      readonly time: "Measurement date and time";
+      readonly zoneOriginal: "Time in {zone} (original zone of this entry). {editingTime, select, yes {The correction is saved in this zone.} other {The original time and zone are preserved.}}";
+      readonly zoneDevice: "Time in {zone} (this device).";
+      readonly zoneLoading: "Reading this device’s time zone…";
+      readonly arm: "Arm (optional)";
+      readonly posture: "Posture (optional)";
+      readonly notRecorded: "Not recorded";
+      readonly armLeft: "Left";
+      readonly armRight: "Right";
+      readonly postureSitting: "Sitting";
+      readonly postureStanding: "Standing";
+      readonly postureLying: "Lying";
+      readonly note: "Note (optional)";
+      readonly currentValue: "Current saved value: <value>{summary}</value>, version {version}.";
+      readonly locked: "Inputs are locked so a retry uses the same identifier and unchanged values.";
+      readonly saving: "Saving…";
+      readonly retry: "Retry save";
+      readonly saveChanges: "Save changes";
+      readonly save: "Save reading";
+      readonly cancelEdit: "Cancel edit";
     };
   };
   readonly dashboard: {
@@ -356,6 +403,7 @@ export interface SourceMessages {
     readonly date_range_too_large: "The selected date range exceeds the supported limit.";
     readonly internal_error: "An unexpected error occurred.";
     readonly service_unavailable: "The service is temporarily unavailable.";
+    readonly unknown: "The request could not be completed. Retry.";
   };
   readonly trackers: {
     readonly blood_pressure: {
@@ -395,6 +443,178 @@ export interface SourceMessages {
     };
     readonly s: {
       readonly short: "s";
+    };
+  };
+  readonly diary: {
+    readonly time: {
+      readonly ambiguous: "That local time occurs twice when clocks change. Choose a different time.";
+      readonly nonexistent: "That local time did not occur when clocks changed. Choose a different time.";
+      readonly invalidZone: "The time zone could not be used. Check the time zone in Settings and on this device, then try again.";
+    };
+    readonly sessionExpired: "Your session expired. The entered values are still here; sign in again and retry.";
+    readonly dateRangeTooLarge: "The selected date range is too large.";
+    readonly history: {
+      readonly sessionExpired: "Your session expired. Sign in again in a new tab, then retry.";
+      readonly failed: "History could not be loaded. Retry.";
+      readonly invalid: "History could not be read because the server returned an invalid response.";
+      readonly unreachable: "The server could not be reached. History is not shown as empty.";
+    };
+    readonly archivedReadOnly: "Archived tracker entries are read-only. Restore the tracker before editing or deleting its entries.";
+    readonly trackerUnavailable: "That tracker is not available. Refresh tracker setup.";
+    readonly bloodPressure: {
+      readonly notReady: "Blood-pressure setup is still in progress.";
+      readonly notInitialized: "The blood-pressure tracker is not ready yet. Retry setup.";
+      readonly setupFailed: "Blood-pressure setup failed. Retry.";
+      readonly setupUnreachable: "The server could not be reached. Retry blood-pressure setup.";
+      readonly invalidValues: "Enter whole-number blood-pressure values within the storage limits.";
+    };
+    readonly tracker: {
+      readonly notReady: "Tracker setup is still in progress.";
+      readonly notInitialized: "The tracker is not ready yet. Retry setup.";
+      readonly setupFailed: "Tracker setup failed. Retry.";
+      readonly setupUnreachable: "The server could not be reached. Retry tracker setup.";
+    };
+    readonly validation: {
+      readonly numeric: "Enter a plain decimal with at most six fractional digits and twelve integer digits.";
+      readonly count: "Enter a whole-number count between 0 and 2147483647.";
+      readonly duration: "Enter whole hours, minutes from 0 to 59, and seconds from 0 to 59, totalling at most 2147483647 seconds.";
+    };
+    readonly mutation: {
+      readonly locked: "Another mutation for this reading is pending. Resolve it before continuing.";
+      readonly versionConflict: "This reading changed in another session. Your proposed edit is preserved below.";
+      readonly needsReview: "The save outcome needs review. Check the saved reading before continuing.";
+      readonly saved: "Reading saved.";
+      readonly createSessionExpired: "Your session expired. The entered values are still here.";
+      readonly createFailed: "The reading was not saved. Your entered values are still here.";
+      readonly createUncertain: "The save outcome is uncertain. Retry with the unchanged values.";
+      readonly createUncertainNetwork: "The save outcome is uncertain. Retry with the unchanged values to avoid duplicates.";
+      readonly updated: "Reading updated.";
+      readonly updateConflict: "This reading changed in another session. Your proposed edit is preserved.";
+      readonly updateSessionExpired: "Your session expired. The proposed edit is still here.";
+      readonly updateFailed: "The reading was not updated. Your proposed edit is still here.";
+      readonly updateUnverified: "The server response could not be verified. Reload history before continuing.";
+      readonly updateUncertain: "The update outcome is uncertain. Your proposed edit is preserved; retry safely.";
+      readonly noPendingSave: "There is no pending save to reconcile.";
+      readonly checkFailed: "The saved reading could not be checked. Retry.";
+      readonly checkUnverified: "The saved reading could not be verified. Retry.";
+      readonly checkUnreachable: "The server could not be reached. The pending save is still locked.";
+      readonly reconciledEdit: "Saved reading loaded for editing. Your entered values remain; its measurement time is unchanged unless you correct it.";
+      readonly reconciledNew: "No new reading has been saved. Review the retained values before saving.";
+      readonly deleted: "Reading deleted.";
+      readonly deleteConflict: "This reading changed in another session. Load its current version before retrying.";
+      readonly deleteFailed: "The reading was not deleted. Retry.";
+      readonly deleteUncertain: "The delete outcome is uncertain. Retry the same version; deletion is safe to repeat.";
+    };
+  };
+  readonly history: {
+    readonly loading: "Loading readings…";
+    readonly moreFailed: "More readings could not be loaded";
+    readonly unavailable: "History unavailable";
+    readonly retrying: "Retrying…";
+    readonly retry: "Retry history";
+    readonly partialHint: "The readings below loaded correctly; Retry history loads the next page.";
+    readonly failedHint: "No readings are shown because loading failed; this does not mean your diary is empty.";
+    readonly empty: "No readings in this range";
+    readonly emptyHint: "Choose a longer date range, or use Add reading to record one.";
+    readonly title: "Reading history";
+    readonly subtitle: "Newest measurement first, within the selected date range. Each reading is kept individually.";
+    readonly refresh: "Refresh";
+    readonly tracker: "Tracker";
+    readonly allTrackers: "All trackers";
+    readonly trackerUnavailable: "Tracker unavailable";
+    readonly trackerUnavailableHint: "This entry cannot be displayed. Refresh tracker setup.";
+    readonly loadingMore: "Loading…";
+    readonly loadMore: "Load more";
+  };
+  readonly settings: {
+    readonly subtitle: "Display preferences and optional profile data.";
+    readonly retry: "Retry";
+    readonly retrying: "Retrying…";
+    readonly conflict: {
+      readonly title: "Values changed in another window";
+      readonly useCurrent: "Use current values";
+      readonly apply: "Apply my changes on top";
+      readonly body: "Nothing has been overwritten. Only your changed fields will be applied to the current version.";
+      readonly yours: "Your values";
+      readonly current: "Current values";
+    };
+    readonly timeZone: {
+      readonly label: "Time zone";
+      readonly help: "Dashboards, charts, history and date ranges use this zone for times and calendar days. New entries record this device's zone. Changing it never changes stored entries.";
+      readonly useDevice: "Use this device's zone ({zone})";
+    };
+    readonly units: {
+      readonly title: "Display and units";
+      readonly weightLabel: "Weight unit";
+      readonly weightHelp: "Changes how weight readings are shown. Readings are stored in kilograms.";
+      readonly heightLabel: "Height unit";
+      readonly heightHelp: "Changes how height is entered and shown on this page.";
+      readonly current: "Current units: {source}.";
+      readonly sourceUser: "chosen by you";
+      readonly sourceInferred: "detected";
+      readonly sourceDefault: "default";
+      readonly detect: "Detect from this browser";
+      readonly detected: "Detected: {weight} and {height}. Review and save to apply.";
+      readonly notDetected: "No explicit browser region was found. Units have not changed.";
+      readonly summary: "Weight: {weight}; height: {height}; time zone: {zone}; source: {source}";
+      readonly notSaved: "Settings not saved";
+      readonly save: "Save display and units";
+    };
+    readonly status: {
+      readonly saved: "Saved";
+      readonly currentLoaded: "Current values loaded";
+      readonly unsaved: "Unsaved changes";
+      readonly saving: "Saving…";
+    };
+    readonly error: {
+      readonly sessionExpired: "Your session has expired. Sign in in another tab, then retry.";
+      readonly requestFailed: "The request failed. Your typed values have been kept; retry when ready.";
+      readonly invalidTimeZone: "The server does not recognise this time zone. Nothing was saved; choose another time zone.";
+      readonly conflictUnreadable: "The conflict response could not be read. Retry your save.";
+      readonly unconfirmed: "The save could not be confirmed. Your typed values have been kept. Retry to check the current version.";
+      readonly loadFailed: "Settings could not be loaded. No default units have been substituted.";
+      readonly profileLoadFailed: "Profile could not be loaded. This is not an empty profile.";
+      readonly notLoaded: "Settings have not loaded.";
+    };
+    readonly profile: {
+      readonly title: "Profile";
+      readonly intro: "Optional health data. No calculations are made from these values.";
+      readonly errorsLabel: "Review profile errors";
+      readonly reviewHeight: "Review the height";
+      readonly heightCm: "Height (cm, optional)";
+      readonly heightFeet: "Height (feet, optional)";
+      readonly inches: "Inches (0–11.9)";
+      readonly heightHelp: "Height is stored in centimetres. Inches are shown with one decimal. Leave height empty for Not specified.";
+      readonly sexLabel: "Sex (medical context)";
+      readonly sexHelp: "Never used in calculations. It will appear in a report only when you choose to include it.";
+      readonly sexUnspecified: "Not specified";
+      readonly sexFemale: "Female";
+      readonly sexMale: "Male";
+      readonly sexDiverse: "Diverse";
+      readonly sexPreferNotToSay: "Prefer not to say";
+      readonly notSaved: "Profile not saved";
+      readonly unavailable: "Profile unavailable";
+      readonly save: "Save profile";
+      readonly heightInvalidCm: "Enter a positive height in cm with at most three decimal places.";
+      readonly heightInvalidFeetInches: "Enter whole feet and inches from 0 to 11.9 with at most one decimal place.";
+      readonly heightOutOfRange: "Height must be positive and less than 1000 cm.";
+      readonly reviewPrevious: "Review the height in its previous unit before changing its display.";
+      readonly summary: "Height: {height}; sex: {sex}";
+      readonly heightNone: "Not specified";
+      readonly heightCmValue: "{cm} cm";
+      readonly heightFeetValue: "{feet} ft {inches} in";
+      readonly clearTitle: "Clear profile values?";
+      readonly clearBody: "The selected height or sex will be removed from your profile. Earlier backups may still contain them.";
+      readonly clearConfirm: "Clear values";
+      readonly keepEditing: "Keep editing";
+      readonly unusualTitle: "Save a height outside the input bounds?";
+      readonly unusualBody: "This height is outside the non-clinical input bounds of {min}–{max} cm. It will not be changed.";
+      readonly unusualConfirm: "Save height";
+      readonly unusualCancel: "Review height";
+    };
+    readonly page: {
+      readonly unsavedWarning: "Leaving this page with unsaved edits discards them without a warning.";
+      readonly unavailable: "Settings unavailable";
     };
   };
 }

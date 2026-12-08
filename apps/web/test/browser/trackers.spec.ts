@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 
-import { expect, test } from '@playwright/test';
 import { GenericEntryListResponseSchema, TrackerListResponseSchema } from '@ownhealth/contracts';
 import { formatLocalDateTime } from '@ownhealth/domain';
 
@@ -8,6 +7,7 @@ import { closeBrowserTestDb, createBrowserAccount } from './support/accounts';
 import { newIsolatedContext, signIn } from './support/ui';
 import { archiveTracker, savedEntry, SCALAR_FIXTURES, seedTrackers } from './support/trackers';
 import { seed, utcDaysAgo } from './support/seed';
+import { expect, test } from './support/fixtures';
 
 test.afterAll(closeBrowserTestDb);
 

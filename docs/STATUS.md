@@ -1,12 +1,77 @@
 # Status
 
-Last updated: milestone 2d checkpoints 4–5 (implemented; final gates not yet run).
+Last updated: milestone 2d checkpoints 6–7 (implemented; final gates not yet run).
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
 specification do not imply that a feature exists.
 
 ## Implemented
+
+### Milestone 2d checkpoints 6–7: diary, settings and error messages (ADR 0012)
+
+- 2d.6: the diary reads from the catalogues: entry forms and the reconciliation
+  details, the scalar and blood-pressure adapters, entry summaries, history and its
+  rows, recent readings, the tracker-status and diary notices, validation and the
+  bounds confirmations. `diary-messages.ts` is deleted.
+  - Numeric inputs (weight and custom numeric trackers) parse with
+    `parseLocalizedDecimal` and the language's decimal separator; edit forms prefill
+    in the language's format; the API always receives the canonical dot. Every
+    separator failure shows the generic `common.decimalFormat` message.
+  - Numeric input with surrounding spaces is now rejected, like counts and durations
+    already were.
+- 2d.7: the Settings page reads from the catalogues: the units, language, time-zone
+  and profile forms, the conflict panel, the clear and unusual-height confirmations,
+  and the failure states. The profile height (cm, and inches) uses the same strict
+  localised parsing and prefill; displayed heights use the exact decimal formatter.
+  Invalid feet or inches now show a catalogue message instead of the domain's English
+  `TypeError` text.
+- API problems map to `errors.<code>` through one mapper (`problemKey`, `ui-message.ts`);
+  a code the client does not know maps to `errors.unknown`. The raw-message fallbacks
+  and `isSessionExpiredMessage` are removed; client state keeps message descriptors
+  (key, values, session-expired flag) and components translate them when rendering.
+  `server/i18n/problem-messages.test.ts` renders every `ProblemCode` in English and
+  German without the server's text.
+- Behaviour changes, all deliberate:
+  - the blood-pressure summary in the edit conflict text now includes the pulse;
+  - a failed initial Settings load shows the Settings load-failed message;
+  - a Settings save failing with any other problem code shows that code's message
+    (previously the generic request-failed text).
+- The literal-text baseline is empty and deleted (`literal-ui-string-baseline.json`,
+  `scripts/literal-ui-baseline.mjs`, `pnpm lint:literal-baseline`). The rule has no
+  baseline option and is an error for every file ESLint lints (all `.ts`, `.tsx`,
+  `.js` and `.mjs` files in the repository, tests included), with no exemptions.
+- Browser tests fail on any console error, uncaught page error or hydration warning
+  (`test/browser/support/fixtures.ts`, applied to every context a test opens). The
+  allow-list has one entry: Chromium's "Failed to load resource" lines for the non-2xx
+  and aborted requests that tests provoke on purpose.
+- `german.spec.ts` adds a German weight flow: "72.5" is rejected with the German
+  separator message and nothing is stored; "72,5" is stored as `72.5`; History is
+  German and the edit form prefills "72,5"; Settings (German, axe) switches to lb
+  (159,8 lb on the overview and in the entry hint) and back to kg (72,5) with the
+  stored value unchanged; the profile height rejects "180.5" and stores "180,5" as
+  `180.5`, prefilled as "180,5" after a reload.
+- The non-blocking duplicate tracker-name warning (decision 8) moves to milestone 3:
+  no web screen names or renames trackers yet.
+- `htmlLimitedBots` is recorded in ADR 0012.
+- Catalogue payload: every page serialises the complete catalogue of its language
+  (464 keys). Minified JSON: English 27,676 bytes (8,496 gzip, 7,343 brotli), German
+  31,786 bytes (9,536 gzip, 8,747 brotli).
+- The console guard found one real bug, fixed: the Settings height prefill formatted
+  the converted inches ("7.0") with the canonical-decimal formatter, which throws, so
+  the page failed to render; inches now use the fixed-point formatter. Two tests were
+  updated to the new design without weakening them: the lost-create retry asserts the
+  catalogue text for `forbidden_origin` and that the server's text is absent; the
+  profile-privacy test checks that `/history` does not serialise the `initialProfile`
+  prop (with `/settings` as the positive control), because every page now carries the
+  catalogue, including the profile messages.
+- Verification (not the full gates): `pnpm check` passed (root 20, design tokens 107,
+  contracts 39, domain 158, i18n 38, web 152); `pnpm build` passed;
+  `pnpm test:integration` with `OWNHEALTH_BROWSER_GREP` unset passed: bootstrap 18,
+  database 67, HTTP 120, browser 92 passed and 5 skipped. One earlier full run had an
+  intermittent failure in the forced-colours focus check at phone width (the Tracker
+  select was not focused after Shift+Tab, Tab); it passed when rerun alone and in the
+  following full run.
 
 ### Milestone 2d checkpoints 4–5: shell, dashboard and built-in names (ADR 0012)
 
@@ -41,12 +106,12 @@ specification do not imply that a feature exists.
     on update and is left unchanged.
 - The entry chooser, entry sheet titles, reading and entry rows, and the scalar form
   labels and bounds were extracted where they show tracker names, units or dates.
-- Interim English (extracted in 2d.6/2d.7): `DIARY_MESSAGES` and the kind-adapter
+- Interim English at 2d.5 (extracted since, see 2d.6–2d.7): `DIARY_MESSAGES` and the kind-adapter
   messages, `entrySummary`, the history and recent-readings error messages, the rest
   of `history-view.tsx`, the entry-form reconciliation details, the scalar-form
   precision and weight hints, the tracker-status error and `diary-notice` messages,
   and the Settings page.
-- Literal-text baseline: 145 texts in 5 files (was 387 in 33). Every touched file went
+- Literal-text baseline at 2d.5: 145 texts in 5 files (was 387 in 33; empty and deleted at 2d.7). Every touched file went
   down; the remaining files are `entry-form.tsx` (50, was 54), `history-view.tsx`
   (20, was 21), `scalar-form.tsx` (5, was 12), `settings-page.tsx` (68) and
   `settings/page.tsx` (2).

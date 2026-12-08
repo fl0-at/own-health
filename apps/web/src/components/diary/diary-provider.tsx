@@ -16,6 +16,7 @@ import { usePathname } from 'next/navigation';
 import { useTranslations } from 'use-intl';
 
 import { useFormatters, type Formatters, type Translator } from '../i18n/formatters';
+import type { UiMessage } from '../i18n/ui-message';
 import { unitLabel } from '../i18n/unit-label';
 import { trackerDisplayName } from '../tracker-name';
 
@@ -58,7 +59,6 @@ const DIARY_OPTIONS: DiaryOptions = {
   defaultTracker: { kind: 'blood_pressure', builtinKey: 'blood_pressure' },
 };
 
-export { isSessionExpiredMessage } from './diary-machine';
 export type { DiaryNotice, HistoryError } from './diary-machine';
 
 export type CreateReconciliation =
@@ -101,8 +101,8 @@ interface DiaryContextValue {
   readonly saving: boolean;
   readonly reconciling: boolean;
   readonly formLocked: boolean;
-  readonly error: string | null;
-  readonly success: string | null;
+  readonly error: UiMessage | null;
+  readonly success: UiMessage | null;
 
   readonly entries: readonly BloodPressureEntry[];
   readonly nextCursor: string | null;
@@ -253,6 +253,8 @@ function confirmOptions(
     const { settings } = useSettings();
     return entrySummary(
       entry,
+      t,
+      fmt,
       trackers.find((tracker) => tracker.id === entry.trackerId),
       settings?.weightUnit,
     );
@@ -306,6 +308,7 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
           ),
         randomUUID: () => globalThis.crypto.randomUUID(),
         now: () => new Date().toISOString(),
+        locale: () => text.fmt.locale,
       },
       DIARY_OPTIONS,
     );

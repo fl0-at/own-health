@@ -4,7 +4,6 @@ import {
   GenericEntrySchema,
   GenericVersionConflictSchema,
   MutationResultSchema,
-  ProblemSchema,
   TrackerListResponseSchema,
   type EntryMutation,
   type GenericEntry,
@@ -12,13 +11,28 @@ import {
 } from '@ownhealth/contracts';
 import { formatLocalDateTime, type TrackerKind } from '@ownhealth/domain';
 
+import { problemKey, uiMessage, type MessageKey, type UiMessage } from '../i18n/ui-message';
 import { MutationLockedError, PendingMutations } from './pending-mutations';
-import { DIARY_MESSAGES } from './diary-messages';
 import type { DraftForm, KindAdapter, KindAdapters, KindMessages } from './kind-adapter';
 import { HistoryLoadError, readEntryPage } from './read-entry-page';
 
-export { isSessionExpiredMessage } from './diary-messages';
 export type { DraftForm, KindAdapter, KindAdapters, KindMessages } from './kind-adapter';
+
+type KindUiMessages = { readonly [K in keyof KindMessages]: UiMessage };
+
+const SESSION_EXPIRED_MESSAGES: ReadonlySet<string> = new Set([
+  'createSessionExpired',
+  'updateSessionExpired',
+]);
+
+function uiMessages(messages: KindMessages): KindUiMessages {
+  return Object.fromEntries(
+    (Object.entries(messages) as [string, MessageKey][]).map(([name, key]) => [
+      name,
+      uiMessage(key, undefined, SESSION_EXPIRED_MESSAGES.has(name)),
+    ]),
+  ) as unknown as KindUiMessages;
+}
 
 export type Reconciliation =
   { readonly kind: 'saved'; readonly entry: GenericEntry } | { readonly kind: 'unavailable' };
@@ -29,14 +43,14 @@ export type Reconciliation =
  */
 export interface DiaryNotice {
   readonly tone: 'success' | 'error';
-  readonly message: string;
+  readonly message: UiMessage;
   /** Offer to load the current version after a delete version conflict. */
   readonly offerCurrentVersion?: boolean;
 }
 
 /** Why the entry list could not be loaded. Never shown as an empty list. */
 export interface HistoryError {
-  readonly message: string;
+  readonly message: UiMessage;
   readonly sessionExpired: boolean;
 }
 
@@ -63,6 +77,8 @@ export interface DiaryPorts {
   randomUUID(): string;
   /** The current instant as an ISO string. */
   now(): string;
+  /** The UI language: decimals are typed and prefilled in its format. */
+  locale(): string;
 }
 
 export interface DiaryOptions {
@@ -107,8 +123,8 @@ export interface DiaryState {
   readonly saving: boolean;
   /** Derived: the single draft cannot be edited or replaced. */
   readonly formLocked: boolean;
-  readonly error: string | null;
-  readonly success: string | null;
+  readonly error: UiMessage | null;
+  readonly success: UiMessage | null;
 
   readonly entries: readonly GenericEntry[];
   readonly nextCursor: string | null;
@@ -133,7 +149,7 @@ function withDerived(state: DiaryState): DiaryState {
 export interface DirectResult {
   readonly outcome: 'created' | 'uncertain' | 'rejected' | 'invalid' | 'locked' | 'unavailable';
   readonly entityId: string | null;
-  readonly message: string | null;
+  readonly message: UiMessage | null;
 }
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
@@ -244,8 +260,16 @@ export class DiaryMachine {
       : { draftTrackerId: trackerId, confirmedBoundary: null };
   }
 
-  private get messages(): KindMessages {
-    return this.adapter.messages;
+  private get messages(): KindUiMessages {
+    return uiMessages(this.adapter.messages);
+  }
+
+  private get locale(): string {
+    return this.ports.locale();
+  }
+
+  private invalidValues(adapter: KindAdapter, form: DraftForm): UiMessage {
+    return uiMessage(adapter.invalidValues?.(form, this.locale) ?? adapter.messages.invalidValues);
   }
 
   /** "Now" on this device's clock, empty until the device zone is known. */
@@ -262,30 +286,30 @@ export class DiaryMachine {
     return this.ports.fetch(path, { ...init, credentials: 'same-origin', cache: 'no-store' });
   }
 
-  private problemMessage(value: unknown, messages = this.messages): string | null {
-    const parsed = ProblemSchema.safeParse(value);
-    if (!parsed.success) {
-      return null;
-    }
-    switch (parsed.data.code) {
-      case 'ambiguous_local_time':
-        return DIARY_MESSAGES.ambiguousLocalTime;
-      case 'nonexistent_local_time':
-        return DIARY_MESSAGES.nonexistentLocalTime;
-      case 'invalid_time_zone':
-        return DIARY_MESSAGES.invalidTimeZone;
-      case 'tracker_not_initialized':
+  /** Diary wording for a problem body; other codes use their `errors.*` message. */
+  private problemMessage(value: unknown, messages = this.messages): UiMessage | null {
+    const key = problemKey(value);
+    switch (key) {
+      case null:
+        return null;
+      case 'errors.ambiguous_local_time':
+        return uiMessage('diary.time.ambiguous');
+      case 'errors.nonexistent_local_time':
+        return uiMessage('diary.time.nonexistent');
+      case 'errors.invalid_time_zone':
+        return uiMessage('diary.time.invalidZone');
+      case 'errors.tracker_not_initialized':
         return messages.trackerNotInitialized;
-      case 'unauthenticated':
-        return DIARY_MESSAGES.unauthenticated;
-      case 'version_conflict':
+      case 'errors.unauthenticated':
+        return uiMessage('diary.sessionExpired', undefined, true);
+      case 'errors.version_conflict':
         return messages.versionConflictProblem;
-      case 'entry_id_conflict':
+      case 'errors.entry_id_conflict':
         return messages.needsReview;
-      case 'date_range_too_large':
-        return DIARY_MESSAGES.dateRangeTooLarge;
+      case 'errors.date_range_too_large':
+        return uiMessage('diary.dateRangeTooLarge');
       default:
-        return parsed.data.message;
+        return uiMessage(key);
     }
   }
 
@@ -420,7 +444,9 @@ export class DiaryMachine {
       if (isCurrent()) {
         failHistory({
           message:
-            error instanceof HistoryLoadError ? error.message : DIARY_MESSAGES.historyUnreachable,
+            error instanceof HistoryLoadError
+              ? error.uiMessage
+              : uiMessage('diary.history.unreachable'),
           sessionExpired: error instanceof HistoryLoadError && error.sessionExpired,
         });
       }
@@ -470,7 +496,7 @@ export class DiaryMachine {
   }
 
   // A completed save closes the sheet; its confirmation moves to the page.
-  private completeSave(message: string): void {
+  private completeSave(message: UiMessage): void {
     this.set({ success: null, sheetOpen: false, notice: { tone: 'success', message } });
   }
 
@@ -497,7 +523,7 @@ export class DiaryMachine {
     }
 
     const tracker = this.state.trackers.find((item) => item.id === trackerId);
-    const boundarySignature = this.adapter.boundarySignature(this.state.form, tracker);
+    const boundarySignature = this.adapter.boundarySignature(this.state.form, this.locale, tracker);
     if (boundarySignature !== null && this.state.confirmedBoundary !== boundarySignature) {
       if (
         !(await this.ports.confirm({
@@ -545,9 +571,10 @@ export class DiaryMachine {
       editing.originalTimezone,
       this.sessionIds.get(editing.id) ?? editing.measurementSessionId,
       this.ports.randomUUID(),
+      this.locale,
     );
     if (!proposed) {
-      this.set({ error: this.messages.invalidValues });
+      this.set({ error: this.invalidValues(this.adapter, this.state.form) });
       return;
     }
     const mutation =
@@ -558,7 +585,7 @@ export class DiaryMachine {
       this.set({ draftSaving: false, error: this.messages.locked });
       return;
     }
-    const uncertain = (error: string) => {
+    const uncertain = (error: UiMessage) => {
       this.pending.remember(trackerId, mutation);
       this.set({ updatePending: true, error });
     };
@@ -629,9 +656,10 @@ export class DiaryMachine {
       id,
       this.ports.randomUUID(),
       timeZone,
+      this.locale,
     );
     if (!proposed) {
-      this.set({ error: this.messages.invalidValues });
+      this.set({ error: this.invalidValues(this.adapter, this.state.form) });
       return;
     }
     const mutation = this.pending.get(trackerId, id, 'create') ?? this.confirmedMutation(proposed);
@@ -653,8 +681,7 @@ export class DiaryMachine {
       });
       const body: unknown = await response.json().catch(() => null);
       if (!response.ok) {
-        const parsedProblem = ProblemSchema.safeParse(body);
-        const idConflict = parsedProblem.success && parsedProblem.data.code === 'entry_id_conflict';
+        const idConflict = problemKey(body) === 'errors.entry_id_conflict';
         if (operationId !== null || response.status >= 500 || idConflict) {
           retain({});
         } else {
@@ -786,7 +813,15 @@ export class DiaryMachine {
   /** Asks before replacing unsaved form values; true when there is nothing to lose. */
   private async confirmDiscard(reason: DiscardReason): Promise<boolean> {
     const { form, editing, editingTime } = this.state;
-    if (!this.adapter.isDirty(form, editing, editingTime, editing?.originalTimezone ?? null)) {
+    if (
+      !this.adapter.isDirty(
+        form,
+        editing,
+        editingTime,
+        editing?.originalTimezone ?? null,
+        this.locale,
+      )
+    ) {
       return true;
     }
     return this.ports.confirm({ kind: 'discard', reason, editing });
@@ -812,7 +847,7 @@ export class DiaryMachine {
       conflictCurrent: null,
       confirmedBoundary: null,
       // A correction is read and resolved in the entry's original zone.
-      form: adapter.formForEntry(entry, entry.originalTimezone),
+      form: adapter.formForEntry(entry, entry.originalTimezone, this.locale),
       error: null,
       success: null,
       notice: null,
@@ -840,7 +875,8 @@ export class DiaryMachine {
   async deleteEntry(entry: GenericEntry): Promise<boolean> {
     if (!this.canMutate(entry.trackerId)) return false;
     const trackerId = this.state.trackers.find((item) => item.id === entry.trackerId)?.id;
-    const messages = this.adapterFor(entry.trackerId)?.messages ?? this.messages;
+    const kindMessages = this.adapterFor(entry.trackerId)?.messages;
+    const messages = kindMessages ? uiMessages(kindMessages) : this.messages;
     if (!trackerId) {
       this.set({ notice: { tone: 'error', message: messages.notReady } });
       return false;
@@ -866,7 +902,7 @@ export class DiaryMachine {
       });
       return false;
     }
-    const fail = (message: string) => {
+    const fail = (message: UiMessage) => {
       this.set({ notice: { tone: 'error', message } });
       return false;
     };
@@ -942,7 +978,7 @@ export class DiaryMachine {
       ...this.draftTrackerPatch(conflictCurrent.trackerId),
       editing: conflictCurrent,
       editingTime: false,
-      form: adapter.formForEntry(conflictCurrent, conflictCurrent.originalTimezone),
+      form: adapter.formForEntry(conflictCurrent, conflictCurrent.originalTimezone, this.locale),
       conflictCurrent: null,
       error: null,
       notice: null,
@@ -989,11 +1025,7 @@ export class DiaryMachine {
     const tracker = this.state.trackers.find((item) => item.id === trackerId);
     if (!tracker || tracker.archivedAt !== null) {
       this.set({
-        notice: {
-          tone: 'error',
-          message:
-            'Archived tracker entries are read-only. Restore the tracker before editing or deleting its entries.',
-        },
+        notice: { tone: 'error', message: uiMessage('diary.archivedReadOnly') },
       });
       return false;
     }
@@ -1004,7 +1036,7 @@ export class DiaryMachine {
     if (trackerId !== null && !this.state.trackers.some((tracker) => tracker.id === trackerId)) {
       this.set({
         historyError: {
-          message: 'That tracker is not available. Refresh tracker setup.',
+          message: uiMessage('diary.trackerUnavailable'),
           sessionExpired: false,
         },
       });
@@ -1028,19 +1060,19 @@ export class DiaryMachine {
     if (!deviceTimeZone || !adapter) {
       return { outcome: 'unavailable', entityId: null, message: null };
     }
-    const { messages } = adapter;
+    const messages = uiMessages(adapter.messages);
     const id = entityId ?? this.ports.randomUUID();
     const mutation =
       this.pending.get(trackerId, id, 'create') ??
-      adapter.createMutation(form, id, this.ports.randomUUID(), deviceTimeZone);
+      adapter.createMutation(form, id, this.ports.randomUUID(), deviceTimeZone, this.locale);
     if (!mutation) {
-      return { outcome: 'invalid', entityId: null, message: messages.invalidValues };
+      return { outcome: 'invalid', entityId: null, message: this.invalidValues(adapter, form) };
     }
     const release = this.acquire(trackerId, mutation);
     if (!release) {
       return { outcome: 'locked', entityId: id, message: messages.locked };
     }
-    const uncertain = (message: string): DirectResult => {
+    const uncertain = (message: UiMessage): DirectResult => {
       this.pending.remember(trackerId, mutation);
       return { outcome: 'uncertain', entityId: id, message };
     };

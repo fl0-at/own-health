@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import type { Browser, BrowserContext, Page } from '@playwright/test';
 
 import {
   closeBrowserTestDb,
@@ -8,6 +8,7 @@ import {
   uniqueBrowserClientIp,
   type BrowserAccount,
 } from './support/accounts';
+import { expect, test } from './support/fixtures';
 
 test.afterAll(async () => {
   await closeBrowserTestDb();

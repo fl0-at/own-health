@@ -7,7 +7,7 @@ import { useFormatters } from '../i18n/formatters';
 import { useDiary } from './diary-provider';
 import { EntryForm } from './entry-form';
 import styles from './scalar-form.module.css';
-import { kilogramsToPounds, parseDecimal } from '@ownhealth/domain';
+import { kilogramsToPounds, parseLocalizedDecimal } from '@ownhealth/domain';
 import { useSettings } from '../settings/settings-provider';
 
 function ScalarFields() {
@@ -20,7 +20,7 @@ function ScalarFields() {
   const weight = tracker.builtinKey === 'weight';
   const name = trackerDisplayName(tracker, t);
   const unit = tracker.unit ? unitLabel(tracker.unit, t) : null;
-  const parsed = parseDecimal(form.value);
+  const parsed = parseLocalizedDecimal(form.value, fmt.locale);
   const field = (
     name: 'value' | 'hours' | 'minutes' | 'seconds',
     label: string,
@@ -66,16 +66,16 @@ function ScalarFields() {
       )}
       {tracker.kind === 'numeric' ? (
         <p className={`field-hint ${styles.hint ?? ''}`}>
-          Values are saved exactly, without rounding. Configured display precision:{' '}
-          {tracker.displayPrecision ?? 6}.
+          {t('entry.scalar.precision', { precision: fmt.count(tracker.displayPrecision ?? 6) })}
         </p>
       ) : null}
       {weight && settings?.weightUnit === 'lb' ? (
         <p role="status" className={`field-hint ${styles.hint ?? ''}`}>
-          Enter weight in kg.{' '}
           {parsed.ok
-            ? `Equivalent: ${kilogramsToPounds(parsed.value)} lb (one decimal, half to even).`
-            : 'Enter a valid kg value to see its lb equivalent.'}
+            ? t('entry.scalar.poundsEquivalent', {
+                pounds: fmt.decimal(kilogramsToPounds(parsed.value)),
+              })
+            : t('entry.scalar.poundsInvalid')}
         </p>
       ) : null}
       {tracker.inputMin !== null || tracker.inputMax !== null ? (

@@ -1,7 +1,8 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 
 import { closeBrowserTestDb, createBrowserAccount, type BrowserAccount } from './support/accounts';
 import { hasHorizontalOverflow, newIsolatedContext, signIn } from './support/ui';
+import { expect, test } from './support/fixtures';
 
 const DESKTOP = { width: 1440, height: 900 } as const;
 const PHONE = { width: 390, height: 844 } as const;

@@ -8,7 +8,6 @@
 //
 // eslint-config-next is not used: it bundles plugins that do not support
 // ESLint 10 yet. The Next.js and React Hooks plugins are configured directly.
-import { readFileSync } from 'node:fs';
 
 import js from '@eslint/js';
 import nextPlugin from '@next/eslint-plugin-next';
@@ -17,12 +16,6 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 import noLiteralUiString, { UNTRANSLATED } from './eslint-rules/no-literal-ui-string.mjs';
-
-// Literal UI text that predates localisation (docs/adr/0012). Regenerate with
-// `pnpm lint:literal-baseline`; the counts may only go down.
-const LITERAL_UI_BASELINE = JSON.parse(
-  readFileSync(new URL('./eslint-rules/literal-ui-string-baseline.json', import.meta.url), 'utf8'),
-);
 
 const NO_OPT_IN_CACHING = {
   selector: 'ExpressionStatement[directive=/^use cache/]',
@@ -179,15 +172,11 @@ export default tseslint.config(
     },
   },
   {
-    // User-visible text comes from the message catalogues (docs/adr/0012).
-    files: ['apps/web/src/**/*.tsx'],
-    ignores: ['apps/web/src/**/*.test.tsx'],
+    // User-visible text comes from the message catalogues (docs/adr/0012). No exemptions.
+    files: ['**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
     plugins: { ownhealth: { rules: { 'no-literal-ui-string': noLiteralUiString } } },
     rules: {
-      'ownhealth/no-literal-ui-string': [
-        'error',
-        { allow: UNTRANSLATED, baseline: LITERAL_UI_BASELINE },
-      ],
+      'ownhealth/no-literal-ui-string': ['error', { allow: UNTRANSLATED }],
     },
   },
   {

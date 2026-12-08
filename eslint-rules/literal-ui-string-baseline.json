@@ -1,7 +1,0 @@
-{
-  "apps/web/src/app/(app)/settings/page.tsx": 2,
-  "apps/web/src/components/diary/entry-form.tsx": 50,
-  "apps/web/src/components/diary/history-view.tsx": 20,
-  "apps/web/src/components/diary/scalar-form.tsx": 5,
-  "apps/web/src/components/settings/settings-page.tsx": 68
-}

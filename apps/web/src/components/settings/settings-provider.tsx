@@ -5,11 +5,12 @@ import { createContext, useContext, useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 
 import type { Loaded } from '@/settings-data';
+import { uiMessage, type UiMessage } from '../i18n/ui-message';
 import { readResource, ResourceFailure } from './resource';
 
 const SettingsContext = createContext<{
   settings: Settings | null;
-  error: string | null;
+  error: UiMessage | null;
   expired: boolean;
   loading: boolean;
   visit: number;
@@ -34,7 +35,9 @@ export function SettingsProvider({
     });
   }
   const [settings, setSettings] = useState(initial.value);
-  const [error, setError] = useState(initial.error);
+  const [error, setError] = useState<UiMessage | null>(() =>
+    initial.failed ? uiMessage('settings.error.loadFailed') : null,
+  );
   const [expired, setExpired] = useState(false);
   const [loading, setLoading] = useState(false);
   const update = (value: Settings) => {
@@ -47,7 +50,7 @@ export function SettingsProvider({
     try {
       update(await readResource('/api/v1/settings', SettingsSchema));
     } catch (error) {
-      setError('Settings could not be loaded. No default units have been substituted.');
+      setError(uiMessage('settings.error.loadFailed'));
       setExpired(error instanceof ResourceFailure && error.expired);
     } finally {
       setLoading(false);
