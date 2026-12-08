@@ -319,13 +319,23 @@ for (const signal of Object.keys(SIGNAL_EXIT_CODES)) {
 }
 
 async function main() {
-  if (Object.hasOwn(process.env, 'OWNHEALTH_BROWSER_GREP')) {
-    process.stderr.write(
-      '\n!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n' +
-        'WARNING: OWNHEALTH_BROWSER_GREP is set. This is NOT full browser verification.\n' +
-        'Unset it before the final gate; pnpm verify rejects browser selectors.\n' +
-        '!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n',
-    );
+  const browserArgs = [];
+  for (const variable of ['OWNHEALTH_BROWSER_GREP', 'OWNHEALTH_BROWSER_REPEAT']) {
+    if (Object.hasOwn(process.env, variable)) {
+      process.stderr.write(
+        '\n!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n' +
+          `WARNING: ${variable} is set. This is NOT full browser verification.\n` +
+          'Unset it before the final gate; pnpm verify rejects browser overrides.\n' +
+          '!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n',
+      );
+    }
+  }
+  if (Object.hasOwn(process.env, 'OWNHEALTH_BROWSER_REPEAT')) {
+    const repeat = process.env.OWNHEALTH_BROWSER_REPEAT;
+    if (!/^[1-9]\d*$/.test(repeat) || !Number.isSafeInteger(Number(repeat))) {
+      throw new Error('OWNHEALTH_BROWSER_REPEAT must be a positive safe integer.');
+    }
+    browserArgs.push('--repeat-each', repeat);
   }
   assertCurrentProductionBuild();
   const port = await freePort();
@@ -468,7 +478,7 @@ async function main() {
     );
     const browserResult = await run(
       process.execPath,
-      [path.join(webDir, 'node_modules', '@playwright', 'test', 'cli.js'), 'test'],
+      [path.join(webDir, 'node_modules', '@playwright', 'test', 'cli.js'), 'test', ...browserArgs],
       { cwd: webDir, env: browserEnv },
     );
     if (browserResult.code !== 0) {

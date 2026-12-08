@@ -8,6 +8,37 @@ specification do not imply that a feature exists.
 
 ## Implemented
 
+### PR #5 browser timeout follow-up
+
+- Audited the German weight test and its called helpers (`signInGerman`,
+  `newIsolatedContext`, `applySettingsTimeZone`, the account helpers and console
+  fixture). The only `waitForResponse`/`waitForRequest`/`waitForURL`/`waitForFunction`
+  was `german.spec.ts:182` (before this change): it was registered **before** the
+  reload at line 185, not after. No late-registered wait was found. The CI log only
+  identifies the 120-second timeout and context cleanup, so the exact stalled
+  operation cannot be established without the missing trace.
+- Replaced that response-header event with an assertion that the German weight
+  overview link is visible. The overview loads only after the diary has applied its
+  tracker directory; receiving response headers alone does not establish that the
+  chooser is ready.
+- `OWNHEALTH_BROWSER_REPEAT` passes a positive safe integer to Playwright's
+  `--repeat-each` through the integration runner. Like `OWNHEALTH_BROWSER_GREP`, a set
+  value (including empty) prints a partial-verification warning and is refused by
+  `pnpm verify`. Invalid repeat counts fail before any resources start.
+- CI uploads `apps/web/test-results` on failure, including retained Playwright traces,
+  with seven-day retention and a release-labelled commit-SHA pin.
+- Verification (2026-12-08, Windows, existing current production build):
+  - `OWNHEALTH_BROWSER_GREP='German weight entry, strict decimal comma, settings and exact unit conversion$'`
+    and `OWNHEALTH_BROWSER_REPEAT=20`, through `pnpm test:integration`: **20/20 browser
+    repetitions passed**, no retries (2.5 minutes; individual tests 5.1–5.9 seconds).
+    Bootstrap 18, PostgreSQL 67 and HTTP 120 also passed; throwaway resources were removed.
+    An initial grep with a leading `^` selected no tests because Playwright matches
+    the file-qualified title; that run failed and is not counted as verification.
+  - `pnpm check` passed: lint, formatting, typecheck, boundaries, 22 root checks and
+    unit suites (design tokens 107, contracts 39, domain 158, i18n 38, web 152).
+  - Full browser, Compose and restore gates were not run for this follow-up.
+    No commit was made.
+
 ### Milestone 2d checkpoints 6–7: diary, settings and error messages (ADR 0012)
 
 - 2d.6: the diary reads from the catalogues: entry forms and the reconciliation
@@ -913,6 +944,10 @@ the new milestone folder.
 For focused browser runs through `pnpm test:integration`, the optional
 `OWNHEALTH_BROWSER_GREP` regular expression selects browser test titles; database and
 HTTP suites still run in full. Leaving it unset runs every browser test.
+`OWNHEALTH_BROWSER_REPEAT` is an optional positive safe integer mapped to Playwright's
+`--repeat-each` (for example, `20` with a focused grep to check a race).
+Unset both overrides before final verification; `pnpm verify` refuses either one,
+including an empty value.
 Compose and restore remain scheduled after checkpoint 4 and were not run here.
 No commit or deployment was performed.
 

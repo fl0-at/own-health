@@ -178,12 +178,9 @@ test('German weight entry, strict decimal comma, settings and exact unit convers
         entry.data.kind === 'numeric' ? entry.data.values.value : null,
       );
     };
-    // The diary loads its tracker directory after mount; the chooser needs both trackers.
-    const directory = page.waitForResponse(
-      (response) => new URL(response.url()).pathname === '/api/v1/trackers' && response.ok(),
-    );
+    // The overview loads only after the diary has applied its tracker directory.
     await page.reload();
-    await directory;
+    await expect(page.getByRole('link', { name: 'Gewicht anzeigen', exact: true })).toBeVisible();
 
     const openWeightForm = async () => {
       await page.getByRole('button', { name: 'Messwert hinzufügen', exact: true }).click();
