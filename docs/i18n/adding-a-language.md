@@ -47,6 +47,8 @@ the login picker and in Settings once the server starts with a valid catalogue.
 
    They fail on missing or extra keys, ICU syntax, placeholder differences, missing or
    unused plural categories, a missing glossary, or the tag appearing in source code.
+   `pnpm test:integration` also renders the login page and the dashboard in the new
+   language (`test/browser/catalogues.spec.ts` loops over every catalogue on disk).
 
 7. Have a native speaker review the catalogue and glossary. Check the main screens at
    320 px; translated text is often longer.

@@ -11,7 +11,14 @@ import type { Page } from '@playwright/test';
 import { closeBrowserTestDb, createBrowserAccount, type BrowserAccount } from './support/accounts';
 import { seed, utcDaysAgo } from './support/seed';
 import { seedTrackers } from './support/trackers';
-import { applySettingsTimeZone, hasHorizontalOverflow, newIsolatedContext } from './support/ui';
+import { setUiLanguageCookie, uiLanguage } from './support/i18n';
+import { unitsForm } from './support/settings';
+import {
+  applySettingsTimeZone,
+  hasHorizontalOverflow,
+  newIsolatedContext,
+  signIn,
+} from './support/ui';
 import { expect, test } from './support/fixtures';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -60,6 +67,42 @@ test('German login page, API error mapping and reflow', async ({ browser }) => {
 
     await page.setViewportSize({ width: 320, height: 800 });
     expect(await hasHorizontalOverflow(page)).toBe(false);
+  } finally {
+    await context.close();
+  }
+});
+
+test('saving units or the zone keeps German picked on the login page of an English browser', async ({
+  browser,
+}) => {
+  const german = uiLanguage('de');
+  const account = await createBrowserAccount('de-cookie-kept');
+  // An en-US browser: the account language stays "browser language", the cookie decides.
+  const context = await newIsolatedContext(browser, { timeZone: 'UTC' });
+  await setUiLanguageCookie(context, german);
+  const page = await context.newPage();
+  try {
+    await signIn(page, account, {}, german);
+    await page
+      .getByRole('link', { name: german.text('nav.settings'), exact: true })
+      .filter({ visible: true })
+      .click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: german.text('nav.settings') }),
+    ).toBeVisible();
+    const units = unitsForm(page, german);
+    await units
+      .getByLabel(german.text('settings.timeZone.label'), { exact: true })
+      .selectOption('Asia/Tokyo');
+    await units.getByRole('button', { name: german.text('settings.units.save') }).click();
+    await expect(
+      units.getByRole('status').filter({ hasText: german.text('settings.status.saved') }),
+    ).toBeVisible();
+    expect(
+      (await context.cookies()).find((cookie) => cookie.name === 'ownhealth-locale')?.value,
+    ).toBe('de');
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de');
   } finally {
     await context.close();
   }
@@ -125,7 +168,7 @@ test('German shell, overview and blood-pressure dashboard', async ({ browser }) 
     // Deletion lives in History; its row actions and ConfirmDialog are already German.
     await nav.getByRole('link', { name: 'Verlauf', exact: true }).click();
     const row = page.getByRole('listitem').filter({ hasText: '130/84' });
-    await row.getByRole('button', { name: /^Löschen\s*: Messwert 130\/84 mmHg vom / }).click();
+    await row.getByRole('button', { name: /^Löschen \(Messwert 130\/84 mmHg vom / }).click();
     const confirm = page.getByRole('alertdialog', { name: 'Diesen Messwert löschen?' });
     await expect(confirm).toContainText('Das Löschen kann nicht rückgängig gemacht werden.');
     await confirm.getByRole('button', { name: 'Messwert behalten' }).click();
@@ -218,7 +261,7 @@ test('German weight entry, strict decimal comma, settings and exact unit convers
       page.getByText('72,5 kg', { exact: true }).filter({ visible: true }),
     ).toBeVisible();
     await page
-      .getByRole('button', { name: /^Bearbeiten\s*: Messwert Gewicht, 72,5 kg vom / })
+      .getByRole('button', { name: /^Bearbeiten \(Messwert Gewicht, 72,5 kg vom / })
       .click();
     form = page.getByRole('dialog', { name: 'Messwert bearbeiten' });
     await expect(form.getByLabel('Gewicht (kg)')).toHaveValue('72,5');

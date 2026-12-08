@@ -56,6 +56,9 @@ export default defineConfig({
       NODE_ENV: 'production',
       NEXT_TELEMETRY_DISABLED: '1',
       OWNHEALTH_ORIGIN: baseURL,
+      // The pseudo-locale en-XA for the reflow walk. This is the regular (non-image) build;
+      // the container image refuses the flag (src/test-locales.ts).
+      OWNHEALTH_TEST_LOCALES: '1',
     },
     reuseExistingServer: false,
     timeout: 120_000,

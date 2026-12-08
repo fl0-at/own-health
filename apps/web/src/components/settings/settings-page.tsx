@@ -342,10 +342,11 @@ function UnitsForm({
       setDraft(value);
       setLanguage(languageChoice(value));
       setDetection(null);
-      // The account choice also applies to this device's signed-out pages.
-      if (value.localeSource !== 'inferred') writeLocaleCookie(languageChoice(value) || null);
       if (languageChoice(value) !== appliedLanguage.current) {
         appliedLanguage.current = languageChoice(value);
+        // A changed account choice also applies to this device's signed-out pages; saving
+        // only units or the zone leaves a language picked on the login page alone.
+        if (value.localeSource !== 'inferred') writeLocaleCookie(languageChoice(value) || null);
         router.refresh();
       }
     },
@@ -537,9 +538,9 @@ type HeightRead =
   | { readonly ok: true; readonly cm: string | null }
   | { readonly ok: false; readonly error: MessageKey };
 
-/** Reads a typed decimal strictly: the language's separator, no padding or grouping. */
+/** Reads a typed decimal strictly: the language's separator, no grouping or inner spaces. */
 function readDecimal(text: string, locale: string, invalid: MessageKey) {
-  const parsed = text !== '' && text === text.trim() ? parseLocalizedDecimal(text, locale) : null;
+  const parsed = text !== '' ? parseLocalizedDecimal(text, locale) : null;
   if (parsed?.ok) return { ok: true as const, value: parsed.value };
   return {
     ok: false as const,
@@ -547,8 +548,15 @@ function readDecimal(text: string, locale: string, invalid: MessageKey) {
   };
 }
 
-function readHeight(draft: HeightDraft, locale: string): HeightRead {
-  if (draft.preservedCm !== undefined) return { ok: true, cm: draft.preservedCm };
+function readHeight(typed: HeightDraft, locale: string): HeightRead {
+  if (typed.preservedCm !== undefined) return { ok: true, cm: typed.preservedCm };
+  // Surrounding spaces are ignored; spaces inside a number are still rejected.
+  const draft = {
+    ...typed,
+    cm: typed.cm.trim(),
+    feet: typed.feet.trim(),
+    inches: typed.inches.trim(),
+  };
   const outOfRange = { ok: false, error: 'settings.profile.heightOutOfRange' } as const;
   if (draft.unit === 'cm') {
     if (draft.cm === '') return { ok: true, cm: null };

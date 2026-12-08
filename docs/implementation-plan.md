@@ -164,8 +164,10 @@ documentation.
     area shrank the literal-text baseline; it reached zero at 2d.7 and was deleted.
     The non-blocking, case-insensitive duplicate-name warning moves to milestone 3,
     which adds the first UI that names trackers.
-  - 2d.8: German flows, axe in en and de, `en-XA` at phone width and 320 px,
-    screenshots and the final gate.
+  - 2d.8: German catalogue review, the state walk in en and de (both themes, desktop,
+    phone, 320 px), `en-XA` at phone width and 320 px, a smoke loop over every
+    catalogue on disk, review screenshots and the final gates. Milestone 2d is
+    finished ([STATUS](STATUS.md)).
 - **Exit criteria:** English and German message catalogs have matching keys/placeholders;
   locale selection, strict localized decimal parsing, error-code mapping and German
   browser smoke/accessibility coverage meet SPEC §17.4 for existing screens; final gate

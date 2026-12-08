@@ -1,12 +1,90 @@
 # Status
 
-Last updated: milestone 2d checkpoints 6–7 (implemented; final gates not yet run).
+Last updated: milestone 2d checkpoint 2d.8 (milestone 2d finished; final gates run).
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
 specification do not imply that a feature exists.
 
 ## Implemented
+
+### Milestone 2d checkpoint 2d.8: German review, language walks and final gates (ADR 0012)
+
+Milestone 2d is finished: every web UI string is in the catalogues, and English and
+German are shipped.
+
+- German catalogue reviewed against `packages/i18n/glossary/de.md`, which was extended:
+  - "du" only where the user is addressed;
+  - otherwise neutral wording ("Bitte … eingeben", "Die Eingaben bleiben erhalten");
+  - "Messwert" replaces "Messung";
+  - "Eintrag/Einträge" counts scalar entries;
+  - "Übersicht" names the dashboard;
+  - "das bedeutet nicht, dass … leer ist" for failed loads;
+  - one "Wird wiederholt…" for retries.
+- The row actions read "Bearbeiten (Messwert …)" and "Löschen (Messwert …)". The
+  visually hidden part is positioned, so Chromium inserted a space before it, and the
+  accessible name was "Löschen : Messwert …". Parentheses read correctly with that
+  space.
+- Items open for review:
+  - `common.decimalFormat` ("deiner Sprache");
+  - the first person in `settings.conflict.apply`/`yours` next to "du";
+  - `sexPreferNotToSay`;
+  - literal numbers inside messages.
+- Numeric input ignores leading and trailing whitespace (decimals, counts, durations,
+  blood pressure and the Settings height fields). A space inside a number ("72 ,5",
+  "1 0") is still rejected. Unit tests in `locale-decimal.test.ts`,
+  `scalar-adapter.test.ts` and `diary-machine.test.ts` cover both.
+- Bug fixed: Settings rewrote or deleted the locale cookie after every successful
+  save. A default-language account that picked German on the login page therefore
+  lost German after saving units or the zone. The cookie is now written only when the
+  saved language choice changes (as ADR 0012 already said). New German browser test:
+  "saving units or the zone keeps German picked on the login page of an English
+  browser".
+- Bug fixed: in long languages the phone header could shrink the date range together
+  with the zone name. The range now keeps its width (`flex-shrink: 0`) and only the
+  zone name is shortened, as the shell design specifies.
+- Browser tests (Playwright runs with `OWNHEALTH_TEST_LOCALES=1` for `en-XA`):
+  - The full state walk (`test/browser/support/walk.ts`) runs in English and German in
+    both themes at desktop, phone and 320 px, with axe on every state. Expected texts
+    come from the catalogue of the language under test (`support/i18n.ts`).
+  - `en-XA` runs the walk at phone width and 320 px in the light theme. It checks
+    reflow, no horizontal scroll and no truncated text. The zone name is exempt,
+    because the shell design shortens it with an ellipsis.
+  - `catalogues.spec.ts` renders the login page and the empty dashboard in every
+    catalogue in `packages/i18n/catalogues`. A new language is covered without
+    editing a test.
+  - `language-screenshots.spec.ts` (only with `OWNHEALTH_SCREENSHOTS`) saves the walk
+    as PNGs for manual review, not as pixel baselines:
+    - German at desktop and phone in both themes;
+    - `en-XA` at phone width and 320 px.
+
+    Captured under `apps/web/screenshots/milestone-2d/languages/` (git-ignored): six
+    runs of 81 pages.
+- Observations for review in the `en-XA` screenshots, not failures:
+  - at 320 px the zone chip shortens to its first characters;
+  - "Add reading" wraps to two lines in the bottom navigation.
+- Known intermittent: the forced-colours focus check at phone width (the Tracker
+  select was not focused after Shift+Tab, Tab). It was seen once in 2d.7 and passed on
+  rerun. The German weight test race (a late wait after a reload) was fixed in the
+  PR #5 follow-up below.
+- Verification for 2d.8 (2026-12-08, Windows, Docker Desktop; run one after another
+  with `OWNHEALTH_BROWSER_GREP`, `OWNHEALTH_BROWSER_REPEAT` and `OWNHEALTH_SCREENSHOTS`
+  unset; no commit):
+  - `pnpm check` passed: 22 root checks; unit tests: design tokens 107, contracts 39,
+    domain 162, i18n 38, web 154.
+  - `pnpm verify` passed:
+    - the same checks and unit tests;
+    - the build;
+    - the bundle check (28 files, 22 markers);
+    - no schema drift;
+    - bootstrap 18, PostgreSQL 67, HTTP 120;
+    - browser 105 passed and 11 skipped (screenshot captures without
+      `OWNHEALTH_SCREENSHOTS`), with no retries needed, in 20.3 minutes.
+  - `pnpm test:compose`: 51 of 51 checks passed. These include the German login page
+    from the built image and the web container not enabling the test locales.
+  - `pnpm test:restore`: the drill passed all 12 stages, including its intentional
+    negative probes. No smoke or drill containers, volumes, networks or images were
+    left behind.
 
 ### PR #5 browser timeout follow-up
 
@@ -49,8 +127,8 @@ specification do not imply that a feature exists.
     `parseLocalizedDecimal` and the language's decimal separator; edit forms prefill
     in the language's format; the API always receives the canonical dot. Every
     separator failure shows the generic `common.decimalFormat` message.
-  - Numeric input with surrounding spaces is now rejected, like counts and durations
-    already were.
+  - Numeric input with surrounding spaces was rejected here, like counts and
+    durations; 2d.8 replaces this by trimming (see the 2d.8 entry).
 - 2d.7: the Settings page reads from the catalogues: the units, language, time-zone
   and profile forms, the conflict panel, the clear and unusual-height confirmations,
   and the failure states. The profile height (cm, and inches) uses the same strict
@@ -239,8 +317,7 @@ Implemented without string extraction. Most UI text is still English literals.
   - SPEC §17.3, §17.4 and §17.7;
   - design-system copy guidelines;
   - [adding a language](i18n/adding-a-language.md).
-- Remaining: 2d.6–2d.8 ([implementation plan](implementation-plan.md)); 2d.4 and 2d.5
-  are described above.
+- 2d.4–2d.8 are described above; milestone 2d is finished.
 - Verification (2026-12-08, Windows, Node 26.12, Docker Desktop; no commit):
   - `pnpm check` passed. It ran lint, formatting, typecheck and boundaries, then 23 root
     `node --test` checks and 461 unit tests: 107 design tokens, 39 contracts,
@@ -1063,7 +1140,7 @@ verification gates.
 
 ## Known limitations of what is implemented
 
-- Until string extraction (milestone 2d.6–2d.7) is done, the German diary forms, history, Settings and diary error messages are still partly English. The shell, login, dashboard and tracker views are translated.
+- Measurements, time-zone names and user-entered tracker names are shown as stored and are not translated. Date and number formats follow the language only (no regional or 24-hour setting).
 - A page request with an invalid session cookie is answered with status `200` and an
   in-response redirect, not an HTTP redirect (ADR 0004). No protected content is sent.
 - Session tokens are stored unhashed in the database (ADR 0003).

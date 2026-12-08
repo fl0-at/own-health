@@ -1,10 +1,10 @@
 # ADR 0012: Locale preference and message catalogues
 
-Status: accepted (2026-12-08). Milestone 2d checkpoints 1–5 are implemented: the
+Status: accepted (2026-12-08). Milestone 2d is finished (checkpoints 2d.1–2d.8): the
 catalogue package, the checks, the locale setting and the language controls (2d.1–2d.3),
-the shell, login and shared states (2d.4), and the dashboard, charts and built-in
-tracker names (2d.5). The diary forms, Settings, error mapping and the final German
-browser coverage follow in checkpoints 2d.6–2d.8 ([STATUS](../STATUS.md)).
+the shell, login and shared states (2d.4), the dashboard, charts and built-in tracker
+names (2d.5), the diary forms, Settings and error mapping (2d.6–2d.7), and the German
+review, language walks and final gates (2d.8) ([STATUS](../STATUS.md)).
 
 ## Context
 
@@ -133,7 +133,9 @@ The messages stay in the same ICU format, so a switch changes only the wiring.
   shows one generic message: "use the decimal separator of your language, no thousands
   separators" (`common.decimalFormat`). Diary entry forms (numeric weight and custom
   trackers) and the Settings height fields use it, and edit forms prefill in the
-  language's format. Surrounding spaces are rejected like other malformed input.
+  language's format. Leading and trailing whitespace is ignored in every numeric field
+  (decimals, counts, durations and the height fields); a space inside a number
+  ("72 ,5", "1 0") is still rejected.
 - Display uses `formatExactDecimal`, which formats the integer part through
   `Intl.NumberFormat` on a `BigInt`. Stored values never pass through floats.
   `decimalPluralCategory` selects plural forms from the exact displayed value.
@@ -207,3 +209,11 @@ a page title ever needs slow data.
   catalogue-only language, test-locale refusal, plural test locale through use-intl);
   settings unit and integration tests; the ESLint rule tests; and the Compose smoke
   check of the German login page from the built image.
+- Browser tests run the web server with `OWNHEALTH_TEST_LOCALES=1` (never the image):
+  - the full state walk with axe runs in English and German, both themes, at desktop,
+    phone and 320 px;
+  - `en-XA` runs at phone width and 320 px, checking reflow and truncation;
+  - a smoke loop renders the login page and the dashboard in every catalogue on disk;
+  - German and `en-XA` review screenshots are captured with `OWNHEALTH_SCREENSHOTS`.
+    Expected texts are read from the catalogue of the language under test. Existing
+    English tests pin the browser to `en-US`.

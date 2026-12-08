@@ -1,5 +1,8 @@
 .root {
   position: relative;
+  /* Beside the zone chip, the range keeps its width and the zone name is shortened. */
+  flex-shrink: 0;
+  max-width: 100%;
   min-width: 0;
 }
 

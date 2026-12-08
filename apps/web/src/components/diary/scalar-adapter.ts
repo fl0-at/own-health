@@ -22,8 +22,9 @@ export interface ScalarFormValues {
 }
 
 function integer(input: string, maximum = 2_147_483_647): number | null {
-  if (!/^\d+$/.test(input)) return null;
-  const value = Number(input);
+  const text = input.trim();
+  if (!/^\d+$/.test(text)) return null;
+  const value = Number(text);
   return Number.isSafeInteger(value) && value <= maximum ? value : null;
 }
 
@@ -34,10 +35,9 @@ function dataFor(
 ): GenericEntry['data'] | null {
   switch (kind) {
     case 'numeric': {
-      // Like counts and durations, the field must hold only the number, without padding.
-      const parsed =
-        form.value === form.value.trim() ? parseLocalizedDecimal(form.value, locale) : null;
-      return parsed?.ok ? { kind, schemaVersion: 1, values: { value: parsed.value } } : null;
+      // Surrounding spaces are ignored; spaces inside the number are rejected.
+      const parsed = parseLocalizedDecimal(form.value, locale);
+      return parsed.ok ? { kind, schemaVersion: 1, values: { value: parsed.value } } : null;
     }
     case 'count': {
       const count = integer(form.value);

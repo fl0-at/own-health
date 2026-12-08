@@ -36,9 +36,32 @@ describe('scalar form adapters', () => {
     expect(
       numericAdapter.boundarySignature(form, 'en', { ...tracker, inputMin: null, inputMax: null }),
     ).toBeNull();
-    for (const value of ['NaN', 'Infinity', '1e2', '', ' 2', '1.1234567']) {
+    for (const value of ['NaN', 'Infinity', '1e2', '', ' ', '1 2', '1.1234567']) {
       expect(numericAdapter.createMutation({ ...form, value }, id, id, 'UTC', 'en')).toBeNull();
     }
+  });
+
+  it('ignores surrounding spaces but rejects spaces inside a number', () => {
+    expect(
+      numericAdapter.createMutation({ ...form, value: ' 72,5\t' }, id, id, 'UTC', 'de'),
+    ).toMatchObject({ payload: { data: { values: { value: '72.5' } } } });
+    expect(
+      numericAdapter.createMutation({ ...form, value: '72 ,5' }, id, id, 'UTC', 'de'),
+    ).toBeNull();
+    expect(numericAdapter.invalidValues?.({ ...form, value: '72 ,5' }, 'de')).toBe(
+      'common.decimalFormat',
+    );
+    expect(
+      countAdapter.createMutation({ ...form, value: ' 3 ' }, id, id, 'UTC', 'en'),
+    ).toMatchObject({ payload: { data: { values: { count: 3 } } } });
+    expect(countAdapter.createMutation({ ...form, value: '1 0' }, id, id, 'UTC', 'en')).toBeNull();
+    const duration = { ...form, hours: ' 1', minutes: '5 ', seconds: '0' };
+    expect(durationAdapter.createMutation(duration, id, id, 'UTC', 'en')).toMatchObject({
+      payload: { data: { values: { seconds: 3900 } } },
+    });
+    expect(
+      durationAdapter.createMutation({ ...duration, minutes: '1 5' }, id, id, 'UTC', 'en'),
+    ).toBeNull();
   });
 
   it('accepts zero count and rejects fractional, negative and oversized counts', () => {

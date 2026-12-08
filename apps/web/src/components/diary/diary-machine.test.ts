@@ -453,6 +453,17 @@ describe('diary machine: blood-pressure behaviour', () => {
     expect(h.mutations()).toHaveLength(2);
   });
 
+  it('confirms a storage-boundary value whatever its spelling', async () => {
+    for (const value of [' 999', '0999', '1 ', '01']) {
+      const h = await ready();
+      fillReading(h.machine, value);
+      h.answers.push(false);
+      await h.machine.submit();
+      expect(h.confirms).toEqual([{ kind: 'storage-boundary' }]);
+      expect(h.mutations()).toHaveLength(0);
+    }
+  });
+
   it('asks before an edit replaces a dirty draft and keeps it when declined', async () => {
     const h = await ready();
     await h.machine.beginEdit(bpEntry(SAVED_ID));

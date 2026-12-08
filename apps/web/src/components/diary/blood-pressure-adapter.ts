@@ -85,7 +85,11 @@ export function isFormDirty(
 }
 
 export function hasStorageBoundary(values: readonly string[]): boolean {
-  return values.some((value) => value === '1' || value === '999');
+  // Compared by value, so " 999" or "0999" cannot skip the confirmation.
+  return values.some((value) => {
+    const text = value.trim();
+    return text !== '' && (Number(text) === 1 || Number(text) === 999);
+  });
 }
 
 function entryInput(form: EntryFormValues) {

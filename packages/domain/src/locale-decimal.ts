@@ -29,9 +29,10 @@ function escapeRegExp(text: string): string {
 
 /**
  * Strict locale input: ASCII digits, an optional leading "-" (or U+2212) and only the
- * decimal separator of `locale`; no thousands separators and no exponent. "1.5" in
- * German is rejected rather than guessed. Returns the canonical value unchanged in
- * magnitude, with the same errors as {@link parseDecimal}.
+ * decimal separator of `locale`; no thousands separators, no exponent and no spaces
+ * inside the number. Leading and trailing whitespace is ignored. "1.5" in German is
+ * rejected rather than guessed. Returns the canonical value unchanged in magnitude,
+ * with the same errors as {@link parseDecimal}.
  */
 export function parseLocalizedDecimal(input: string, locale: string): DecimalParseResult {
   const separator = escapeRegExp(decimalSeparator(locale));

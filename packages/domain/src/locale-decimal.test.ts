@@ -13,6 +13,7 @@ describe('parseLocalizedDecimal', () => {
   it.each([
     ['en', '72.5', '72.5'],
     ['en', ' 72.50 ', '72.5'],
+    ['de', '\t72,5\u00a0', '72.5'],
     ['de', '72,5', '72.5'],
     ['de', '−0,25', '-0.25'],
     ['de', '-0,0', '0'],
@@ -32,6 +33,9 @@ describe('parseLocalizedDecimal', () => {
     ['en', '.5'],
     ['en', '5.'],
     ['en', '1 234'],
+    ['de', '72 ,5'],
+    ['de', '- 1'],
+    ['de', ' '],
     ['en', '١٢'],
     ['en', ''],
   ])('%s rejects %j instead of guessing', (locale, input) => {
