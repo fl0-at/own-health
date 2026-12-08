@@ -292,6 +292,75 @@ describe('migrations', () => {
     }
   });
 
+  it('provisions the blood-pressure tracker without a stored name', async () => {
+    const owner = await createOwner('provision-unnamed');
+    const tracker = await db.tracker.findUniqueOrThrow({
+      where: { ownerId_builtinKey: { ownerId: owner, builtinKey: 'blood_pressure' } },
+    });
+    expect(tracker).toMatchObject({ name: null, version: 1 });
+  });
+
+  it('resets only unchanged English built-in names, moving their version on', async () => {
+    const owner = await createOwner('builtin-names');
+    const update = /^UPDATE "trackers"[\s\S]*?;$/m.exec(
+      readFileSync(
+        path.resolve(
+          path.dirname(fileURLToPath(import.meta.url)),
+          '../prisma/migrations/20261215000000_builtin_tracker_names/migration.sql',
+        ),
+        'utf8',
+      ),
+    )?.[0];
+    expect(update).toBeDefined();
+    const bloodPressure = await db.tracker.update({
+      where: { ownerId_builtinKey: { ownerId: owner, builtinKey: 'blood_pressure' } },
+      data: { name: 'Blood pressure', version: 2 },
+    });
+    const weight = await db.tracker.create({
+      data: trackerData(owner, { builtinKey: 'weight', unit: 'kg', name: 'Weight' }),
+    });
+    const renamed = await db.tracker.create({
+      data: trackerData(owner, { kind: 'count', builtinKey: 'coffee', name: 'Espresso' }),
+    });
+    const custom = await db.tracker.create({ data: trackerData(owner, { name: 'Weight' }) });
+    const lastVersion = await db.tracker.create({
+      data: trackerData(owner, {
+        kind: 'count',
+        builtinKey: 'cigarettes',
+        name: 'Cigarettes',
+        version: 2147483646,
+      }),
+    });
+    const maxVersion = await db.tracker.create({
+      data: trackerData(owner, {
+        kind: 'duration',
+        builtinKey: 'sleep_duration',
+        name: 'Sleep duration',
+        version: 2147483647,
+      }),
+    });
+    await migrator.query('BEGIN');
+    try {
+      await migrator.query(update!);
+      const { rows } = await migrator.query<{ id: string; name: string | null; version: number }>(
+        'SELECT id, name, version FROM trackers WHERE owner_id = $1 ORDER BY id',
+        [owner],
+      );
+      expect(rows).toEqual(
+        [
+          { id: bloodPressure.id, name: null, version: 3 },
+          { id: weight.id, name: null, version: 2 },
+          { id: renamed.id, name: 'Espresso', version: 1 },
+          { id: custom.id, name: 'Weight', version: 1 },
+          { id: lastVersion.id, name: null, version: 2147483647 },
+          { id: maxVersion.id, name: 'Sleep duration', version: 2147483647 },
+        ].sort((a, b) => (a.id < b.id ? -1 : 1)),
+      );
+    } finally {
+      await migrator.query('ROLLBACK');
+    }
+  });
+
   it('provisions an existing owner without changing or duplicating a restored tracker', async () => {
     const owner = await createOwner('provision-existing');
     await db.tracker.deleteMany({ where: { ownerId: owner, builtinKey: 'blood_pressure' } });
@@ -333,6 +402,11 @@ describe('migrations', () => {
         rolled_back: false,
       },
       { migration_name: '20261208000000_settings_locale', finished: true, rolled_back: false },
+      {
+        migration_name: '20261215000000_builtin_tracker_names',
+        finished: true,
+        rolled_back: false,
+      },
     ]);
   });
 
@@ -606,6 +680,7 @@ describe('tracker constraints', () => {
   it.each([
     ['a built-in key with the wrong kind', { kind: 'count', builtinKey: 'weight' }],
     ['a custom blood pressure tracker', { kind: 'blood_pressure' }],
+    ['a custom tracker without a name', { name: null }],
     ['an empty name', { name: '' }],
     ['an over-long name', { name: 'x'.repeat(101) }],
     ['an over-long unit', { unit: 'x'.repeat(33) }],

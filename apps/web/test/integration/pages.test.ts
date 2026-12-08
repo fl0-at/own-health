@@ -72,7 +72,8 @@ describe('unauthenticated access to pages', () => {
       expect(html).toContain(streamedRedirectMarker('/login'));
       expect(html).not.toContain(account.email);
       expect(html).not.toContain(account.name);
-      expect(html).not.toContain('Signed in as');
+      // The page carries the public message catalogue, so the check targets rendered markup.
+      expect(html).not.toContain('signed-in-email');
     },
   );
 
@@ -97,6 +98,7 @@ describe('login page', () => {
     const html = await response.text();
     expect(html).toContain('OwnHealth');
     expect(html).toContain('Your health. Your data.');
+    expect(html).toContain('current-password');
   });
 
   it('sends a signed-in user to the start page', async () => {
@@ -104,7 +106,8 @@ describe('login page', () => {
     expectNotCacheable(response);
     const html = await response.text();
     expect(html).toContain(streamedRedirectMarker('/'));
-    expect(html).not.toContain('Sign in');
+    // The page carries the public message catalogue, so the check targets the rendered form.
+    expect(html).not.toContain('current-password');
   });
 
   it('sends a strict, nonce-based Content Security Policy that differs per request', async () => {
@@ -157,6 +160,7 @@ describe('authenticated landing page', () => {
     const html = await response.text();
     expect(html).toContain(account.email);
     expect(html).toContain(account.name);
+    expect(html).toContain('signed-in-email');
     expect(html).toContain('Add a blood-pressure reading');
   });
 

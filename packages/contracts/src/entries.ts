@@ -194,7 +194,8 @@ export const GenericTrackerSchema = z
     builtinKey: z
       .enum(['blood_pressure', 'cigarettes', 'weight', 'sleep_duration', 'coffee'])
       .nullable(),
-    name: z.string().min(1).max(100),
+    /** Null only for a built-in tracker: clients show its name in the UI language. */
+    name: z.string().min(1).max(100).nullable(),
     unit: z.string().min(1).max(32).nullable(),
     displayPrecision: z.number().int().min(0).max(6).nullable(),
     inputMin: DecimalSchema.nullable(),
@@ -213,7 +214,8 @@ export const TrackerListResponseSchema = z
   .meta({ id: 'TrackerListResponse' });
 
 const TrackerConfigurationSchema = z.strictObject({
-  name: z.string().trim().min(1).max(100),
+  /** Null keeps a built-in tracker's localised name; custom trackers need a name. */
+  name: z.string().trim().min(1).max(100).nullable(),
   unit: z
     .string()
     .min(1)
@@ -245,6 +247,8 @@ export const TrackerMutationSchema = z
           .nullish()
           .transform((value) => value ?? null),
         configSchemaVersion: z.literal(1),
+      }).refine(({ name, builtinKey }) => name !== null || builtinKey !== null, {
+        path: ['name'],
       }),
     }),
     z.strictObject({

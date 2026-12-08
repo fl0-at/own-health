@@ -27,6 +27,8 @@ import {
 } from './support/ui';
 import { utcDaysAgo } from './support/seed';
 import { scalarDataFor } from '../../src/components/dashboard/scalar-data';
+import { trackerDisplayName } from '../../src/components/tracker-name';
+import { englishFormatters, englishT } from '../support/english';
 
 test.afterAll(closeBrowserTestDb);
 
@@ -74,7 +76,7 @@ for (const kind of ['numeric', 'count', 'duration'] as const) {
       if (!('summary' in detail)) throw new Error('Expected scalar detail.');
       await expect(page.getByTestId('scalar-chart')).toBeVisible();
       await page.getByText('View data table', { exact: true }).click();
-      const expected = scalarDataFor(detail);
+      const expected = scalarDataFor(detail, englishFormatters, englishT);
       const markers = page.getByTestId('scalar-chart').locator('[data-exact]');
       await expect(markers).toHaveCount(expected.filter((point) => point.observed).length);
       expect(
@@ -130,7 +132,7 @@ for (const kind of ['numeric', 'count', 'duration'] as const) {
         const restore = await showNumericDailyFixture(page, tracker);
         const daily = TrackerDetailResponseSchema.parse(await (await dailyResponse).json());
         if (!('summary' in daily)) throw new Error('Expected daily numeric detail.');
-        const dailyData = scalarDataFor(daily);
+        const dailyData = scalarDataFor(daily, englishFormatters, englishT);
         await expect(rows).toHaveCount(dailyData.length);
         await expect(markers).toHaveCount(dailyData.filter((point) => point.observed).length);
         expect(
@@ -434,7 +436,12 @@ test('captures production overview, each kind, empty and error states in both th
         await expect(page.getByTestId('tracker-overview')).toBeVisible();
         await shot('overview');
         for (const tracker of directory) {
-          await page.getByRole('link', { name: `View ${tracker.name}`, exact: true }).click();
+          await page
+            .getByRole('link', {
+              name: `View ${trackerDisplayName(tracker, englishT)}`,
+              exact: true,
+            })
+            .click();
           const bp = tracker.kind === 'blood_pressure';
           await expect(
             page

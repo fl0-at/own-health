@@ -1,11 +1,15 @@
 'use client';
 
+import { useTranslations } from 'use-intl';
+
+import { trackerDisplayName } from '../tracker-name';
 import { Sheet } from '../ui/sheet';
 import { useDiary } from './diary-provider';
 import styles from './tracker-chooser.module.css';
 import { TrackerIcon } from './tracker-icon';
 
 export function TrackerChooser() {
+  const t = useTranslations();
   const { trackers, chooserOpen, closeSheet, chooseTracker } = useDiary();
   const active = trackers.filter((tracker) => tracker.archivedAt === null);
   return (
@@ -13,8 +17,8 @@ export function TrackerChooser() {
       open={chooserOpen}
       onClose={closeSheet}
       titleId="tracker-chooser-heading"
-      title="Choose a tracker"
-      description="Select the tracker for your reading."
+      title={t('entry.chooser.title')}
+      description={t('entry.chooser.description')}
       className={styles.chooser}
     >
       <ul className={styles.list}>
@@ -27,7 +31,7 @@ export function TrackerChooser() {
               onClick={() => void chooseTracker(tracker.id)}
             >
               <TrackerIcon tracker={tracker} />
-              <span>{tracker.name}</span>
+              <span>{trackerDisplayName(tracker, t)}</span>
             </button>
           </li>
         ))}

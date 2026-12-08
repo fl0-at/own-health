@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useId, useState } from 'react';
 import { API_V1_PATHS, type BloodPressureEntry } from '@ownhealth/contracts';
+import { useTranslations } from 'use-intl';
 
 import { useDiary } from '../diary/diary-provider';
 import { bloodPressureEntry } from '../diary/blood-pressure-adapter';
@@ -22,6 +23,7 @@ const RECENT_LIMIT = 5;
  * live on the history page this card links to.
  */
 export function RecentReadingsCard({ className }: { readonly className?: string | undefined }) {
+  const t = useTranslations();
   const pathname = usePathname();
   const diary = useDiary();
   const { range } = useDisplay();
@@ -99,7 +101,7 @@ export function RecentReadingsCard({ className }: { readonly className?: string 
         tone="error"
         testId="recent-readings-error"
         icon={historyError.sessionExpired ? <LockIcon /> : <AlertIcon />}
-        title={historyError.sessionExpired ? 'Session expired' : 'Recent readings unavailable'}
+        title={historyError.sessionExpired ? t('common.sessionExpired') : t('recent.unavailable')}
         actions={
           <>
             <button
@@ -108,28 +110,28 @@ export function RecentReadingsCard({ className }: { readonly className?: string 
               disabled={loadingEntries}
               onClick={() => void retryHistory()}
             >
-              {loadingEntries ? 'Retrying…' : 'Retry recent readings'}
+              {loadingEntries ? t('recent.retrying') : t('recent.retry')}
             </button>
             {historyError.sessionExpired ? (
               <a className="button button-secondary" href="/login" target="_blank" rel="noreferrer">
-                Open sign in in a new tab
+                {t('common.openSignIn')}
               </a>
             ) : null}
           </>
         }
       >
         <p>{historyError.message}</p>
-        <p>No readings are shown because loading failed; this does not mean your diary is empty.</p>
+        <p>{t('recent.notLoaded')}</p>
       </StatePanel>
     );
   } else if (!directoryReady || (loadingEntries && entries.length === 0)) {
     body = (
       <p className={styles.placeholder} role="status">
-        Loading recent readings…
+        {t('recent.loading')}
       </p>
     );
   } else if (recent.length === 0) {
-    body = <p className={styles.placeholder}>Nothing recorded in this range yet.</p>;
+    body = <p className={styles.placeholder}>{t('recent.empty')}</p>;
   } else {
     body = (
       <ol className={styles.list}>
@@ -148,12 +150,12 @@ export function RecentReadingsCard({ className }: { readonly className?: string 
       aria-labelledby={titleId}
     >
       <h3 id={titleId} className={styles.title}>
-        Recent readings
+        {t('recent.title')}
       </h3>
-      <p className={styles.subtitle}>Newest first, in the selected range.</p>
+      <p className={styles.subtitle}>{t('recent.subtitle')}</p>
       <div className={styles.body}>{body}</div>
       <Link className={styles.link} href="/history">
-        View all readings
+        {t('recent.viewAll')}
         <ArrowRightIcon />
       </Link>
     </section>

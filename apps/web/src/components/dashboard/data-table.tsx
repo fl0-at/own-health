@@ -1,7 +1,10 @@
-import type { DashboardResponse } from '@ownhealth/contracts';
-import { formatExactMean } from '@ownhealth/domain';
+'use client';
 
-import { formatInstant } from '../format';
+import type { DashboardResponse } from '@ownhealth/contracts';
+import { formatExactMean, type ExactMean } from '@ownhealth/domain';
+import { useTranslations } from 'use-intl';
+
+import { useFormatters } from '../i18n/formatters';
 import styles from './data-table.module.css';
 
 /**
@@ -9,33 +12,49 @@ import styles from './data-table.module.css';
  * values (and sample counts for daily means).
  */
 export function DataTable({ dashboard }: { readonly dashboard: DashboardResponse }) {
+  const t = useTranslations();
+  const fmt = useFormatters();
   const { timeZone } = dashboard;
+  const meanCell = (mean: ExactMean) =>
+    t('dashboard.table.meanCell', {
+      value: fmt.decimal(formatExactMean(mean) ?? ''),
+      count: fmt.count(mean.sampleCount),
+    });
   return (
     <details className={styles.details}>
       <summary className={styles.summary}>
-        Accessible data table ({dashboard.chart.points.length} points)
+        {t('dashboard.table.summary', { count: dashboard.chart.points.length })}
       </summary>
       {/* Focusable so keyboard users can scroll the table horizontally on narrow screens. */}
-      <div className="table-scroll" role="region" aria-label="Chart data" tabIndex={0}>
+      <div
+        className="table-scroll"
+        role="region"
+        aria-label={t('dashboard.table.region')}
+        tabIndex={0}
+      >
         {dashboard.chart.mode === 'raw' ? (
           <table>
-            <caption>Individual blood-pressure readings in the selected range</caption>
+            <caption>{t('dashboard.table.rawCaption')}</caption>
             <thead>
               <tr>
-                <th scope="col">Measurement time ({timeZone})</th>
-                <th scope="col">Systolic (mmHg)</th>
-                <th scope="col">Diastolic (mmHg)</th>
-                <th scope="col">Pulse (bpm)</th>
+                <th scope="col">{t('dashboard.table.time', { zone: timeZone })}</th>
+                <th scope="col">{t('dashboard.table.systolic')}</th>
+                <th scope="col">{t('dashboard.table.diastolic')}</th>
+                <th scope="col">{t('dashboard.table.pulse')}</th>
               </tr>
             </thead>
             <tbody>
               {dashboard.chart.points.map((point) =>
                 point.kind === 'reading' ? (
                   <tr key={point.id}>
-                    <td>{formatInstant(point.occurredAt, timeZone)}</td>
-                    <td>{point.systolicMmhg}</td>
-                    <td>{point.diastolicMmhg}</td>
-                    <td>{point.pulseBpm ?? 'Not recorded'}</td>
+                    <td>{fmt.instant(point.occurredAt, timeZone)}</td>
+                    <td>{fmt.count(point.systolicMmhg)}</td>
+                    <td>{fmt.count(point.diastolicMmhg)}</td>
+                    <td>
+                      {point.pulseBpm === null
+                        ? t('dashboard.table.notRecorded')
+                        : fmt.count(point.pulseBpm)}
+                    </td>
                   </tr>
                 ) : null,
               )}
@@ -43,33 +62,26 @@ export function DataTable({ dashboard }: { readonly dashboard: DashboardResponse
           </table>
         ) : (
           <table>
-            <caption>
-              Daily measurement-weighted means in the selected range; sample counts are shown for
-              each value.
-            </caption>
+            <caption>{t('dashboard.table.dailyCaption')}</caption>
             <thead>
               <tr>
-                <th scope="col">Local date ({timeZone})</th>
-                <th scope="col">Systolic mean (mmHg)</th>
-                <th scope="col">Diastolic mean (mmHg)</th>
-                <th scope="col">Pulse mean (bpm)</th>
+                <th scope="col">{t('dashboard.table.date', { zone: timeZone })}</th>
+                <th scope="col">{t('dashboard.table.systolicMean')}</th>
+                <th scope="col">{t('dashboard.table.diastolicMean')}</th>
+                <th scope="col">{t('dashboard.table.pulseMean')}</th>
               </tr>
             </thead>
             <tbody>
               {dashboard.chart.points.map((point) =>
                 point.kind === 'daily_average' ? (
                   <tr key={point.localDate}>
-                    <td>{point.localDate}</td>
                     <td>
-                      {formatExactMean(point.systolicMean)} (n={point.systolicMean.sampleCount})
+                      <time dateTime={point.localDate}>{fmt.localDate(point.localDate)}</time>
                     </td>
+                    <td>{meanCell(point.systolicMean)}</td>
+                    <td>{meanCell(point.diastolicMean)}</td>
                     <td>
-                      {formatExactMean(point.diastolicMean)} (n={point.diastolicMean.sampleCount})
-                    </td>
-                    <td>
-                      {point.pulseMean
-                        ? `${formatExactMean(point.pulseMean)} (n=${point.pulseMean.sampleCount})`
-                        : 'No pulse readings'}
+                      {point.pulseMean ? meanCell(point.pulseMean) : t('dashboard.kpi.noPulse')}
                     </td>
                   </tr>
                 ) : null,

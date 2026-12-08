@@ -605,7 +605,7 @@ test('labels aggregate chart points with their local calendar date', async ({ br
     })),
   });
   await setRange(page, '2026-10-01', '2026-10-30');
-  await expect(page.getByTestId('dashboard-reading-count')).toHaveText('1001');
+  await expect(page.getByTestId('dashboard-reading-count')).toHaveText('1,001');
 
   const chart = page.getByRole('img', {
     name: /Systolic and diastolic blood-pressure daily averages/,
@@ -630,8 +630,8 @@ test('labels aggregate chart points with their local calendar date', async ({ br
   await chart.locator('.recharts-scatter-symbol').first().hover();
   await expect(chart.getByText('Local date (Europe/Vienna)')).toBeVisible();
   await expect(chart.getByText('Oct 25, 2026')).toBeVisible();
-  await page.getByText('Accessible data table (1 points)').click();
-  await expect(page.getByRole('table')).toContainText('2026-10-25');
+  await page.getByText('Accessible data table (1 point)').click();
+  await expect(page.getByRole('table')).toContainText('Oct 25, 2026');
   await context.close();
 });
 
@@ -685,7 +685,7 @@ test('keeps the dashboard keyboard-accessible and usable at a narrow viewport', 
   await page.getByLabel('Diastolic (mmHg)').fill('78');
   await page.getByRole('button', { name: 'Save reading' }).click();
   await expect(page.getByTestId('dashboard-reading-count')).toHaveText('1');
-  await page.getByText('Accessible data table (1 points)').click();
+  await page.getByText('Accessible data table (1 point)').click();
   await expect(
     page.getByRole('table', { name: 'Individual blood-pressure readings in the selected range' }),
   ).toBeVisible();

@@ -59,6 +59,24 @@ export function formatExactDecimal(
   options: ExactDecimalFormatOptions = {},
 ): string {
   if (!isCanonicalDecimal(value)) throw new TypeError('Expected a canonical decimal string.');
+  return formatDigits(value, locale, options);
+}
+
+/**
+ * Formats fixed-point text such as a rounded mean ("121.0") or an integer total for
+ * `locale`, keeping every digit, including trailing zeros and integers beyond the
+ * storage range. Nothing is rounded.
+ */
+export function formatFixedDecimal(
+  value: string,
+  locale: string,
+  options: Pick<ExactDecimalFormatOptions, 'grouping'> = {},
+): string {
+  if (!/^-?\d+(?:\.\d+)?$/.test(value)) throw new TypeError('Expected fixed-point decimal text.');
+  return formatDigits(value, locale, options);
+}
+
+function formatDigits(value: string, locale: string, options: ExactDecimalFormatOptions): string {
   const negative = value.startsWith('-');
   const [whole = '0', fraction = ''] = (negative ? value.slice(1) : value).split('.');
   const format = latnFormat(locale, options.grouping ?? false);

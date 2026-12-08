@@ -17,11 +17,13 @@ import {
   getLocalDateRange,
   kilogramsMeanToPounds,
 } from '@ownhealth/domain';
+import { useTranslations } from 'use-intl';
 import { useSettings } from '../settings/settings-provider';
 import { displaysPounds } from '../settings/weight-display';
 
 import { TrackerIcon } from '../diary/tracker-icon';
-import { formatDateTick } from '../format';
+import { useFormatters } from '../i18n/formatters';
+import { trackerDisplayName } from '../tracker-name';
 import { StatusChip } from '../ui/status-chip';
 import { ChartCard } from './chart-card';
 import { chartAxisFor } from './dashboard-data';
@@ -47,13 +49,16 @@ function Frame({
   data,
   missingDays,
 }: ScalarChartProps & { readonly missingDays?: MissingDays }) {
+  const t = useTranslations();
+  const fmt = useFormatters();
   const { settings } = useSettings();
   if (!settings) throw new Error('Chart requires loaded settings.');
   const pounds = displaysPounds(detail.tracker, settings.weightUnit);
-  const points = data ?? scalarDataFor(detail, settings.weightUnit);
+  const points = data ?? scalarDataFor(detail, fmt, t, settings.weightUnit);
+  const name = trackerDisplayName(detail.tracker, t);
   const numeric = detail.tracker.kind === 'numeric';
   const plotted = numeric ? points : totalsDataFor(points, missingDays ?? 'gap');
-  const unit = scalarUnit(detail, settings.weightUnit);
+  const unit = scalarUnit(detail, t, settings.weightUnit);
   const mean =
     detail.summary.kind === 'numeric' && detail.summary.mean && detail.summary.mean.sampleCount >= 2
       ? detail.summary.mean
@@ -78,7 +83,7 @@ function Frame({
       content={({ active, activeIndex }) => {
         const point = activeIndex === undefined ? undefined : plotted[Number(activeIndex)];
         return active && point ? (
-          <p className={styles.tooltip}>{scalarTooltip(point, unit)}</p>
+          <p className={styles.tooltip}>{scalarTooltip(point, unit, t)}</p>
         ) : null;
       }}
     />
@@ -88,65 +93,64 @@ function Frame({
       domain={domain}
       width={68}
       tickFormatter={(value: number) =>
-        value.toLocaleString('en', {
+        value.toLocaleString(fmt.locale, {
           minimumFractionDigits: pounds ? 1 : 0,
           maximumFractionDigits: pounds ? 1 : (detail.tracker.displayPrecision ?? 1),
           notation: pounds ? 'standard' : 'compact',
           ...(pounds ? { roundingMode: 'halfEven' as const } : {}),
         })
       }
-      label={{ value: unit, position: 'top', offset: 12 }}
+      label={{ value: unit.text, position: 'top', offset: 12 }}
       tickLine={false}
       axisLine={false}
     />
   );
   return (
     <ChartCard
-      title={detail.tracker.name}
+      title={name}
       status={
         <StatusChip>
-          {numeric
-            ? detail.chart.mode === 'raw'
-              ? 'Individual observations'
-              : 'Daily means'
-            : 'Daily totals'}
+          {!numeric
+            ? t('chart.scalar.statusTotals')
+            : detail.chart.mode === 'raw'
+              ? t('chart.scalar.statusRaw')
+              : t('chart.scalar.statusDaily')}
         </StatusChip>
       }
       description={
-        numeric
-          ? 'Points are not connected. The axis spans the selected range.'
-          : 'Bars show observed daily totals. No entries is not an observed zero.'
+        numeric ? t('chart.scalar.descriptionPoints') : t('chart.scalar.descriptionTotals')
       }
       legend={
         <div className={styles.legend}>
           <TrackerIcon tracker={detail.tracker} />
-          <ul aria-label="Chart legend">
+          <ul aria-label={t('chart.legend')}>
             <li>
-              {detail.tracker.name}:{' '}
-              {numeric
-                ? 'filled diamonds'
-                : detail.tracker.kind === 'count'
-                  ? 'solid bars, hollow circle at observed zero'
-                  : 'outlined bars, square at observed zero'}{' '}
-              ({unit}).
+              {t('chart.scalar.legendSeries', {
+                name,
+                marker: detail.tracker.kind,
+                unit: unit.text,
+              })}
             </li>
             {mean ? (
               <li>
-                Dashed period mean:{' '}
-                {pounds
-                  ? kilogramsMeanToPounds(mean)
-                  : formatExactDecimalMean(mean, detail.tracker.displayPrecision ?? 1)}{' '}
-                {unit}; {pounds ? 'stored kg sum' : 'sum'} {mean.sum} / {String(mean.sampleCount)}{' '}
-                samples (measurement-weighted).
+                {t('chart.scalar.legendMean', {
+                  value: fmt.decimal(
+                    pounds
+                      ? kilogramsMeanToPounds(mean)
+                      : (formatExactDecimalMean(mean, detail.tracker.displayPrecision ?? 1) ?? ''),
+                  ),
+                  unit: unit.text,
+                  pounds: pounds ? 'yes' : 'no',
+                  sum: fmt.decimal(mean.sum),
+                  count: mean.sampleCount,
+                })}
               </li>
             ) : null}
             {!numeric ? (
               <li>
-                No entries:{' '}
                 {missingDays === 'zero'
-                  ? 'zero-height placeholder by explicit policy, not an observation'
-                  : 'gap'}
-                . Observed zero: baseline marker.
+                  ? t('chart.scalar.legendMissingZero')
+                  : t('chart.scalar.legendMissingGap')}
               </li>
             ) : null}
           </ul>
@@ -156,7 +160,11 @@ function Frame({
       <div
         className={`${styles.chart} ${styles[detail.tracker.kind]}`}
         role="img"
-        aria-label={`${detail.tracker.name} ${numeric ? 'points' : 'daily totals'} in ${unit}. View data table for exact values.`}
+        aria-label={t('chart.scalar.label', {
+          name,
+          numeric: numeric ? 'yes' : 'no',
+          unit: unit.text,
+        })}
         data-testid="scalar-chart"
       >
         <ResponsiveContainer width="100%" height={280}>
@@ -174,7 +182,7 @@ function Frame({
                 ticks={[...axis.ticks]}
                 allowDataOverflow
                 tickFormatter={(value: number) =>
-                  formatDateTick(value, detail.timeZone, axis.includeYear)
+                  fmt.dateTick(value, detail.timeZone, axis.includeYear)
                 }
                 tickLine={false}
               />
@@ -185,7 +193,7 @@ function Frame({
               )}
               <Scatter
                 dataKey="value"
-                name={detail.tracker.name}
+                name={name}
                 shape={(props: unknown) => {
                   if (
                     !props ||
@@ -213,7 +221,7 @@ function Frame({
                       d={`M${cx} ${cy - 5}l5 5-5 5-5-5Z`}
                       fill="currentColor"
                     >
-                      <title>{scalarTooltip(point, unit)}</title>
+                      <title>{scalarTooltip(point, unit, t)}</title>
                     </path>
                   );
                 }}
@@ -231,7 +239,7 @@ function Frame({
               <XAxis
                 dataKey="key"
                 tickFormatter={(value: string) =>
-                  formatDateTick(
+                  fmt.dateTick(
                     Date.parse(getLocalDateRange(value, value, detail.timeZone).startInclusive),
                     detail.timeZone,
                     axis.includeYear,
@@ -245,7 +253,7 @@ function Frame({
               {tooltip}
               <Bar
                 dataKey="value"
-                name={detail.tracker.name}
+                name={name}
                 fill="currentColor"
                 isAnimationActive={false}
                 shape={(props: unknown) => {
@@ -276,7 +284,7 @@ function Frame({
                       data-exact={point.exact ?? ''}
                       data-samples={point.samples}
                     >
-                      <title>{scalarTooltip(point, unit)}</title>
+                      <title>{scalarTooltip(point, unit, t)}</title>
                       {point.value === 0 ? (
                         point.observed ? (
                           detail.tracker.kind === 'count' ? (

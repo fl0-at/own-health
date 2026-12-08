@@ -1,5 +1,7 @@
 'use client';
 
+import { useTranslations } from 'use-intl';
+
 import { CloseIcon } from '../ui/icons';
 import { isSessionExpiredMessage, useDiary } from './diary-provider';
 
@@ -8,6 +10,7 @@ import { isSessionExpiredMessage, useDiary } from './diary-provider';
  * rendered so that screen readers announce a message when it appears.
  */
 export function DiaryNotice() {
+  const t = useTranslations();
   const { notice, conflictCurrent, dismissNotice, loadCurrentVersion } = useDiary();
   const isError = notice?.tone === 'error';
   return (
@@ -20,24 +23,25 @@ export function DiaryNotice() {
             <p className="callout-title">{notice.message}</p>
             {isError && isSessionExpiredMessage(notice.message) ? (
               <a href="/login" target="_blank" rel="noreferrer">
-                Open sign in in a new tab
+                {t('common.openSignIn')}
               </a>
             ) : null}
             {notice.offerCurrentVersion && conflictCurrent ? (
               <div className="callout-body">
                 <p>
-                  Current saved value:{' '}
-                  <span className="numeric">
-                    {conflictCurrent.systolicMmhg}/{conflictCurrent.diastolicMmhg}
-                  </span>{' '}
-                  mmHg, version {conflictCurrent.version}.
+                  {t.rich('notice.currentValue', {
+                    systolic: String(conflictCurrent.systolicMmhg),
+                    diastolic: String(conflictCurrent.diastolicMmhg),
+                    version: String(conflictCurrent.version),
+                    value: (chunks) => <span className="numeric">{chunks}</span>,
+                  })}
                 </p>
                 <button
                   className="button button-secondary"
                   type="button"
                   onClick={() => void loadCurrentVersion()}
                 >
-                  Load saved version
+                  {t('notice.loadSaved')}
                 </button>
               </div>
             ) : null}
@@ -45,7 +49,7 @@ export function DiaryNotice() {
           <button
             className="icon-button"
             type="button"
-            aria-label="Dismiss"
+            aria-label={t('common.dismiss')}
             onClick={dismissNotice}
           >
             <CloseIcon />

@@ -5,15 +5,18 @@ import type { GenericTracker } from '@ownhealth/contracts';
 import {
   formatExactDecimalMean,
   formatExactMean,
-  formatDurationSeconds,
   type TrackerSummary,
   type WeightUnit,
   kilogramsMeanToPounds,
 } from '@ownhealth/domain';
+import { useTranslations } from 'use-intl';
 import { useSettings } from '../settings/settings-provider';
 import { SettingsUnavailable } from '../settings/settings-unavailable';
 import { displayWeight, displaysPounds, displayUnit } from '../settings/weight-display';
 
+import { useFormatters, type Formatters, type Translator } from '../i18n/formatters';
+import { unitLabel } from '../i18n/unit-label';
+import { trackerDisplayName } from '../tracker-name';
 import { StatePanel } from '../ui/state-panel';
 import { TrackerIcon } from '../diary/tracker-icon';
 import { KpiCard } from './kpi-card';
@@ -22,61 +25,71 @@ import styles from './tracker-views.module.css';
 import { scalarDataFor, type ScalarDetail, type ScalarDatum } from './scalar-data';
 import { NumericChart, CountChart, DurationChart } from './scalar-chart';
 
-export function trackerValue(summary: TrackerSummary): string {
-  switch (summary.kind) {
-    case 'blood_pressure':
-      return summary.latest
-        ? `${String(summary.latest.values.systolicMmhg)}/${String(summary.latest.values.diastolicMmhg)}`
-        : 'No observations';
-    case 'numeric':
-      return summary.latest?.values.value ?? 'No observations';
-    case 'duration':
-      return summary.count ? formatDurationSeconds(summary.total) : 'No observations';
-    case 'count':
-      return summary.count ? summary.total : 'No observations';
-  }
-}
-
 function LoadState({ state }: { readonly state: ReturnType<typeof useTrackerDashboard> }) {
+  const t = useTranslations();
   return state.error ? (
     <StatePanel
       tone="error"
       testId="tracker-view-error"
-      title={state.sessionExpired ? 'Session expired' : 'Diary unavailable'}
+      title={state.sessionExpired ? t('common.sessionExpired') : t('trackerViews.unavailable')}
       actions={
         <>
           <button className="button" type="button" onClick={state.retry}>
-            Retry diary
+            {t('trackerViews.retry')}
           </button>
           {state.sessionExpired ? (
             <a className="button button-secondary" href="/login" target="_blank" rel="noreferrer">
-              Open sign in in a new tab
+              {t('common.openSignIn')}
             </a>
           ) : null}
         </>
       }
     >
-      <p>{state.error}</p>
-      <p>No figures are shown because loading failed; this does not mean your diary is empty.</p>
+      <p>{t(state.error)}</p>
+      <p>{t('trackerViews.notLoaded')}</p>
     </StatePanel>
   ) : (
-    <StatePanel testId="tracker-view-loading" title="Loading diary">
-      <p role="status">Loading summaries for the selected range.</p>
+    <StatePanel testId="tracker-view-loading" title={t('trackerViews.loadingTitle')}>
+      <p role="status">{t('trackerViews.loadingBody')}</p>
     </StatePanel>
   );
 }
 
-function unitFor(tracker: GenericTracker, weightUnit: WeightUnit) {
-  return displayUnit(tracker, weightUnit);
+function unitFor(tracker: GenericTracker, weightUnit: WeightUnit, t: Translator) {
+  const unit = displayUnit(tracker, weightUnit);
+  return unit ? unitLabel(unit, t) : undefined;
 }
 
-function valueFor(summary: TrackerSummary, tracker: GenericTracker, weightUnit: WeightUnit) {
-  return summary.kind === 'numeric' && summary.latest
-    ? displayWeight(summary.latest.values.value, tracker, weightUnit)
-    : trackerValue(summary);
+/** The headline value of a tracker summary, localised; exact digits are kept. */
+function valueFor(
+  summary: TrackerSummary,
+  tracker: GenericTracker,
+  weightUnit: WeightUnit,
+  t: Translator,
+  fmt: Formatters,
+): string {
+  switch (summary.kind) {
+    case 'blood_pressure':
+      return summary.latest
+        ? t('dashboard.kpi.pair', {
+            systolic: fmt.count(summary.latest.values.systolicMmhg),
+            diastolic: fmt.count(summary.latest.values.diastolicMmhg),
+          })
+        : t('trackerViews.noObservations');
+    case 'numeric':
+      return summary.latest
+        ? fmt.decimal(displayWeight(summary.latest.values.value, tracker, weightUnit))
+        : t('trackerViews.noObservations');
+    case 'duration':
+      return summary.count ? fmt.duration(summary.total) : t('trackerViews.noObservations');
+    case 'count':
+      return summary.count ? fmt.count(summary.total) : t('trackerViews.noObservations');
+  }
 }
 
 export function TrackerOverview() {
+  const t = useTranslations();
+  const fmt = useFormatters();
   const state = useTrackerDashboard();
   const { settings } = useSettings();
   if (!settings) return <SettingsUnavailable />;
@@ -84,48 +97,54 @@ export function TrackerOverview() {
   if (!('trackers' in state.data)) throw new Error('Expected overview response.');
   if (!state.data.trackers.length)
     return (
-      <StatePanel testId="overview-empty" title="No active trackers">
-        <p>There are no active trackers to show. Archived entries remain available in History.</p>
-        <Link href="/history">View History</Link>
+      <StatePanel testId="overview-empty" title={t('common.noActiveTrackers')}>
+        <p>{t('trackerViews.overview.empty')}</p>
+        <Link href="/history">{t('trackerViews.overview.viewHistory')}</Link>
       </StatePanel>
     );
   return (
     <div className={styles.grid} data-testid="tracker-overview">
-      {state.data.trackers.map(({ tracker, summary }) => (
-        <KpiCard
-          key={tracker.id}
-          label={tracker.name}
-          value={valueFor(summary, tracker, settings.weightUnit)}
-          unit={summary.count ? unitFor(tracker, settings.weightUnit) : undefined}
-        >
-          <TrackerIcon tracker={tracker} />
-          <p>
-            {summary.kind === 'count' || summary.kind === 'duration'
-              ? 'Total in this range'
-              : 'Latest in this range'}
-          </p>
-          <p>
-            {String(summary.count)} {summary.count === 1 ? 'entry' : 'entries'}
-          </p>
-          <Link className={styles.link} href={`/trackers/${tracker.id}`}>
-            View {tracker.name}
-          </Link>
-        </KpiCard>
-      ))}
+      {state.data.trackers.map(({ tracker, summary }) => {
+        const name = trackerDisplayName(tracker, t);
+        return (
+          <KpiCard
+            key={tracker.id}
+            label={name}
+            value={valueFor(summary, tracker, settings.weightUnit, t, fmt)}
+            unit={summary.count ? unitFor(tracker, settings.weightUnit, t) : undefined}
+          >
+            <TrackerIcon tracker={tracker} />
+            <p>
+              {summary.kind === 'count' || summary.kind === 'duration'
+                ? t('trackerViews.overview.total')
+                : t('trackerViews.overview.latest')}
+            </p>
+            <p>{t('trackerViews.overview.entries', { count: summary.count })}</p>
+            <Link className={styles.link} href={`/trackers/${tracker.id}`}>
+              {t('trackerViews.overview.view', { name })}
+            </Link>
+          </KpiCard>
+        );
+      })}
     </div>
   );
 }
 
-function meanText(summary: TrackerSummary, precision: number): string {
-  if (summary.kind === 'numeric')
-    return formatExactDecimalMean(summary.mean, precision) ?? 'No observations';
-  if (summary.kind === 'blood_pressure')
-    return formatExactMean(summary.systolicMean, precision) ?? 'No observations';
+function meanText(summary: TrackerSummary, precision: number, t: Translator, fmt: Formatters) {
+  const none = t('trackerViews.noObservations');
+  if (summary.kind === 'numeric') {
+    const mean = formatExactDecimalMean(summary.mean, precision);
+    return mean === null ? none : fmt.decimal(mean);
+  }
+  if (summary.kind === 'blood_pressure') {
+    const mean = formatExactMean(summary.systolicMean, precision);
+    return mean === null ? none : fmt.decimal(mean);
+  }
   return summary.count
     ? summary.kind === 'duration'
-      ? formatDurationSeconds(summary.total)
-      : summary.total
-    : 'No observations';
+      ? fmt.duration(summary.total)
+      : fmt.count(summary.total)
+    : none;
 }
 
 function ScalarTable({
@@ -137,34 +156,49 @@ function ScalarTable({
   readonly data: readonly ScalarDatum[];
   readonly weightUnit: WeightUnit;
 }) {
+  const t = useTranslations();
   const { chart, tracker } = detail;
+  const name = trackerDisplayName(tracker, t);
+  const unit = unitFor(tracker, weightUnit, t);
+  const valueKind =
+    tracker.kind === 'numeric' && chart.mode === 'daily'
+      ? 'mean'
+      : tracker.kind === 'duration'
+        ? 'duration'
+        : 'other';
+  const valueHeading =
+    valueKind === 'mean'
+      ? t('trackerViews.table.valueMean')
+      : valueKind === 'duration'
+        ? t('trackerViews.table.valueDuration')
+        : t('trackerViews.table.valuePlain');
   return (
     <details className={styles.table}>
-      <summary>View data table</summary>
+      <summary>{t('trackerViews.table.summary')}</summary>
       <div
         className="table-scroll"
         role="region"
-        aria-label={`${tracker.name} data table`}
+        aria-label={t('trackerViews.table.region', { name })}
         tabIndex={0}
       >
         <table>
           <caption>
-            {tracker.name}: {chart.mode === 'raw' ? 'Individual observations' : 'Daily aggregates'}{' '}
-            in {detail.timeZone}
+            {t('trackerViews.table.caption', { name, mode: chart.mode, zone: detail.timeZone })}
           </caption>
           <thead>
             <tr>
-              <th scope="col">{chart.mode === 'raw' ? 'Measured' : 'Local date'}</th>
               <th scope="col">
-                {tracker.kind === 'numeric' && chart.mode === 'daily'
-                  ? 'Mean'
-                  : tracker.kind === 'duration'
-                    ? 'Duration (hours, minutes, seconds)'
-                    : 'Value'}
-                {unitFor(tracker, weightUnit) ? ` (${unitFor(tracker, weightUnit)})` : ''}
+                {chart.mode === 'raw'
+                  ? t('trackerViews.table.measured')
+                  : t('trackerViews.table.date')}
               </th>
-              <th scope="col">Samples</th>
-              {chart.mode === 'daily' ? <th scope="col">Observation</th> : null}
+              <th scope="col">
+                {unit ? t('trackerViews.table.valueUnit', { kind: valueKind, unit }) : valueHeading}
+              </th>
+              <th scope="col">{t('trackerViews.table.samples')}</th>
+              {chart.mode === 'daily' ? (
+                <th scope="col">{t('trackerViews.table.observation')}</th>
+              ) : null}
             </tr>
           </thead>
           <tbody>
@@ -173,16 +207,26 @@ function ScalarTable({
                 <td>{point.date}</td>
                 <td>
                   {point.text}
-                  {point.observed && point.exact !== point.text ? (
+                  {point.observed && point.exactText !== null ? (
                     <span className={styles.exact}>
-                      {displaysPounds(tracker, weightUnit) ? 'Stored kg:' : 'Exact:'} {point.exact}
-                      {tracker.kind === 'duration' ? ' seconds' : ''}
+                      {t('trackerViews.table.exact', {
+                        kind: displaysPounds(tracker, weightUnit)
+                          ? 'storedKg'
+                          : tracker.kind === 'duration'
+                            ? 'seconds'
+                            : 'other',
+                        value: point.exactText,
+                      })}
                     </span>
                   ) : null}
                 </td>
                 <td>{point.samples}</td>
                 {chart.mode === 'daily' ? (
-                  <td>{point.observed ? 'Observed' : 'No entries'}</td>
+                  <td>
+                    {point.observed
+                      ? t('trackerViews.table.observed')
+                      : t('chart.scalar.noEntries')}
+                  </td>
                 ) : null}
               </tr>
             ))}
@@ -194,6 +238,8 @@ function ScalarTable({
 }
 
 export function TrackerDetail({ trackerId }: { readonly trackerId: string }) {
+  const t = useTranslations();
+  const fmt = useFormatters();
   const state = useTrackerDashboard(trackerId);
   const { settings } = useSettings();
   if (!settings) return <SettingsUnavailable />;
@@ -203,58 +249,74 @@ export function TrackerDetail({ trackerId }: { readonly trackerId: string }) {
   const { tracker, summary } = detail;
   const weightUnit = settings.weightUnit;
   const pounds = displaysPounds(tracker, weightUnit);
-  const data = scalarDataFor(detail, weightUnit);
+  const unit = summary.count ? unitFor(tracker, weightUnit, t) : undefined;
+  const data = scalarDataFor(detail, fmt, t, weightUnit);
   return (
     <div className={styles.detail} data-testid="tracker-detail">
       {summary.count === 0 ? (
-        <StatePanel testId="detail-empty" title="No observations in this range">
-          <p>Nothing has been recorded for this tracker in the selected range.</p>
+        <StatePanel testId="detail-empty" title={t('trackerViews.detail.emptyTitle')}>
+          <p>{t('trackerViews.detail.empty')}</p>
         </StatePanel>
       ) : null}
       <div className={styles.grid}>
         <KpiCard
-          label={summary.kind === 'numeric' ? 'Latest observation' : 'Total'}
-          value={valueFor(summary, tracker, weightUnit)}
-          unit={summary.count ? unitFor(tracker, weightUnit) : undefined}
+          label={
+            summary.kind === 'numeric'
+              ? t('trackerViews.detail.latest')
+              : t('trackerViews.detail.total')
+          }
+          value={valueFor(summary, tracker, weightUnit, t, fmt)}
+          unit={unit}
           testId="scalar-value"
         />
-        <KpiCard label="Entries" value={summary.count} testId="scalar-count">
-          <p>Entries in this range</p>
+        <KpiCard
+          label={t('trackerViews.detail.entries')}
+          value={fmt.count(summary.count)}
+          testId="scalar-count"
+        >
+          <p>{t('trackerViews.detail.entriesHint')}</p>
         </KpiCard>
         {summary.kind === 'numeric' ? (
           <>
             <KpiCard
-              label="Period mean"
+              label={t('dashboard.kpi.mean')}
               value={
                 pounds && summary.mean
-                  ? kilogramsMeanToPounds(summary.mean)
-                  : meanText(summary, tracker.displayPrecision ?? 1)
+                  ? fmt.decimal(kilogramsMeanToPounds(summary.mean))
+                  : meanText(summary, tracker.displayPrecision ?? 1, t, fmt)
               }
-              unit={summary.count ? unitFor(tracker, weightUnit) : undefined}
+              unit={unit}
               testId="scalar-mean"
             >
               {summary.mean ? (
                 <>
                   <p>
-                    Mean of {String(summary.mean.sampleCount)}{' '}
-                    {summary.mean.sampleCount === 1 ? 'observation' : 'observations'}; rounded to{' '}
-                    {String(pounds ? 1 : (tracker.displayPrecision ?? 1))} decimal places.
+                    {t('trackerViews.detail.meanOf', {
+                      count: summary.mean.sampleCount,
+                      places: pounds ? 1 : (tracker.displayPrecision ?? 1),
+                    })}
                   </p>
                   <p>
-                    {pounds ? 'Stored kg mean:' : 'Exact mean:'} sum {summary.mean.sum} / count{' '}
-                    {String(summary.mean.sampleCount)}
+                    {t('trackerViews.detail.exactMean', {
+                      pounds: pounds ? 'yes' : 'no',
+                      sum: fmt.decimal(summary.mean.sum),
+                      count: fmt.count(summary.mean.sampleCount),
+                    })}
                   </p>
                 </>
               ) : null}
             </KpiCard>
             <KpiCard
-              label="Minimum / maximum"
+              label={t('trackerViews.detail.minMax')}
               value={
-                summary.minimum === null
-                  ? 'No observations'
-                  : `${displayWeight(summary.minimum, tracker, weightUnit)} / ${displayWeight(summary.maximum!, tracker, weightUnit)}`
+                summary.minimum === null || summary.maximum === null
+                  ? t('trackerViews.noObservations')
+                  : t('trackerViews.detail.range', {
+                      min: fmt.decimal(displayWeight(summary.minimum, tracker, weightUnit)),
+                      max: fmt.decimal(displayWeight(summary.maximum, tracker, weightUnit)),
+                    })
               }
-              unit={summary.count ? unitFor(tracker, weightUnit) : undefined}
+              unit={unit}
             />
           </>
         ) : null}

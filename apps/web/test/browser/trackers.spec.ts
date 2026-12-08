@@ -166,13 +166,13 @@ test('chooser count, archived entries, discard on tracker switch, and filtered p
       .getByRole('link', { name: 'History' })
       .click();
     await page.getByLabel('Tracker', { exact: true }).selectOption(archived.id);
-    const archivedRow = page.getByRole('listitem').filter({ hasText: archived.name });
+    const archivedRow = page.getByRole('listitem').filter({ hasText: archived.name! });
     await expect(archivedRow).toContainText('Archived');
     await expect(archivedRow.getByRole('button')).toHaveCount(0);
     await expect(archivedRow).toContainText('cannot be edited or deleted');
     await page.getByRole('button', { name: 'Add reading', exact: true }).click();
     const chooser = page.getByRole('dialog', { name: 'Choose a tracker' });
-    await expect(chooser.getByRole('button', { name: archived.name })).toHaveCount(0);
+    await expect(chooser.getByRole('button', { name: archived.name! })).toHaveCount(0);
     const choices = chooser.locator('ul button');
     await expect(choices).toHaveText(['Blood pressure', 'Synthetic count', 'Synthetic duration']);
     await chooser.getByRole('button', { name: 'Synthetic count', exact: true }).click();

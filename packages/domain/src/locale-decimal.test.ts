@@ -5,6 +5,7 @@ import {
   decimalSeparator,
   durationParts,
   formatExactDecimal,
+  formatFixedDecimal,
   parseLocalizedDecimal,
 } from './locale-decimal';
 
@@ -73,6 +74,21 @@ describe('formatExactDecimal', () => {
 
   it('rejects non-canonical input', () => {
     expect(() => formatExactDecimal('1.50', 'en')).toThrow(TypeError);
+  });
+});
+
+describe('formatFixedDecimal', () => {
+  it.each([
+    ['en', '121.0', {}, '121.0'],
+    ['de', '121.0', {}, '121,0'],
+    ['de', '-0.50', {}, '-0,50'],
+    ['de', '12345678901234567890', { grouping: true }, '12.345.678.901.234.567.890'],
+  ] as const)('%s keeps every digit of %s (%j): %s', (locale, value, options, expected) => {
+    expect(formatFixedDecimal(value, locale, options)).toBe(expected);
+  });
+
+  it.each(['1,5', '.5', '1e3', ''])('rejects %j', (value) => {
+    expect(() => formatFixedDecimal(value, 'en')).toThrow(TypeError);
   });
 });
 

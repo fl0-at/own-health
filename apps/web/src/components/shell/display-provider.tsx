@@ -36,9 +36,15 @@ interface DisplayContextValue {
   /** Inclusive local calendar dates in `timeZone`; null without settings. */
   readonly range: DisplayRange | null;
   readonly choosePreset: (days: number) => void;
-  /** Applies a custom range; returns an error message instead when it is invalid. */
-  readonly applyCustomRange: (fromDate: string, throughDate: string) => string | null;
+  /** Applies a custom range; returns the catalogue key of the problem instead when it is invalid. */
+  readonly applyCustomRange: (fromDate: string, throughDate: string) => RangeProblem | null;
 }
+
+export type RangeProblem =
+  | 'range.error.missingDates'
+  | 'range.error.tooLarge'
+  | 'range.error.order'
+  | 'range.error.noTimeZone';
 
 const DisplayContext = createContext<DisplayContextValue | null>(null);
 
@@ -55,24 +61,24 @@ export function browserTimeZone(): string {
   return resolved || DEFAULT_UI_TIME_ZONE;
 }
 
-/** Returns a user-facing message when a custom range cannot be shown. */
+/** Returns the catalogue key of the problem when a custom range cannot be shown. */
 export function customRangeError(
   fromDate: string,
   throughDate: string,
   timeZone: string,
-): string | null {
+): Exclude<RangeProblem, 'range.error.noTimeZone'> | null {
   if (!fromDate || !throughDate) {
-    return 'Choose both a start date and an end date.';
+    return 'range.error.missingDates';
   }
   try {
     getLocalDateRange(fromDate, throughDate, timeZone);
     return null;
   } catch (rangeError) {
     if (rangeError instanceof RangeError && rangeError.message === 'date_range_too_large') {
-      return 'Choose a date range of 365 days or fewer.';
+      return 'range.error.tooLarge';
     }
     if (rangeError instanceof LocalTimeError) {
-      return 'Choose a valid date range in chronological order.';
+      return 'range.error.order';
     }
     throw rangeError;
   }
@@ -118,9 +124,9 @@ export function DisplayProvider({ children }: { readonly children: ReactNode }) 
   );
 
   const applyCustomRange = useCallback(
-    (fromDate: string, throughDate: string): string | null => {
+    (fromDate: string, throughDate: string): RangeProblem | null => {
       if (!timeZone) {
-        return 'Settings could not be loaded, so no time zone is available for dates.';
+        return 'range.error.noTimeZone';
       }
       const problem = customRangeError(fromDate, throughDate, timeZone);
       if (problem === null) {

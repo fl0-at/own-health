@@ -2,9 +2,11 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 
-import { formatLocalDateSpan } from '../format';
+import { useTranslations } from 'use-intl';
+
+import { useFormatters } from '../i18n/formatters';
 import { CalendarIcon, ChevronDownIcon } from '../ui/icons';
-import { RANGE_PRESET_DAYS, useDisplay } from './display-provider';
+import { RANGE_PRESET_DAYS, useDisplay, type RangeProblem } from './display-provider';
 import styles from './date-range-selector.module.css';
 
 /**
@@ -13,11 +15,13 @@ import styles from './date-range-selector.module.css';
  * Escape, a choice or a click outside closes it.
  */
 export function DateRangeSelector() {
+  const t = useTranslations();
+  const fmt = useFormatters();
   const { timeZone, range, choosePreset, applyCustomRange } = useDisplay();
   const [open, setOpen] = useState(false);
   const [fromDate, setFromDate] = useState('');
   const [throughDate, setThroughDate] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<RangeProblem | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelId = useId();
@@ -84,20 +88,22 @@ export function DateRangeSelector() {
         onClick={() => (open ? close() : openPanel())}
       >
         <CalendarIcon className={styles.icon} />
-        <span className="visually-hidden">Date range: </span>
-        <span className={styles.label}>
-          {range ? formatLocalDateSpan(range.fromDate, range.throughDate) : 'Unavailable'}
-        </span>
+        {t.rich('range.trigger', {
+          span: range
+            ? fmt.localDateSpan(range.fromDate, range.throughDate)
+            : t('common.unavailable'),
+          hidden: (chunks) => <span className="visually-hidden">{chunks}</span>,
+          label: (chunks) => <span className={styles.label}>{chunks}</span>,
+        })}
         <ChevronDownIcon className={styles.chevron} />
       </button>
 
       <div id={panelId} className={styles.panel} hidden={!open}>
-        <p className={styles.title}>Date range</p>
+        <p className={styles.title}>{t('range.title')}</p>
         <p className={styles.hint}>
-          Calendar days in {timeZone ?? 'the settings time zone'} (from Settings), inclusive. The
-          dashboard and history use the same range.
+          {t('range.hint', { hasZone: timeZone ? 'yes' : 'no', zone: timeZone ?? '' })}
         </p>
-        <div className={styles.presets} role="group" aria-label="Quick date ranges">
+        <div className={styles.presets} role="group" aria-label={t('range.presets')}>
           {RANGE_PRESET_DAYS.map((days) => (
             <button
               className="button button-secondary button-small"
@@ -106,14 +112,14 @@ export function DateRangeSelector() {
               aria-pressed={range?.presetDays === days}
               onClick={() => onPreset(days)}
             >
-              Last {days} days
+              {t('range.preset', { days })}
             </button>
           ))}
         </div>
         <form className={styles.custom} onSubmit={onApply} noValidate>
           <div className={styles.dates}>
             <div className="field">
-              <label htmlFor="range-from-date">From</label>
+              <label htmlFor="range-from-date">{t('range.from')}</label>
               <input
                 id="range-from-date"
                 type="date"
@@ -127,7 +133,7 @@ export function DateRangeSelector() {
               />
             </div>
             <div className="field">
-              <label htmlFor="range-through-date">Through</label>
+              <label htmlFor="range-through-date">{t('range.through')}</label>
               <input
                 id="range-through-date"
                 type="date"
@@ -143,11 +149,11 @@ export function DateRangeSelector() {
           </div>
           {error ? (
             <p className="error" role="alert">
-              {error}
+              {t(error)}
             </p>
           ) : null}
           <button className="button" type="submit">
-            Apply range
+            {t('range.apply')}
           </button>
         </form>
       </div>

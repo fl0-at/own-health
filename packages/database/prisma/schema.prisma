@@ -186,7 +186,8 @@ model Tracker {
   /// Immutable once entries exist (enforced by the entries foreign key).
   kind                TrackerKind
   builtinKey          BuiltinTracker? @map("builtin_key")
-  name                String
+  /// Null only for a built-in tracker: clients show its name in the UI language.
+  name                String?
   /// Canonical storage unit label, e.g. "kg". Display units come later.
   unit                String?
   displayPrecision    Int?            @map("display_precision") @db.SmallInt

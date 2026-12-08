@@ -2,7 +2,24 @@ import { describe, expect, it } from 'vitest';
 import { TrackerDetailResponseSchema } from '@ownhealth/contracts';
 import { aggregateTrackerRange, aggregateTrackerDays, fillTrackerDays } from '@ownhealth/domain';
 
-import { scalarDataFor, scalarTooltip, scalarValueAxis, totalsDataFor } from './scalar-data';
+import { englishFormatters, englishT } from '../../../test/support/english';
+import {
+  scalarDataFor as project,
+  scalarTooltip as tooltip,
+  scalarValueAxis,
+  totalsDataFor,
+  type ScalarDatum,
+  type ScalarDetail,
+} from './scalar-data';
+
+const scalarDataFor = (detail: ScalarDetail, weightUnit?: 'kg' | 'lb') =>
+  project(detail, englishFormatters, englishT, weightUnit);
+const scalarTooltip = (point: ScalarDatum, unit: string) =>
+  tooltip(
+    point,
+    unit === 'seconds' ? { kind: 'seconds', text: 'seconds' } : { kind: 'unit', text: unit },
+    englishT,
+  );
 
 const query = { fromDate: '2026-10-24', throughDate: '2026-10-26', timeZone: 'Europe/Vienna' };
 
@@ -85,7 +102,7 @@ describe('scalar response projections', () => {
       expect(zeroes.map((point) => point.observed)).toEqual([true, true, false]);
       expect(scalarTooltip(zeroes[2]!, 'units')).toContain('No entries; 0 samples');
       expect(scalarTooltip(zeroes[0]!, kind === 'duration' ? 'seconds' : 'units')).toContain(
-        kind === 'duration' ? '0 h 0 min; 1 samples; exact 0 seconds' : '0 units; 1 samples',
+        kind === 'duration' ? '0 h 0 min; 1 sample; exact 0 seconds' : '0 units; 1 sample',
       );
     });
   }
@@ -106,7 +123,7 @@ describe('scalar response projections', () => {
     const data = scalarDataFor(weight, 'lb');
     expect(data.map((point) => point.text)).toEqual(['0.0', '0.6', 'No entries']);
     expect(data.map((point) => point.exact)).toEqual(['-0.000001 / 1', '0.25 / 1', null]);
-    expect(scalarTooltip(data[1]!, 'lb')).toContain('0.6 lb; 1 samples; stored kg 0.25 / 1');
+    expect(scalarTooltip(data[1]!, 'lb')).toContain('0.6 lb; 1 sample; stored kg 0.25 / 1');
     const customPounds = fixture('numeric', true);
     customPounds.tracker.unit = 'lb';
     const customData = scalarDataFor(customPounds, 'lb');

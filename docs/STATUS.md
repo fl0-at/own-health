@@ -1,12 +1,83 @@
 # Status
 
-Last updated: milestone 2d checkpoints 1–3 (implemented; final gates not yet run).
+Last updated: milestone 2d checkpoints 4–5 (implemented; final gates not yet run).
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
 specification do not imply that a feature exists.
 
 ## Implemented
+
+### Milestone 2d checkpoints 4–5: shell, dashboard and built-in names (ADR 0012)
+
+- 2d.4: the shell, navigation, skip link, theme select, login page and form, not-found
+  page, date-range selector, `StatePanel` uses, `ConfirmDialog` texts (boundary,
+  discard, delete), setup, settings-unavailable and expired-session states read from
+  the catalogues. German uses du and neutral wording (glossary).
+- 2d.5: the tracker overview and detail, the blood-pressure dashboard, KPI cards,
+  charts, legends, tooltips, the accessible data tables and recent readings read from
+  the catalogues. Hand-made plurals and string concatenation in these files are
+  replaced by ICU messages; all date, number and duration formatting takes the
+  explicit UI locale and the Settings time zone (`useFormatters`, `create-formatters.ts`).
+  Values stay exact: decimals are formatted from strings with the locale separator.
+- Built-in tracker names come from `trackers.<registry key>.name`. Migration
+  `20261215000000_builtin_tracker_names` makes `trackers.name` nullable with a check
+  that keeps it required for custom trackers, resets built-in trackers still named with
+  their English default to `NULL` (version bumped), and provisions new blood-pressure
+  trackers without a name. Contracts and OpenAPI return `name: null`; the UI resolves
+  the display name with `trackerDisplayName`. No hard-coded built-in names remain.
+- Migration review (`20261215000000_builtin_tracker_names`):
+  - `CREATE OR REPLACE` keeps the function's signature, owner and grants.
+  - The length check passes for `NULL`.
+  - Mutation receipts hold no names, so a replay cannot restore an English name.
+  - No index or uniqueness constraint depends on the name.
+  - A rename to exactly the English default is indistinguishable and is reset (this is
+    documented in the migration).
+  - Fixed: the overflow guard was off by one (`version < 2147483646`). It is now
+    `< 2147483647`, so a tracker at version 2147483646 is reset to 2147483647 and only
+    a tracker already at the INTEGER maximum keeps its name. Both boundaries are tested
+    in `schema.test.ts`.
+  - Added: an HTTP test that a custom tracker with `name: null` is refused on create and
+    on update and is left unchanged.
+- The entry chooser, entry sheet titles, reading and entry rows, and the scalar form
+  labels and bounds were extracted where they show tracker names, units or dates.
+- Interim English (extracted in 2d.6/2d.7): `DIARY_MESSAGES` and the kind-adapter
+  messages, `entrySummary`, the history and recent-readings error messages, the rest
+  of `history-view.tsx`, the entry-form reconciliation details, the scalar-form
+  precision and weight hints, the tracker-status error and `diary-notice` messages,
+  and the Settings page.
+- Literal-text baseline: 145 texts in 5 files (was 387 in 33). Every touched file went
+  down; the remaining files are `entry-form.tsx` (50, was 54), `history-view.tsx`
+  (20, was 21), `scalar-form.tsx` (5, was 12), `settings-page.tsx` (68) and
+  `settings/page.tsx` (2).
+- Playwright contexts are pinned to `en-US` (config and `newIsolatedContext`), so the
+  existing tests keep asserting English. `test/browser/german.spec.ts` covers the German
+  login page (with the mapped `invalid_credentials` error, axe and 320 px reflow) and
+  the German shell, overview and blood-pressure dashboard (built-in name, decimal
+  comma, KPI plurals, legend, data table, axe) and the German delete confirmation in
+  History.
+- Page titles are localised in `generateMetadata`; `next.config.ts` sets
+  `htmlLimitedBots: /.*/` so the title is blocking metadata in `<head>` instead of
+  being streamed into `<body>`, where axe saw it missing during a client range change.
+- `formatLocalDateSpan` replaces U+2009 with a plain space: Node 26 (ICU 78.3) puts
+  thin spaces around the range dash and Chromium does not, which caused a hydration
+  text mismatch (React #418) on every page with the range. This predates 2d; it was
+  found by the German browser test.
+- Test changes: `pages.test.ts` checks rendered markup markers (`signed-in-email`,
+  `current-password`) with positive controls instead of English strings, because
+  every page now serialises the catalogue. `diary.spec.ts` expects the grouped count
+  `1,001` and the localised table date `Oct 25, 2026` (was `1001` and `2026-10-25`).
+- Verification (affected selection, not the full gates):
+  `pnpm check` passed (root 23, design tokens 107, contracts 39, domain 158, i18n 38,
+  web 128). `pnpm test:integration` with `OWNHEALTH_BROWSER_GREP` set to
+  the german, dashboard, aggregation, diary, trackers, shell, auth, history,
+  time-zones, settings and accessibility specs: bootstrap 18, database 67, HTTP 119,
+  browser 90 passed, 1 skipped, 1 failed (the German History delete locator, a test
+  fix); the German spec then passed alone (2 of 2). After the migration review,
+  `pnpm check` passed again with the same counts, and the same selection was rerun after
+  `pnpm build`: seeded upgrade verified, bootstrap 18, database 67, HTTP 120,
+  browser 91 passed and 3 skipped (the opt-in screenshot captures), 0 failed.
+  Full gates follow at 2d.8.
 
 ### Milestone 2d checkpoints 1–3: localisation foundation (ADR 0012)
 
@@ -72,8 +143,8 @@ Implemented without string extraction. Most UI text is still English literals.
   - SPEC §17.3, §17.4 and §17.7;
   - design-system copy guidelines;
   - [adding a language](i18n/adding-a-language.md).
-- Remaining: 2d.3 text extraction (shell, login, navigation) and 2d.4–2d.8
-  ([implementation plan](implementation-plan.md)).
+- Remaining: 2d.6–2d.8 ([implementation plan](implementation-plan.md)); 2d.4 and 2d.5
+  are described above.
 - Verification (2026-12-08, Windows, Node 26.12, Docker Desktop; no commit):
   - `pnpm check` passed. It ran lint, formatting, typecheck and boundaries, then 23 root
     `node --test` checks and 461 unit tests: 107 design tokens, 39 contracts,
@@ -892,7 +963,7 @@ verification gates.
 
 ## Known limitations of what is implemented
 
-- Until string extraction (milestone 2d.3–2d.7) is done, a German page has `lang="de"` but mostly English text. Only the language controls are translated.
+- Until string extraction (milestone 2d.6–2d.7) is done, the German diary forms, history, Settings and diary error messages are still partly English. The shell, login, dashboard and tracker views are translated.
 - A page request with an invalid session cookie is answered with status `200` and an
   in-response redirect, not an HTTP redirect (ADR 0004). No protected content is sent.
 - Session tokens are stored unhashed in the database (ADR 0003).

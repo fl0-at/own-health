@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useTranslations } from 'use-intl';
 
 import { useDiary } from '../diary/diary-provider';
 import { DashboardIcon, HistoryIcon, PlusIcon, SettingsIcon } from '../ui/icons';
@@ -11,16 +12,17 @@ import { DashboardIcon, HistoryIcon, PlusIcon, SettingsIcon } from '../ui/icons'
  * destination is added here when its feature ships, never before.
  */
 const DESTINATIONS = [
-  { href: '/', label: 'Dashboard', Icon: DashboardIcon },
-  { href: '/history', label: 'History', Icon: HistoryIcon },
-  { href: '/settings', label: 'Settings', Icon: SettingsIcon },
+  { href: '/', label: 'nav.dashboard', Icon: DashboardIcon },
+  { href: '/history', label: 'nav.history', Icon: HistoryIcon },
+  { href: '/settings', label: 'nav.settings', Icon: SettingsIcon },
 ] as const;
 
 /** Sidebar (desktop) and rail (tablet) navigation. */
 export function SideNav() {
+  const t = useTranslations();
   const pathname = usePathname();
   return (
-    <nav className="side-nav" aria-label="Main">
+    <nav className="side-nav" aria-label={t('nav.main')}>
       <ul className="nav-list">
         {DESTINATIONS.map(({ href, label, Icon }) => (
           <li key={href}>
@@ -34,7 +36,7 @@ export function SideNav() {
               }
             >
               <Icon />
-              <span className="nav-label">{label}</span>
+              <span className="nav-label">{t(label)}</span>
             </Link>
           </li>
         ))}
@@ -45,11 +47,12 @@ export function SideNav() {
 
 /** Bottom navigation bar for phones: Dashboard, Add reading, History. */
 export function BottomNav() {
+  const t = useTranslations();
   const pathname = usePathname();
   const { openSheet } = useDiary();
   const [dashboard, history] = DESTINATIONS;
   return (
-    <nav className="bottom-nav" aria-label="Main">
+    <nav className="bottom-nav" aria-label={t('nav.main')}>
       <ul className="bottom-nav-list">
         <li>
           <Link
@@ -60,7 +63,7 @@ export function BottomNav() {
             }
           >
             <dashboard.Icon />
-            <span>{dashboard.label}</span>
+            <span>{t(dashboard.label)}</span>
           </Link>
         </li>
         <li>
@@ -68,7 +71,7 @@ export function BottomNav() {
             <span className="bottom-nav-add-icon">
               <PlusIcon />
             </span>
-            <span>Add reading</span>
+            <span>{t('shell.addReading')}</span>
           </button>
         </li>
         <li>
@@ -78,7 +81,7 @@ export function BottomNav() {
             aria-current={pathname === history.href ? 'page' : undefined}
           >
             <history.Icon />
-            <span>{history.label}</span>
+            <span>{t(history.label)}</span>
           </Link>
         </li>
       </ul>

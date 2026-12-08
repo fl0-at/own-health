@@ -156,12 +156,13 @@ documentation.
     - the literal-text lint baseline;
     - refusal of the test locales in the image;
     - the German Compose smoke check.
-      The text extraction for shell, login and navigation is still open.
-  - 2d.4 dashboard and charts; 2d.5 diary and forms (strict localised decimal input
-    and display); 2d.6 settings; 2d.7 errors (problem-code mapping, removal of
-    raw-message fallbacks). Built-in tracker names come from catalogue keys with a
-    nullable stored name. Duplicate tracker names get a non-blocking,
-    case-insensitive warning. Each area shrinks the literal-text baseline to zero.
+  - 2d.4 shell, navigation, login, `StatePanel`, `ConfirmDialog`, setup and
+    expired-session states; 2d.5 dashboard, charts, legends, KPI cards and accessible
+    tables, with built-in tracker names from catalogue keys and a nullable stored
+    name; 2d.6 diary and forms (strict localised decimal input and display, the
+    non-blocking, case-insensitive duplicate-name warning); 2d.7 settings and errors
+    (problem-code mapping, removal of raw-message fallbacks). Each area shrinks the
+    literal-text baseline; it reaches zero by 2d.7.
   - 2d.8: German flows, axe in en and de, `en-XA` at phone width and 320 px,
     screenshots and the final gate.
 - **Exit criteria:** English and German message catalogs have matching keys/placeholders;

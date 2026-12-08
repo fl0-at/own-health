@@ -219,11 +219,12 @@ try {
       tracker,
     );
   assert.equal(afterTrackers.length, 3);
-  assert.equal(
-    afterTrackers.filter(
-      (item) => item.owner_id === owners[2] && item.builtin_key === 'blood_pressure',
-    ).length,
-    1,
+  assert.deepEqual(
+    afterTrackers
+      .filter((item) => item.owner_id === owners[2] && item.builtin_key === 'blood_pressure')
+      .map(({ name, version }) => ({ name, version })),
+    [{ name: null, version: 2 }],
+    'A provisioned built-in tracker keeps no English name after the upgrade.',
   );
   for (const owner of owners)
     await client.query('SELECT ownhealth_ensure_blood_pressure_tracker($1)', [owner]);

@@ -1,9 +1,16 @@
-import type { SeriesStyle } from './chart-series';
+'use client';
+
+import type { ReactNode } from 'react';
+import { useTranslations } from 'use-intl';
+
+import { useFormatters } from '../i18n/formatters';
+import { unitLabel } from '../i18n/unit-label';
+import { seriesText, type SeriesStyle } from './chart-series';
 import styles from './chart-legend.module.css';
 
 export interface LegendEntry {
   readonly series: SeriesStyle;
-  /** Exact mean text and sample count when a mean line is drawn. */
+  /** Exact canonical mean text and sample count when a mean line is drawn. */
   readonly mean: { readonly text: string; readonly sampleCount: number } | null;
 }
 
@@ -23,8 +30,11 @@ function MarkerSwatch({ marker }: { readonly marker: SeriesStyle['marker'] }) {
  * the mean-line style in words; the swatches only repeat what the text says.
  */
 export function ChartLegend({ entries }: { readonly entries: readonly LegendEntry[] }) {
+  const t = useTranslations();
+  const fmt = useFormatters();
+  const muted = (chunks: ReactNode) => <span className={styles.muted}>{chunks}</span>;
   return (
-    <ul className={styles.legend} aria-label="Chart legend">
+    <ul className={styles.legend} aria-label={t('chart.legend')}>
       {entries.map(({ series, mean }) => (
         <li key={series.key} className={`${styles.item} ${styles[series.key]}`}>
           <span className={styles.series}>
@@ -32,7 +42,11 @@ export function ChartLegend({ entries }: { readonly entries: readonly LegendEntr
               <MarkerSwatch marker={series.marker} />
             </svg>
             <span>
-              {series.label} <span className={styles.muted}>({series.markerText})</span>
+              {t.rich('chart.legendSeries', {
+                series: seriesText(series.key, t).label,
+                marker: seriesText(series.key, t).marker,
+                muted,
+              })}
             </span>
           </span>
           {mean ? (
@@ -52,10 +66,13 @@ export function ChartLegend({ entries }: { readonly entries: readonly LegendEntr
                 />
               </svg>
               <span className={styles.numeric}>
-                Mean {mean.text} {series.unit}{' '}
-                <span className={styles.muted}>
-                  (n={mean.sampleCount}, {series.meanLine} line)
-                </span>
+                {t.rich('chart.legendMean', {
+                  value: fmt.decimal(mean.text),
+                  unit: unitLabel(series.unit, t),
+                  count: fmt.count(mean.sampleCount),
+                  line: series.meanLine,
+                  muted,
+                })}
               </span>
             </span>
           ) : null}

@@ -6,6 +6,8 @@ import {
 } from '@ownhealth/contracts';
 import { fillTrackerDays, aggregateTrackerDays } from '@ownhealth/domain';
 
+import { trackerDisplayName } from '../../../src/components/tracker-name';
+import { englishT } from '../../support/english';
 import { choosePreset, setRange } from './ui';
 
 export async function openOverview(page: Page) {
@@ -94,7 +96,12 @@ export async function walkAggregationViews(
   );
   const bp = directory.trackers.find((tracker) => tracker.builtinKey === 'blood_pressure');
   for (const tracker of [...(bp ? [bp] : []), ...trackers]) {
-    await page.getByRole('link', { name: `View ${tracker.name}`, exact: true }).click();
+    await page
+      .getByRole('link', {
+        name: `View ${trackerDisplayName(tracker, englishT)}`,
+        exact: true,
+      })
+      .click();
     if (tracker.kind === 'blood_pressure')
       await expect(page.getByTestId('dashboard-reading-count')).toBeVisible();
     else {

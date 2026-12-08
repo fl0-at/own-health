@@ -9,6 +9,8 @@ export interface ContextOptions {
   readonly timeZone?: string;
   readonly reducedMotion?: 'reduce' | 'no-preference';
   readonly forcedColors?: 'active' | 'none';
+  /** Browser language (Accept-Language and navigator.language); defaults to en-US. */
+  readonly locale?: string;
 }
 
 export async function newIsolatedContext(
@@ -19,7 +21,8 @@ export async function newIsolatedContext(
     extraHTTPHeaders: { 'x-ownhealth-client-ip': uniqueBrowserClientIp() },
     ...(options.viewport ? { viewport: options.viewport } : {}),
     ...(options.colorScheme ? { colorScheme: options.colorScheme } : {}),
-    ...(options.timeZone ? { timezoneId: options.timeZone, locale: 'en-US' } : {}),
+    locale: options.locale ?? 'en-US',
+    ...(options.timeZone ? { timezoneId: options.timeZone } : {}),
     ...(options.reducedMotion ? { reducedMotion: options.reducedMotion } : {}),
     ...(options.forcedColors ? { forcedColors: options.forcedColors } : {}),
   });

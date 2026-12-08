@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, useState } from 'react';
+import { useTranslations } from 'use-intl';
 
 import {
   parseThemeCookie,
@@ -9,11 +10,7 @@ import {
   type ThemePreference,
 } from '@/theme-cookie';
 
-const OPTIONS: readonly { readonly value: ThemePreference; readonly label: string }[] = [
-  { value: 'system', label: 'System' },
-  { value: 'dark', label: 'Dark' },
-  { value: 'light', label: 'Light' },
-];
+const OPTIONS: readonly ThemePreference[] = ['system', 'dark', 'light'];
 
 function writePreference(preference: ThemePreference): void {
   const secure = window.location.protocol === 'https:' ? '; Secure' : '';
@@ -29,13 +26,14 @@ function writePreference(preference: ThemePreference): void {
 
 /** Theme control. Stores nothing but the theme choice (docs/adr/0009). */
 export function ThemeSelect({ initial }: { readonly initial: ThemePreference }) {
+  const t = useTranslations();
   const id = useId();
   const [preference, setPreference] = useState<ThemePreference>(initial);
 
   return (
     <div className="theme-select">
       <label className="visually-hidden" htmlFor={id}>
-        Theme
+        {t('shell.theme.label')}
       </label>
       <select
         id={id}
@@ -48,8 +46,12 @@ export function ThemeSelect({ initial }: { readonly initial: ThemePreference }) 
         }}
       >
         {OPTIONS.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label} theme
+          <option key={option} value={option}>
+            {option === 'dark'
+              ? t('shell.theme.dark')
+              : option === 'light'
+                ? t('shell.theme.light')
+                : t('shell.theme.system')}
           </option>
         ))}
       </select>

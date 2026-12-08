@@ -15,9 +15,11 @@ import {
   useYAxisScale,
   type TooltipProps,
 } from 'recharts';
+import { useTranslations } from 'use-intl';
 
-import { formatDateTick, formatInstant } from '../format';
-import { SERIES } from './chart-series';
+import { useFormatters, type Formatters, type Translator } from '../i18n/formatters';
+import { unitLabel } from '../i18n/unit-label';
+import { SERIES, seriesText } from './chart-series';
 import { valueAxis, type ChartAxis, type ChartDatum, type SeriesKey } from './dashboard-data';
 import styles from './measurement-chart.module.css';
 
@@ -83,18 +85,20 @@ function tooltipFormatter(
   timeZone: string,
   mode: DashboardResponse['chart']['mode'],
   unit: string,
+  t: Translator,
+  fmt: Formatters,
 ): NonNullable<TooltipProps['formatter']> {
   return (value, name, item) => {
     if (item.dataKey === 'x' && typeof value === 'number') {
       return [
-        formatInstant(new Date(value).toISOString(), timeZone, mode === 'raw'),
-        mode === 'raw' ? 'Measurement time' : `Local date (${timeZone})`,
+        fmt.instant(new Date(value).toISOString(), timeZone, mode === 'raw'),
+        mode === 'raw' ? t('chart.measurementTime') : t('dashboard.table.date', { zone: timeZone }),
       ];
     }
     const datum = item.payload as ChartDatum | undefined;
     const key = item.dataKey as SeriesKey;
     const text = datum?.text[key];
-    return [text ? `${text} ${unit}` : value, name];
+    return [text ? t('chart.valueWithUnit', { value: fmt.decimal(text), unit }) : value, name];
   };
 }
 
@@ -113,6 +117,9 @@ export function MeasurementChart({
   height,
   label,
 }: MeasurementChartProps) {
+  const t = useTranslations();
+  const fmt = useFormatters();
+  const unitText = unitLabel(unit, t);
   const values = series.flatMap((key) => {
     const mean = means[key];
     return [
@@ -133,7 +140,7 @@ export function MeasurementChart({
             domain={[...axis.domain]}
             allowDataOverflow
             ticks={[...axis.ticks]}
-            tickFormatter={(value: number) => formatDateTick(value, timeZone, axis.includeYear)}
+            tickFormatter={(value: number) => fmt.dateTick(value, timeZone, axis.includeYear)}
             className={cls('axis')}
             tickLine={false}
             tickMargin={10}
@@ -148,10 +155,10 @@ export function MeasurementChart({
             tickLine={false}
             axisLine={false}
             tickMargin={8}
-            label={{ value: unit, position: 'top', offset: 12, className: cls('unit') }}
+            label={{ value: unitText, position: 'top', offset: 12, className: cls('unit') }}
           />
           <Tooltip
-            formatter={tooltipFormatter(timeZone, mode, unit)}
+            formatter={tooltipFormatter(timeZone, mode, unitText, t, fmt)}
             cursor={{ className: cls('cursor') }}
             contentStyle={{
               background: 'var(--color-surface-raised)',
@@ -181,7 +188,7 @@ export function MeasurementChart({
             <Scatter
               key={key}
               dataKey={key}
-              name={SERIES[key].label}
+              name={seriesText(key, t).label}
               className={cls(key)}
               fill="currentColor"
               isAnimationActive={false}

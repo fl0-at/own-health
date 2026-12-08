@@ -31,6 +31,8 @@ export default defineConfig({
     baseURL,
     browserName: 'chromium',
     headless: true,
+    // Existing tests assert English copy; German flows opt in per context.
+    locale: 'en-US',
     // Accepted risk, scoped to this harness: the only HTTPS origin the tests reach is the
     // forwarder in scripts/run-integration.mjs, bound to 127.0.0.1, presenting a
     // self-signed `localhost` certificate minted in memory for this run (valid one day,

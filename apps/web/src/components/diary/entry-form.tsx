@@ -2,9 +2,11 @@
 
 import { formatLocalDateTime } from '@ownhealth/domain';
 import type { ReactNode } from 'react';
+import { useLocale, useTranslations } from 'use-intl';
 
 import { entryDateTime, isSessionExpiredMessage, useDiary } from './diary-provider';
 import { entrySummary } from './entry-summary';
+import { useFormatters } from '../i18n/formatters';
 import { useSettings } from '../settings/settings-provider';
 import { useDisplay } from '../shell/display-provider';
 
@@ -16,6 +18,9 @@ export function EntryForm({
   readonly measurementFields?: ReactNode;
   readonly scalar?: boolean;
 }) {
+  const locale = useLocale();
+  const t = useTranslations();
+  const fmt = useFormatters();
   const { settings } = useSettings();
   const { deviceTimeZone } = useDisplay();
   const {
@@ -267,11 +272,13 @@ export function EntryForm({
                     , version {reconciliation.entry.version}.
                   </p>
                   <p>
-                    {timeZone
-                      ? `${entryDateTime(reconciliation.entry, timeZone)} in ${timeZone}`
-                      : ''}
-                    ; recorded in {reconciliation.entry.originalTimezone} (UTC offset{' '}
-                    {reconciliation.entry.originalUtcOffsetMinutes} min).
+                    {t('entry.reconcile.recorded', {
+                      hasZone: timeZone ? 'yes' : 'no',
+                      time: timeZone ? entryDateTime(reconciliation.entry, timeZone, locale) : '',
+                      zone: timeZone ?? '',
+                      originalZone: reconciliation.entry.originalTimezone,
+                      offset: fmt.count(reconciliation.entry.originalUtcOffsetMinutes),
+                    })}
                     {reconciliation.entry.data.kind === 'blood_pressure' ? (
                       <>
                         {' '}

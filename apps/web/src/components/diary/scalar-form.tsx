@@ -1,5 +1,9 @@
 'use client';
 
+import { useTranslations } from 'use-intl';
+import { trackerDisplayName } from '../tracker-name';
+import { unitLabel } from '../i18n/unit-label';
+import { useFormatters } from '../i18n/formatters';
 import { useDiary } from './diary-provider';
 import { EntryForm } from './entry-form';
 import styles from './scalar-form.module.css';
@@ -7,11 +11,15 @@ import { kilogramsToPounds, parseDecimal } from '@ownhealth/domain';
 import { useSettings } from '../settings/settings-provider';
 
 function ScalarFields() {
+  const t = useTranslations();
+  const fmt = useFormatters();
   const { settings } = useSettings();
   const { form, draftTracker: tracker, formLocked, updateForm } = useDiary();
   if (!tracker || !('value' in form))
     throw new Error('Scalar form requires a scalar tracker draft.');
   const weight = tracker.builtinKey === 'weight';
+  const name = trackerDisplayName(tracker, t);
+  const unit = tracker.unit ? unitLabel(tracker.unit, t) : null;
   const parsed = parseDecimal(form.value);
   const field = (
     name: 'value' | 'hours' | 'minutes' | 'seconds',
@@ -36,21 +44,23 @@ function ScalarFields() {
   );
   return (
     <fieldset className={styles.fields}>
-      <legend className="visually-hidden">{tracker.name}</legend>
+      <legend className="visually-hidden">{name}</legend>
       {tracker.kind === 'duration' ? (
         <>
-          {field('hours', 'Hours')}
-          {field('minutes', 'Minutes (0–59)')}
-          {form.seconds !== '0' ? field('seconds', 'Seconds (0–59)') : null}
-          <p className={`field-hint ${styles.hint ?? ''}`}>
-            Whole hours and minutes are stored as integer seconds. Existing leftover seconds are
-            preserved.
-          </p>
+          {field('hours', t('entry.scalar.hours'))}
+          {field('minutes', t('entry.scalar.minutes'))}
+          {form.seconds !== '0' ? field('seconds', t('entry.scalar.seconds')) : null}
+          <p className={`field-hint ${styles.hint ?? ''}`}>{t('entry.scalar.durationHint')}</p>
         </>
       ) : (
         field(
           'value',
-          `${tracker.kind === 'count' ? 'Count' : tracker.name}${tracker.unit ? ` (${tracker.unit})` : ''}`,
+          t('entry.scalar.value', {
+            kind: tracker.kind,
+            tracker: name,
+            hasUnit: unit ? 'yes' : 'no',
+            unit: unit ?? '',
+          }),
           tracker.kind === 'numeric',
         )
       )}
@@ -70,10 +80,18 @@ function ScalarFields() {
       ) : null}
       {tracker.inputMin !== null || tracker.inputMax !== null ? (
         <p className={`field-hint ${styles.hint ?? ''}`}>
-          Optional input bounds: {tracker.inputMin ?? 'no minimum'} to{' '}
-          {tracker.inputMax ?? 'no maximum'}
-          {tracker.kind === 'duration' ? ' seconds' : tracker.unit ? ` ${tracker.unit}` : ''}.
-          Values outside these bounds need confirmation and are never changed.
+          {t('entry.scalar.bounds', {
+            min:
+              tracker.inputMin === null
+                ? t('entry.scalar.noMinimum')
+                : fmt.decimal(tracker.inputMin),
+            max:
+              tracker.inputMax === null
+                ? t('entry.scalar.noMaximum')
+                : fmt.decimal(tracker.inputMax),
+            unitKind: tracker.kind === 'duration' ? 'seconds' : unit ? 'unit' : 'other',
+            unit: unit ?? '',
+          })}
         </p>
       ) : null}
     </fieldset>

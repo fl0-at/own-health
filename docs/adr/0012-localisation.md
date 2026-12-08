@@ -1,9 +1,10 @@
 # ADR 0012: Locale preference and message catalogues
 
-Status: accepted (2026-12-08). Milestone 2d checkpoints 1–3 are implemented without
-string extraction: the catalogue package, the checks, the locale setting and the
-language controls. String extraction, error mapping, built-in tracker names and German
-browser coverage follow in checkpoints 2d.3–2d.8 ([STATUS](../STATUS.md)).
+Status: accepted (2026-12-08). Milestone 2d checkpoints 1–5 are implemented: the
+catalogue package, the checks, the locale setting and the language controls (2d.1–2d.3),
+the shell, login and shared states (2d.4), and the dashboard, charts and built-in
+tracker names (2d.5). The diary forms, Settings, error mapping and the final German
+browser coverage follow in checkpoints 2d.6–2d.8 ([STATUS](../STATUS.md)).
 
 ## Context
 
@@ -141,9 +142,14 @@ The messages stay in the same ICU format, so a switch changes only the wiring.
 
 - API problem responses keep a canonical English `message` for logs and API clients.
   Clients show `errors.<code>` from the catalogue.
-- Built-in tracker names will be shown from `trackers.<registry key>.name`. A stored name
-  is used only for custom trackers or when a user renames a built-in tracker; the stored
-  name becomes nullable for built-in trackers during extraction (2d.4–2d.7).
+- Built-in tracker names are shown from `trackers.<registry key>.name`. A stored name
+  is used only for custom trackers or when a user renames a built-in tracker. The
+  stored name is nullable for built-in trackers (2d.5, migration
+  `20261215000000_builtin_tracker_names`): a check constraint keeps it required for
+  custom trackers, built-in trackers still carrying their English default name are
+  reset to `NULL` (with a version bump), and any other stored name is kept as the
+  user's choice. The API returns `name: null` for such trackers; clients resolve the
+  display name from the registry key.
 - Reports have their own language setting (SPEC §10.1) and use the same catalogues.
 - CSV and JSON export headers and field names stay canonical English. They are a data
   format, not UI.

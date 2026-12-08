@@ -995,9 +995,16 @@
                     "type": "object",
                     "properties": {
                       "name": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 100
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       },
                       "unit": {
                         "anyOf": [
@@ -1307,9 +1314,16 @@
                     "type": "object",
                     "properties": {
                       "name": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 100
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       },
                       "unit": {
                         "anyOf": [
@@ -3108,9 +3122,16 @@
             ]
           },
           "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "unit": {
             "anyOf": [

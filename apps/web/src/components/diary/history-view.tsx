@@ -2,6 +2,8 @@
 
 import type { GenericEntry } from '@ownhealth/contracts';
 import { useRef } from 'react';
+import { useTranslations } from 'use-intl';
+import { trackerDisplayName } from '../tracker-name';
 
 import { StatePanel } from '../ui/state-panel';
 import { AlertIcon, EmptyIcon, LockIcon } from '../ui/icons';
@@ -28,6 +30,7 @@ function LoadingRows() {
 
 /** Full reading history, newest first, with edit and delete per reading. */
 export function HistoryView() {
+  const t = useTranslations();
   const {
     timeZone,
     directoryReady: trackerReady,
@@ -140,8 +143,10 @@ export function HistoryView() {
           <option value="">All trackers</option>
           {trackers.map((tracker) => (
             <option key={tracker.id} value={tracker.id}>
-              {tracker.name}
-              {tracker.archivedAt ? ' · Archived' : ''}
+              {t('entry.row.tracker', {
+                tracker: trackerDisplayName(tracker, t),
+                archived: tracker.archivedAt ? 'yes' : 'no',
+              })}
             </option>
           ))}
         </select>

@@ -1,6 +1,8 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
+import { useTranslations } from 'use-intl';
+
 import { StatePanel } from '../ui/state-panel';
 import { AlertIcon, LockIcon } from '../ui/icons';
 import { isSessionExpiredMessage, useDiary } from './diary-provider';
@@ -10,6 +12,7 @@ import { isSessionExpiredMessage, useDiary } from './diary-provider';
  * page copy steps aside while the entry sheet (which shows its own) is open.
  */
 export function TrackerStatus({ inPage = false }: { readonly inPage?: boolean }) {
+  const t = useTranslations();
   const pathname = usePathname();
   const {
     initializing,
@@ -26,18 +29,15 @@ export function TrackerStatus({ inPage = false }: { readonly inPage?: boolean })
   if (initializing) {
     return (
       <p className="callout" role="status">
-        Preparing your blood-pressure tracker…
+        {t('setup.preparing')}
       </p>
     );
   }
   if (directoryReady && trackers.every((tracker) => tracker.archivedAt !== null)) {
     if (inPage && pathname === '/') return null;
     return (
-      <StatePanel testId="no-active-trackers" title="No active trackers">
-        <p>
-          Archived entries remain available in History. Restore a tracker through the API before
-          adding readings.
-        </p>
+      <StatePanel testId="no-active-trackers" title={t('common.noActiveTrackers')}>
+        <p>{t('setup.noActiveTrackers')}</p>
       </StatePanel>
     );
   }
@@ -47,22 +47,22 @@ export function TrackerStatus({ inPage = false }: { readonly inPage?: boolean })
       tone="error"
       testId="tracker-setup-error"
       icon={expired ? <LockIcon /> : <AlertIcon />}
-      title={expired ? 'Session expired' : 'Blood-pressure setup is not ready'}
+      title={expired ? t('common.sessionExpired') : t('setup.notReadyTitle')}
       actions={
         <>
           <button className="button" type="button" onClick={() => void initializeTracker()}>
-            Retry setup
+            {t('setup.retry')}
           </button>
           {expired ? (
             <a className="button button-secondary" href="/login" target="_blank" rel="noreferrer">
-              Open sign in in a new tab
+              {t('common.openSignIn')}
             </a>
           ) : null}
         </>
       }
     >
-      <p>{error ?? 'Blood-pressure setup is not ready.'}</p>
-      <p>Readings cannot be loaded or saved until setup succeeds.</p>
+      <p>{error ?? t('setup.notReady')}</p>
+      <p>{t('setup.blocked')}</p>
     </StatePanel>
   );
 }

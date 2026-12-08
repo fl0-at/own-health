@@ -63,6 +63,7 @@ export async function mutateTracker(
       if (input.operation === 'create') {
         const config = input.payload;
         if (
+          (config.name === null && config.builtinKey === null) ||
           (config.kind === 'numeric' && !config.unit) ||
           (config.builtinKey === 'weight' && (config.kind !== 'numeric' || config.unit !== 'kg')) ||
           ((config.builtinKey === 'coffee' || config.builtinKey === 'cigarettes') &&
@@ -89,6 +90,7 @@ export async function mutateTracker(
         const existing = await tx.tracker.findFirst({ where: { id: input.entityId, ownerId } });
         if (!existing) throw new DiaryServiceError('not_found', 404);
         if (
+          (input.payload.name === null && existing.builtinKey === null) ||
           (existing.kind === 'numeric' && !input.payload.unit) ||
           (existing.builtinKey === 'weight' && input.payload.unit !== 'kg') ||
           (existing.builtinKey === 'blood_pressure' && input.payload.unit !== 'mmHg') ||

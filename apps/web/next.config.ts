@@ -39,6 +39,11 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
 
+  // Page titles are localised in generateMetadata. Blocking metadata keeps <title> in
+  // <head> instead of streaming it into <body>, where it can briefly go missing during
+  // client navigation (axe document-title). Applies to every user agent.
+  htmlLimitedBots: /.*/,
+
   // Workspace packages ship TypeScript sources.
   transpilePackages: [
     '@ownhealth/contracts',

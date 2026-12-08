@@ -14,7 +14,8 @@ export const BloodPressureTrackerSchema = z
     id: z.uuid(),
     kind: z.literal('blood_pressure'),
     builtinKey: z.literal('blood_pressure'),
-    name: z.string().min(1).max(100),
+    /** Null unless the user renamed it: clients show the name in the UI language. */
+    name: z.string().min(1).max(100).nullable(),
     unit: z.literal('mmHg'),
     version: VersionSchema,
   })
