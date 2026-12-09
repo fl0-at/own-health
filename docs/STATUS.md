@@ -8,6 +8,58 @@ specification do not imply that a feature exists.
 
 ## Implemented
 
+### PR #5 sticky header and date-panel follow-up
+
+- CI run 48202370549 recorded a 155 px phone banner in the shell assertion.
+  The en-XA 320 px walk's pending Apply range click was intercepted 331 times by the
+  bottom navigation. The German catalogue and cookie tests' overview-link clicks were
+  intercepted 59 and 60 times respectively by the sticky top bar. The desktop failure
+  screenshots show the bar filling the visible 720 px viewport; the trace did not record
+  its exact total height. The en-XA trace did not record an exact banner height either.
+- Move the account identity out of the sticky header: on desktop it wraps in normal flow,
+  while on smaller screens it remains available to assistive technology. On phones the
+  date range and zone chip share a row, with the zone name as the only shortened text.
+  The narrowest phones visually hide the brand and use compact controls to keep the bar
+  small without cutting off control labels.
+- The date panel has a scrollable viewport limit, and document scroll padding reserves
+  space for the sticky header and bottom navigation. Header regression tests exercise
+  long synthetic account text, wide-text stress, a custom range and ordinary link clicks
+  after scroll positioning at phone, 320 px and 1280 px in English, German and en-XA.
+- Windows/Node 26.14.0, Chromium, long synthetic account and 0.15em shell letter spacing:
+
+  | Viewport   | English before / after | German before / after |
+  | ---------- | ---------------------- | --------------------- |
+  | 390 × 844  | 155 / 115 px           | 155 / 115 px          |
+  | 320 × 720  | 155 / 101 px           | 183 / 101 px          |
+  | 1280 × 720 | 425 / 64 px            | 3905 / 64 px          |
+
+  With the same stress en-XA measured 115, 101 and 64 px after the fix. The custom
+  range in the regression test gave the same heights.
+
+- Verification (2026-12-09, Windows, Docker Desktop, production build): the complete
+  shell, accessibility, catalogue and German specs plus the header regression spec passed
+  (40 browser tests). The same filtered integration run passed bootstrap 18, PostgreSQL
+  67 and HTTP 120. It is not full browser verification.
+- `pnpm check` passed: generation, lint, formatting, type checking, boundaries and unit tests.
+- Updated stressed 320 px empty-dashboard screenshots are under
+  `apps/web/screenshots/header-20261209/en-xa-stress-320/` (git-ignored):
+  `top-bar.png` and `bottom-nav.png`.
+
+### PR #5 German browser timeout investigation
+
+- The two failed CI traces from run 48193420297 show the same cause: the German
+  overview link "Blutdruck anzeigen" resolved and was visible, enabled and stable, but
+  the sticky top bar intercepted its click point. Playwright attempted it 59 times
+  until the 30-second test timeout; no click or tracker navigation completed.
+- The recorded aborted requests had already ended before the click attempts; the only
+  console messages in these page traces were warnings about the unrecognized
+  `browsing-topics` Permissions-Policy feature.
+- With the tests unchanged, Windows/Node 26.14.0, the production build and Chromium
+  CDP CPU throttling at 4x, 20 repetitions of each test passed (40/40). Bootstrap 18,
+  PostgreSQL 67 and HTTP 120 also passed. This did not reproduce the Linux failure.
+- The proposed test-side geometry workaround was not implemented; the product layout
+  and scroll-padding fix above addresses the obstruction without forcing clicks.
+
 ### PR #5 320 px reflow follow-up
 
 - The en-XA reflow walk applies 0.15em of extra letter spacing to the top-bar context
@@ -15,9 +67,9 @@ specification do not imply that a feature exists.
   on Windows with the chip/icon and a navigation label outside the viewport and
   document scrolling. It also checks that the icon does not shrink or leave the chip
   and that navigation labels stay inside their items.
-- The range and zone chip can wrap onto separate rows; the range text wraps rather than
-  being clipped, while the zone name remains the only truncation exemption. Navigation
-  labels wrap within their items and the bar grows to fit them.
+- The range text wraps rather than being clipped, while the zone name remains the only
+  truncation exemption. Navigation labels wrap within their items and the bar grows to
+  fit them. The subsequent sticky-header fix keeps the range and zone on the same row.
 - Verification (2026-12-09, Windows, Node 26.14.0, Docker Desktop, production build):
   - The stressed en-XA phone and 320 px walks passed, after an intermediate run exposed
     and led to fixes for a clipped date range and vertically overflowing labels.
@@ -64,9 +116,9 @@ German are shipped.
   saved language choice changes (as ADR 0012 already said). New German browser test:
   "saving units or the zone keeps German picked on the login page of an English
   browser".
-- Bug fixed: in long languages the phone header could shrink the date range together
-  with the zone name. The range now keeps its width (`flex-shrink: 0`) and only the
-  zone name is shortened, as the shell design specifies.
+- Bug fixed at this checkpoint: in long languages the phone header could shrink the
+  date range together with the zone name. The later sticky-header fix lets the range
+  wrap while continuing to shorten only the zone name.
 - Browser tests (Playwright runs with `OWNHEALTH_TEST_LOCALES=1` for `en-XA`):
   - The full state walk (`test/browser/support/walk.ts`) runs in English and German in
     both themes at desktop, phone and 320 px, with axe on every state. Expected texts

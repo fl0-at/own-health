@@ -132,7 +132,13 @@ Focus is always visible: a 2 px `--color-focus-ring` outline with an offset, nev
 | -------------------- | ------------------------------------------- | ------------------------------------------------------------------------ | --------------------- |
 | < 640 px (phone)     | Bottom bar: Dashboard, Add reading, History | Brand mark, date range, time zone, theme, Settings gear, sign out (icon) | Bottom sheet          |
 | 640–1023 px (tablet) | Narrow navigation rail                      | Date range, time zone, Add reading, theme, sign out                      | Right-hand slide-over |
-| ≥ 1024 px (desktop)  | Sidebar with brand, links and account       | As tablet                                                                | Right-hand slide-over |
+| ≥ 1024 px (desktop)  | Sidebar with brand and links                | As tablet                                                                | Right-hand slide-over |
+
+- The account identity is in normal flow below the sticky bar on desktop, where it
+  wraps without clipping; it remains available to assistive technology on smaller
+  screens. At the narrowest phone widths the brand is visually hidden to leave room
+  for the full control labels. The date-range panel scrolls within the viewport, above
+  the bottom navigation. Scroll padding leaves room for the sticky bar and bottom bar.
 
 - Navigation lists only features that exist: Dashboard, History and Settings. Settings
   is the final sidebar/rail entry and a phone top-bar gear link with accessible name
@@ -344,7 +350,7 @@ User-visible text lives in the message catalogues of `packages/i18n`
   wrap rather than truncate. The pseudo-locale `en-XA` checks this at phone width and
   320 px. The only designed truncation is the time-zone name in the phone header:
   the date range keeps its width when possible and wraps if needed; the zone name is
-  shortened with an ellipsis. The range and zone chip can move onto separate rows.
+  shortened with an ellipsis. On phones the range and zone chip share a row.
 - Use logical CSS properties (`margin-inline-start`, `padding-block`, `inset-inline`)
   in new styles, so right-to-left languages remain possible.
 - Set `lang` on text in another language than the page, such as the language names in

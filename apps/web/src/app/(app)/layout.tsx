@@ -69,18 +69,18 @@ export default async function AuthenticatedLayout({ children }: Readonly<{ child
                     <AddReadingButton />
                     <ThemeSelect initial={theme} />
                     <SettingsLink />
-                    <p className="account">
-                      <span className="account-identity">
-                        {t.rich('shell.signedInAs', {
-                          identity: (chunks) => <span data-testid="signed-in-email">{chunks}</span>,
-                          email: session.user.email,
-                          name: session.user.name,
-                        })}
-                      </span>
-                    </p>
                     <LogoutButton />
                   </div>
                 </header>
+                <p className="account">
+                  <span className="account-identity">
+                    {t.rich('shell.signedInAs', {
+                      identity: (chunks) => <span data-testid="signed-in-email">{chunks}</span>,
+                      email: session.user.email,
+                      name: session.user.name,
+                    })}
+                  </span>
+                </p>
                 <main id="main" className="app-content" tabIndex={-1}>
                   <DeviceTimeZoneNote />
                   <TrackerStatus inPage />

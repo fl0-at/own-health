@@ -10,6 +10,8 @@
 
 html {
   scrollbar-gutter: stable;
+  scroll-padding-block-start: calc(var(--top-bar-height) + var(--min-target) + var(--space-3));
+  scroll-padding-block-end: calc(var(--bottom-nav-height) + var(--space-6));
 }
 
 /* While a modal sheet is open the page cannot scroll; release the reserved gutter so

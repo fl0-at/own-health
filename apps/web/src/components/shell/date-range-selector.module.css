@@ -1,16 +1,16 @@
 .root {
   position: relative;
-  /* Beside the zone chip, the range keeps its width and the zone name is shortened. */
-  flex-shrink: 0;
-  max-width: 100%;
-  min-width: 0;
+  flex: 1 1 auto;
+  max-inline-size: 100%;
+  min-inline-size: 0;
 }
 
 .trigger {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  max-width: 100%;
+  inline-size: 100%;
+  max-inline-size: 100%;
   min-height: var(--min-target);
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border-strong);
@@ -20,6 +20,7 @@
   font: inherit;
   font-size: var(--font-size-body-sm);
   font-weight: 600;
+  line-height: var(--line-height-body-sm);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -59,12 +60,27 @@
   transform: rotate(180deg);
 }
 
+@media (max-width: 22rem) {
+  .trigger {
+    gap: var(--space-1);
+    padding-block: var(--space-1);
+    padding-inline: var(--space-2);
+    font-size: var(--font-size-caption);
+    line-height: var(--line-height-caption);
+  }
+}
+
 .panel {
   position: absolute;
   top: calc(100% + var(--space-2));
   left: 0;
   z-index: 20;
   width: min(22rem, calc(100vw - 2 * var(--space-4)));
+  max-block-size: calc(
+    100dvh - 2 * var(--top-bar-height) - 2 * var(--bottom-nav-height) - 2 * var(--space-6) -
+      env(safe-area-inset-bottom)
+  );
+  overflow-block: auto;
   padding: var(--space-4);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
