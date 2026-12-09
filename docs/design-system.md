@@ -343,7 +343,8 @@ User-visible text lives in the message catalogues of `packages/i18n`
 - Leave room for about 40 % longer text. Layouts must not depend on English widths:
   wrap rather than truncate. The pseudo-locale `en-XA` checks this at phone width and
   320 px. The only designed truncation is the time-zone name in the phone header:
-  the date range keeps its width and the zone name is shortened with an ellipsis.
+  the date range keeps its width when possible and wraps if needed; the zone name is
+  shortened with an ellipsis. The range and zone chip can move onto separate rows.
 - Use logical CSS properties (`margin-inline-start`, `padding-block`, `inset-inline`)
   in new styles, so right-to-left languages remain possible.
 - Set `lang` on text in another language than the page, such as the language names in

@@ -41,9 +41,10 @@
 }
 
 .label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
+  white-space: normal;
 }
 
 .chevron {

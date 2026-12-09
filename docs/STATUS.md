@@ -8,6 +8,30 @@ specification do not imply that a feature exists.
 
 ## Implemented
 
+### PR #5 320 px reflow follow-up
+
+- The en-XA reflow walk applies 0.15em of extra letter spacing to the top-bar context
+  and bottom-nav labels at each state. Against the previous CSS, the 320 px walk failed
+  on Windows with the chip/icon and a navigation label outside the viewport and
+  document scrolling. It also checks that the icon does not shrink or leave the chip
+  and that navigation labels stay inside their items.
+- The range and zone chip can wrap onto separate rows; the range text wraps rather than
+  being clipped, while the zone name remains the only truncation exemption. Navigation
+  labels wrap within their items and the bar grows to fit them.
+- Verification (2026-12-09, Windows, Node 26.14.0, Docker Desktop, production build):
+  - The stressed en-XA phone and 320 px walks passed, after an intermediate run exposed
+    and led to fixes for a clipped date range and vertically overflowing labels.
+  - The English and German 320 px axe/reflow walks passed in both themes (4 tests).
+  - Each focused integration run also passed bootstrap 18, PostgreSQL 67 and HTTP 120.
+    These focused runs are not full browser verification.
+  - A Chromium probe using the actual CSS at a constrained chip width confirmed a full
+    16 px icon inside the chip and an ellipsized, shortened long zone name.
+  - `pnpm check` passed: all six fast checks, including 22 root tests and 500
+    package/web unit tests.
+  - Stressed 320 px empty-dashboard screenshots are under
+    `apps/web/screenshots/ci-reflow-20261209/en-xa-stress-320/` (git-ignored):
+    `top-bar.png` and `bottom-nav.png`.
+
 ### Milestone 2d checkpoint 2d.8: German review, language walks and final gates (ADR 0012)
 
 Milestone 2d is finished: every web UI string is in the catalogues, and English and

@@ -1,3 +1,6 @@
+import { mkdir } from 'node:fs/promises';
+import path from 'node:path';
+
 import AxeBuilder from '@axe-core/playwright';
 import { PSEUDO_LOCALE } from '@ownhealth/i18n';
 import type { Locator, Page } from '@playwright/test';
@@ -88,8 +91,8 @@ test.describe('every page and state', () => {
     }
   }
 
-  // The pseudo-locale lengthens every message by about 40 %: nothing may scroll sideways,
-  // leave the viewport or be clipped at phone width and at 320 px.
+  // The pseudo-locale lengthens every message by about 40 %. Extra shell letter spacing
+  // exercises wide system fonts without depending on which fonts the runner has installed.
   for (const viewport of VIEWPORTS.filter(({ name }) => name !== 'desktop')) {
     test(`reflows longer text without clipping (en-XA, ${viewport.name})`, async ({ browser }) => {
       const language = uiLanguage(PSEUDO_LOCALE);
@@ -106,12 +109,73 @@ test.describe('every page and state', () => {
           page,
           account,
           async (state) => {
+            await page.evaluate(() => {
+              for (const element of document.querySelectorAll(
+                '.top-bar-context, .top-bar-context *, .bottom-nav-link > span, .bottom-nav-add > span:not(.bottom-nav-add-icon)',
+              )) {
+                if (element instanceof HTMLElement) element.style.letterSpacing = '0.15em';
+              }
+            });
             failures.push(...(await layoutFaults(page, state)));
+            failures.push(
+              ...(
+                await page.evaluate(() => {
+                  const faults: string[] = [];
+                  const chip = document.querySelector('.time-zone-chip');
+                  const icon = chip?.querySelector('svg');
+                  if (chip && icon) {
+                    const chipBox = chip.getBoundingClientRect();
+                    const iconBox = icon.getBoundingClientRect();
+                    const iconSize = Number.parseFloat(
+                      getComputedStyle(document.documentElement).fontSize,
+                    );
+                    if (
+                      iconBox.width > 0 &&
+                      (iconBox.width < iconSize - 0.5 ||
+                        iconBox.left < chipBox.left - 0.5 ||
+                        iconBox.right > chipBox.right + 0.5)
+                    ) {
+                      faults.push('time-zone icon shrinks or escapes its chip');
+                    }
+                  }
+                  for (const label of document.querySelectorAll(
+                    '.bottom-nav-link > span, .bottom-nav-add > span:not(.bottom-nav-add-icon)',
+                  )) {
+                    const box = label.getBoundingClientRect();
+                    const item = label.parentElement!.getBoundingClientRect();
+                    if (
+                      box.width > 0 &&
+                      (box.left < item.left - 0.5 ||
+                        box.right > item.right + 0.5 ||
+                        box.top < item.top - 0.5 ||
+                        box.bottom > item.bottom + 0.5)
+                    ) {
+                      faults.push('bottom navigation label escapes its item');
+                    }
+                  }
+                  return faults;
+                })
+              ).map((fault) => `${state}: ${fault}`),
+            );
             for (const clipped of await truncatedText(page)) {
               // By design (shell.css) a phone shortens the zone name beside the date range;
               // the full name stays in the chip's accessible name and in the entry form.
               if (clipped.startsWith('span.time-zone-name ')) continue;
               failures.push(`${state}: ${clipped}`);
+            }
+            const screenshots = process.env['OWNHEALTH_SCREENSHOTS'];
+            if (screenshots && viewport.name === '320 px' && state === 'empty dashboard') {
+              const folder = path.join(
+                process.cwd(),
+                'screenshots',
+                screenshots,
+                'en-xa-stress-320',
+              );
+              await mkdir(folder, { recursive: true });
+              await page.locator('.top-bar').screenshot({ path: path.join(folder, 'top-bar.png') });
+              await page
+                .locator('.bottom-nav')
+                .screenshot({ path: path.join(folder, 'bottom-nav.png') });
             }
           },
           language,
