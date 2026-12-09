@@ -88,6 +88,28 @@ German are shipped.
 
 ### PR #5 browser timeout follow-up
 
+- After the next CI run reached the 30-minute job limit, the verification job timeout
+  was raised to 60 minutes and the SHA-pinned browser artifact upload changed to
+  `always()`. Upload after cancellation is best-effort: a hard job timeout can still
+  prevent a later step from running. CI also uses Playwright's GitHub reporter alongside
+  the list reporter, so failure details are emitted as annotations when a test ends.
+- Environment comparison for the three failures in that run:
+  - Local Windows used Node 26.12.0 (ICU 78.3); CI used Ubuntu 24.04 and Node 24.22.3.
+    Runtime/ICU differences and runner speed or scheduling could affect locale-dependent
+    output or timing. The two 30.0-second failures match Playwright's default test
+    timeout, but the log does not identify what was waiting.
+  - The UI uses system fonts. Windows has Segoe UI and Arial; CI had Liberation and
+    additional fonts installed by Playwright. Different font metrics and rendering could
+    affect 320 px reflow, though the log does not establish that the 34.6-second failure
+    was an overflow or identify its cause.
+  - Both environments used Playwright 1.65.1 and Chromium/headless shell revision 1255,
+    version 159.0.8154.6; the binaries were Windows and Linux builds, respectively.
+    Thus no browser revision mismatch was found.
+- A synthetic failing Playwright test confirmed that the CI configuration emits an
+  annotation containing assertion details before a subsequent test runs. The three
+  affected tests were not changed or rerun for this follow-up.
+- `pnpm check` passed on Windows with Node 26.12.0: all six fast checks, including 22
+  root tests and 500 package/web unit tests. The updated workflow has not yet run in CI.
 - Audited the German weight test and its called helpers (`signInGerman`,
   `newIsolatedContext`, `applySettingsTimeZone`, the account helpers and console
   fixture). The only `waitForResponse`/`waitForRequest`/`waitForURL`/`waitForFunction`
@@ -103,8 +125,8 @@ German are shipped.
   `--repeat-each` through the integration runner. Like `OWNHEALTH_BROWSER_GREP`, a set
   value (including empty) prints a partial-verification warning and is refused by
   `pnpm verify`. Invalid repeat counts fail before any resources start.
-- CI uploads `apps/web/test-results` on failure, including retained Playwright traces,
-  with seven-day retention and a release-labelled commit-SHA pin.
+- The earlier follow-up added a CI upload of `apps/web/test-results`, including retained
+  Playwright traces, with seven-day retention and a release-labelled commit-SHA pin.
 - Verification (2026-12-08, Windows, existing current production build):
   - `OWNHEALTH_BROWSER_GREP='German weight entry, strict decimal comma, settings and exact unit conversion$'`
     and `OWNHEALTH_BROWSER_REPEAT=20`, through `pnpm test:integration`: **20/20 browser

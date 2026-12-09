@@ -26,7 +26,7 @@ export default defineConfig({
   ...(process.env['OWNHEALTH_BROWSER_GREP']
     ? { grep: new RegExp(process.env['OWNHEALTH_BROWSER_GREP']) }
     : {}),
-  reporter: 'list',
+  reporter: process.env['CI'] ? [['list'], ['github']] : 'list',
   use: {
     baseURL,
     browserName: 'chromium',
