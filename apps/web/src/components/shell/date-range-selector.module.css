@@ -60,11 +60,16 @@
   transform: rotate(180deg);
 }
 
-@media (max-width: 22rem) {
+@media (width < 40rem) {
   .trigger {
     gap: var(--space-1);
     padding-block: var(--space-1);
     padding-inline: var(--space-2);
+  }
+}
+
+@media (max-width: 22rem) {
+  .trigger {
     font-size: var(--font-size-caption);
     line-height: var(--line-height-caption);
   }

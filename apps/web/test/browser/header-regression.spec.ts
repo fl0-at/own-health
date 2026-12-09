@@ -1,7 +1,7 @@
 import { closeBrowserTestDb, createBrowserAccount, type BrowserAccount } from './support/accounts';
 import { test, expect } from './support/fixtures';
 import { uiLanguage } from './support/i18n';
-import { hasHorizontalOverflow, newIsolatedContext, setRange } from './support/ui';
+import { hasHorizontalOverflow, newIsolatedContext, rangeTrigger, setRange } from './support/ui';
 
 let account: BrowserAccount;
 test.beforeAll(async () => {
@@ -50,6 +50,23 @@ for (const tag of ['en', 'de', 'en-XA']) {
         const afterRange = await banner.boundingBox();
         if (viewport.width < 640) expect(afterRange!.height).toBeLessThan(120);
         expect(await hasHorizontalOverflow(page)).toBe(false);
+
+        if (viewport.width === 390) {
+          // Reproduce the third date-text line seen with the Linux runner's wider fonts.
+          await page.locator('.top-bar-context').evaluate((element) => {
+            for (const child of element.querySelectorAll<HTMLElement>('*')) {
+              child.style.letterSpacing = '0.25em';
+            }
+          });
+          const widerHeader = await banner.boundingBox();
+          expect(widerHeader!.height).toBeLessThan(120);
+          const trigger = rangeTrigger(page, language);
+          const visibleDate = await trigger.locator('span:not(.visually-hidden)').innerText();
+          await expect(trigger).toHaveAccessibleName(
+            new RegExp(visibleDate.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+          );
+          expect(await hasHorizontalOverflow(page)).toBe(false);
+        }
 
         const link = page.getByRole('link', {
           name: language.text('trackerViews.overview.view', {

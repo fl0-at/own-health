@@ -8,6 +8,32 @@ specification do not imply that a feature exists.
 
 ## Implemented
 
+### PR #5 custom-range phone trigger follow-up
+
+- At 390 px, after applying `2025-09-10` through `2026-09-09`, Windows Chromium with
+  the existing 0.15em letter-spacing stress measured a 115 px banner in English, German
+  and en-XA. Each date label used two 20 px lines in a 58 px trigger.
+- Increasing the diagnostic spacing to 0.25em reproduced the reported 135 px en-XA
+  banner locally: the date label wrapped to three lines (60 px), making the trigger
+  78 px high. English and German stayed at 115 px. This is a local width-stress
+  reproduction, not a Linux measurement.
+- The range prefix was already visually hidden. Instead of hiding any more text or
+  reducing readability, extend the compact trigger padding and gaps from the narrowest
+  phones to all phone widths below 640 px. Font sizes and the minimum touch target
+  are unchanged. No pseudo-locale-specific height exception is needed.
+- After this change, the custom-range banner measured 107 px at 390 px in all three
+  languages under both 0.15em and 0.25em spacing. At 320 px it remains 101 px and at
+  1280 px it remains 64 px under the original stress.
+- The existing regression test retains every 120 px assertion and now also checks the
+  stronger stress at 390 px, including that the full visible date text remains in the
+  accessible name located by its localised range prefix.
+- Verification (2026-12-09, Windows, Node 26.14.0, Docker Desktop, production build):
+  the complete header-regression, shell and accessibility specs passed (33 browser tests).
+  The same filtered integration run passed bootstrap 18, PostgreSQL 67 and HTTP 120.
+  This is not full browser verification or a Linux verification.
+- `pnpm check` passed: generation, lint, formatting, type checking, boundaries, 22 root
+  tests and 500 package/web unit tests.
+
 ### PR #5 sticky header and date-panel follow-up
 
 - CI run 48202370549 recorded a 155 px phone banner in the shell assertion.
