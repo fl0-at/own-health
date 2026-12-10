@@ -152,14 +152,18 @@ export interface TypeStyle {
  * Calibrated for Source Sans 3 (x-height 0.478 em, about 11 % narrower than Segoe UI or
  * Arial). Body text is one pixel larger than a 16/14 px system-font scale so its x-height
  * (8.1 px and 7.2 px) matches what Segoe UI gave at 16 and 14 px; see docs/design-system.md.
+ * Weights are 400 and 600 only; 700 is reserved for the brand (`display`). `kpiCompact`
+ * is the key figure on phones, `kpi` from the tablet breakpoint.
  */
 export const typeScale = {
-  caption: { size: 12, lineHeight: 16, weight: 500 },
+  caption: { size: 13, lineHeight: 16, weight: 400 },
   bodySm: { size: 15, lineHeight: 20, weight: 400 },
   body: { size: 17, lineHeight: 24, weight: 400 },
   titleSm: { size: 18, lineHeight: 24, weight: 600 },
   title: { size: 22, lineHeight: 28, weight: 600 },
+  pageTitle: { size: 28, lineHeight: 32, weight: 600 },
   display: { size: 32, lineHeight: 40, weight: 700 },
+  kpiCompact: { size: 32, lineHeight: 40, weight: 600 },
   kpi: { size: 40, lineHeight: 44, weight: 600 },
 } as const satisfies Record<string, TypeStyle>;
 

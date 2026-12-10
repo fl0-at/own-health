@@ -29,14 +29,19 @@
 }
 
 .figure {
-  font-size: var(--font-size-display);
-  font-weight: var(--font-weight-kpi);
-  line-height: var(--line-height-display);
+  font-size: var(--font-size-kpi-compact);
+  font-weight: var(--font-weight-kpi-compact);
+  line-height: var(--line-height-kpi-compact);
 }
 
-.emphasis .figure {
-  font-size: var(--font-size-kpi);
-  line-height: var(--line-height-kpi);
+/* The emphasised figure grows from the tablet breakpoint; on phones every figure is
+   kpiCompact, so a row of cards keeps one height. */
+@media (min-width: 40rem) {
+  .emphasis .figure {
+    font-size: var(--font-size-kpi);
+    font-weight: var(--font-weight-kpi);
+    line-height: var(--line-height-kpi);
+  }
 }
 
 .unit {

@@ -198,7 +198,7 @@ documentation.
   6. Header: theme icon button with its panel (app shell and login), theme under
      Settings → Appearance, identity to the sidebar footer. Re-measure the banner
      budgets without raising them.
-  7. Type: `pageTitle`, phone `kpi`, caption 13 px if the budgets allow.
+  7. Type: `pageTitle`, phone `kpi`, caption 13 px if the budgets allow (done: 13 px).
   8. Icon swap, one area at a time, deleting the hand-drawn icons.
   9. Chart foundation: pure `barLayout()` and day grouping with unit tests; `dataInk`,
      `meanLine`, `chartBaseline` tokens.

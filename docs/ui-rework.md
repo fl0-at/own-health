@@ -25,7 +25,7 @@ deleted.
 | Success colour       | Stays green, always with the CheckCircle icon and text.                                                                                                              |
 | Mean labels          | Legend only; no direct labels at the line ends.                                                                                                                      |
 | Totals tables        | Unchanged (one row per day); revisit after the 14-day default ships.                                                                                                 |
-| Caption size         | Try 13 px in the type step; keep 12 px if any layout budget would need raising.                                                                                      |
+| Caption size         | 13 px (weight 400, line height 16): no layout budget needed raising (step 7); the stress headroom at 320 px is smaller, see the type section.                        |
 | Bundle budget        | `check:bundle` gains a client-JS size budget in step 1.                                                                                                              |
 
 ## Colour
@@ -160,8 +160,12 @@ the table, which always lists every reading.
 
 ## Type, spacing, motion, controls
 
-- `pageTitle` 28/32 600 (new); `kpi` 32/40 on phones, 40/44 from tablet; weights 400 and
-  600 only, 700 for the brand.
+- `pageTitle` 28/32 600 (new); `kpi` 32/40 on phones (`kpiCompact`), 40/44 from tablet;
+  weights 400 and 600 only, 700 for the brand; `caption` 13/16 400.
+- Measured in step 7 (stressed phone banner, en / de / en-XA): unchanged at 107 px
+  (390) and 101 px (320). The first stress leaving less than 10 px of headroom moved from
+  0.28em to 0.22em (en-XA, 320 px; de 0.36em to 0.30em), and the en-XA "Add reading" nav
+  label at 320 px wraps to three lines, so that bottom bar grows from 78 to 94 px.
 - Gutters 16 / 24 / 32, card padding 16 / 20 / 24, section gap 24 / 24 / 32.
 - Motion: `durationFast` 120, `durationBase` 200, `durationSlow` 280 (new); only opacity
   and transform; all zero under `prefers-reduced-motion`; charts never animate.

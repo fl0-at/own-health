@@ -42,16 +42,16 @@ code is the reference implementation:
 `packages/design-tokens/src/tokens.ts` is the single source of truth. All lengths are
 unitless numbers in CSS pixels, which equal density-independent pixels (dp) on Android.
 
-| Group      | Tokens                                                                                                                                                                      |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Colour     | 22 roles per theme: neutral surfaces with hover and selected fills, borders, text, accent, focus ring, action outcomes, one data ink, mean line, baseline, chart grid, axis |
-| Spacing    | 4 px grid: `0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64`                                                                                                                        |
-| Radius     | `sm 6` (chips), `md 10` (buttons, inputs), `lg 12` (cards, panels), `xl 16` (sheet), `pill`                                                                                 |
-| Type scale | `caption 12/16`, `bodySm 15/20`, `body 17/24`, `titleSm 18/24`, `title 22/28`, `display 32/40`, `kpi 40/44` (size/line height)                                              |
-| Font       | Source Sans 3, then the system stack; measurements use lining, tabular figures ([Font](#font))                                                                              |
-| Elevation  | No shadows. Level 0 page (`bg`), 1 card (`surface` + hairline), 2 sheet, dialog, panel (`surfaceRaised` + hairline, scrim when modal)                                       |
-| Motion     | `durationFast 120 ms`, `durationBase 200 ms`, standard easing; both become 0 under reduced motion                                                                           |
-| Layout     | Breakpoints `tablet 640`, `desktop 1024`; sidebar 248, rail 88, top bar 64, bottom bar 64, sheet 448, content max 1280; KPI minimum 224; touch target 44                    |
+| Group      | Tokens                                                                                                                                                                                                                         |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Colour     | 22 roles per theme: neutral surfaces with hover and selected fills, borders, text, accent, focus ring, action outcomes, one data ink, mean line, baseline, chart grid, axis                                                    |
+| Spacing    | 4 px grid: `0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64`                                                                                                                                                                           |
+| Radius     | `sm 6` (chips), `md 10` (buttons, inputs), `lg 12` (cards, panels), `xl 16` (sheet), `pill`                                                                                                                                    |
+| Type scale | `caption 13/16`, `bodySm 15/20`, `body 17/24`, `titleSm 18/24`, `title 22/28`, `pageTitle 28/32`, `display 32/40`, `kpiCompact 32/40`, `kpi 40/44` (size/line height); weights 400 and 600, 700 only for the brand (`display`) |
+| Font       | Source Sans 3, then the system stack; measurements use lining, tabular figures ([Font](#font))                                                                                                                                 |
+| Elevation  | No shadows. Level 0 page (`bg`), 1 card (`surface` + hairline), 2 sheet, dialog, panel (`surfaceRaised` + hairline, scrim when modal)                                                                                          |
+| Motion     | `durationFast 120 ms`, `durationBase 200 ms`, standard easing; both become 0 under reduced motion                                                                                                                              |
+| Layout     | Breakpoints `tablet 640`, `desktop 1024`; sidebar 248, rail 88, top bar 64, bottom bar 64, sheet 448, content max 1280; KPI minimum 224; touch target 44                                                                       |
 
 ### Web
 
@@ -140,8 +140,10 @@ UI (0.500), Roboto (about 0.53) or Arial (0.519). At 16 and 14 px its lowercase 
 were 7.6 and 6.7 px tall, noticeably smaller on a phone than the system text before. The
 body sizes were therefore raised by one pixel: `body` 17 px and `bodySm` 15 px give
 x-heights of 8.1 and 7.2 px, about what Segoe UI gave at 16 and 14 px. Line heights (24
-and 20 px) are unchanged, so the vertical rhythm stays on the 4 px grid. `caption`
-(12 px, weight 500) and the headings are unchanged. Because the font is about 11–13 %
+and 20 px) are unchanged, so the vertical rhythm stays on the 4 px grid. Milestone 2e
+raised `caption` to 13 px at weight 400 (line height still 16 px), added `pageTitle`
+28/32 for the page heading, and made the key figure `kpiCompact` 32/40 on phones and
+`kpi` 40/44 from the tablet breakpoint. Because the font is about 11–13 %
 narrower than Segoe UI or Arial, the larger body text still takes less width than before.
 The root font size stays at the browser default (16 px), so user zoom and `rem`-based
 spacing behave as before.
@@ -158,7 +160,9 @@ font:
 
 The phone banner budget is 120 px. With the stress applied it stays at or below 107 px at
 390 px and 101 px at 320 px in en, de and en-XA, so the headroom is at least 10 px. The
-first stress that leaves less than 10 px is 0.28em (en-XA, 320 px). Re-calibrate when the
+first stress that leaves less than 10 px is 0.22em (en-XA, 320 px; 0.30em in German),
+because the range trigger at 320 px uses the 13 px caption; with the 12 px caption it was
+0.28em. Re-calibrate when the
 font, type scale or shell layout changes. Never raise a budget to fit.
 
 **Reports (future).** Source Serif 4 (same family, OFL-1.1) is a candidate for printed and

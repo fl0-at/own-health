@@ -1,6 +1,6 @@
 # Status
 
-Last updated: milestone 2e UI rework, steps 1–6 and 9–10 (2026-12-10).
+Last updated: milestone 2e UI rework, step 7 (2026-12-11).
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
@@ -8,7 +8,7 @@ specification do not imply that a feature exists.
 
 ## Implemented
 
-### Milestone 2e UI rework, steps 1–6 and 9–10 (2026-12-10)
+### Milestone 2e UI rework, steps 1–7 and 9–10 (2026-12-10 to 2026-12-11)
 
 Plan and decisions: [implementation plan 2e](implementation-plan.md#2e-ui-rework),
 [UI rework spec](ui-rework.md), [ADR 0023](adr/0023-icon-data-and-chart-rendering.md).
@@ -32,6 +32,10 @@ Plan and decisions: [implementation plan 2e](implementation-plan.md#2e-ui-rework
 - **Header (step 6):** a 44 px theme button with a three-option panel on every layout; the
   same choice on the sign-in page and in Settings → Appearance. On desktops at least
   32 rem tall the signed-in identity sits at the bottom of the sidebar.
+- **Type (step 7):** `pageTitle` 28/32 600 for page headings; key figures `kpiCompact`
+  32/40 on phones and `kpi` 40/44 from the tablet breakpoint; `caption` 13/16 at weight 400. The stressed phone banner stays at 107 px (390) and 101 px (320) in en, de and
+  en-XA; the first stress leaving less than 10 px of headroom moved from 0.28em to
+  0.22em (en-XA, 320 px).
 - **Chart foundation and BP chart (steps 9–10):** `dashboard/bar-layout.ts` (bar width,
   individual or daily, exact daily means; unit-tested) and `PressureChartCard`: one SVG
   bar per reading or, when a day's readings do not fit, per day's exact average; outlined
