@@ -173,6 +173,47 @@ documentation.
   browser smoke/accessibility coverage meet SPEC §17.4 for existing screens; final gate
   passes. Future milestone 3 tracker screens must also meet these requirements.
 
+### 2e. UI rework
+
+- **Dependencies:** Milestone 2d.
+- **Spec:** [docs/ui-rework.md](ui-rework.md) records the decisions of 2026-12-10
+  (neutral Hairline direction, Iris accent, off-black dark theme, bar-only charts,
+  Phosphor icons as copied path data, 14-day default range).
+- **ADRs:** [ADR 0023](adr/0023-icon-data-and-chart-rendering.md), _Icon data and chart
+  rendering_ (copied Phosphor path data in a data-only package; plain SVG charts
+  replacing Recharts).
+- **Steps:** each is small and keeps `pnpm check` green; the browser specs named per
+  step run as well.
+  1. Baseline: review screenshots `rework-0`, client-JS size per route in STATUS, and a
+     size budget in `check:bundle`.
+  2. Colour: neutral bases, Iris accent, `hover` and `selected` roles, neutral
+     callouts; `*Subtle` roles and tinted fills retired. Interim chart series colours
+     become neutral inks (shapes still separate them). Accessibility and forced-colour
+     specs.
+  3. Elevation and radius: shadows to `none`, hairline cards, scrims; `lg` 12, `xl` 16.
+  4. Default range 14 days, presets 7/14/30/90/365.
+  5. Icons foundation (moved ahead of the header, which needs the theme icons):
+     `@ownhealth/icons` generator, data and freshness test, `<Icon>`, `iconSize` token,
+     Phosphor notice, ADR 0023.
+  6. Header: theme icon button with its panel (app shell and login), theme under
+     Settings → Appearance, identity to the sidebar footer. Re-measure the banner
+     budgets without raising them.
+  7. Type: `pageTitle`, phone `kpi`, caption 13 px if the budgets allow.
+  8. Icon swap, one area at a time, deleting the hand-drawn icons.
+  9. Chart foundation: pure `barLayout()` and day grouping with unit tests; `dataInk`,
+     `meanLine`, `chartBaseline` tokens.
+  10. BP bar chart in SVG with legend, readout, keyboard and forced colours.
+  11. Pulse, numeric and weight value ticks; count and duration bars; sparklines;
+      remove the `series*` tokens and Recharts.
+  12. Polish (buttons, fields, empty states, motion), full screenshots in en, de and
+      en-XA, final `design-system.md`, STATUS and the final gates; delete
+      `ui-rework.md`.
+- **Exit criteria:** WCAG 2.2 AA in both themes with the ratios enforced by token tests;
+  colour is never the only signal; no clinical styling; missing days never drawn as
+  zero; exact values available as text; layout budgets unchanged and green in en, de and
+  en-XA at 390 and 320 px and at 200 % zoom; tokens platform-neutral; no remote requests;
+  bundle checks green; final gate passes.
+
 ## 3. Trackers and tracker management
 
 - **Dependencies:** Milestones 2a–2d.
