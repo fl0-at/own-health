@@ -22,6 +22,7 @@
     "@ownhealth/design-tokens": "workspace:*",
     "@ownhealth/domain": "workspace:*",
     "@ownhealth/i18n": "workspace:*",
+    "@ownhealth/icons": "workspace:*",
     "better-auth": "catalog:",
     "next": "catalog:",
     "react": "catalog:",
