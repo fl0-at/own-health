@@ -42,7 +42,7 @@ function fontFamily(): string {
 function staticDeclarations(): string {
   const entries: (readonly [string, string])[] = [
     ['font-sans', fontFamily()],
-    ['font-numeric', font.numericVariant],
+    ['font-numeric', font.numericVariant.join(' ')],
     ...Object.entries(space).map(([key, value]) => [`space-${key}`, rem(value)] as const),
     ...Object.entries(radius).map(
       ([key, value]) => [`radius-${key}`, key === 'pill' ? `${value}px` : rem(value)] as const,

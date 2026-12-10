@@ -18,6 +18,7 @@ import { ThemeSelect } from '@/components/theme-select';
 import { BrandMark } from '@/components/ui/icons';
 import { ConfirmProvider } from '@/components/ui/confirm-dialog';
 import { requireSession } from '@/server/auth/current-session';
+import { getTranslator } from '@/server/i18n/request-locale';
 import { loadSettings } from '@/server/settings/load';
 import { SettingsProvider } from '@/components/settings/settings-provider';
 import { SettingsLink } from '@/components/shell/top-bar-actions';
@@ -35,13 +36,14 @@ export default async function AuthenticatedLayout({ children }: Readonly<{ child
   const session = await requireSession();
   const settings = await loadSettings(session.user.id);
   const theme = parseThemeCookie((await cookies()).get(THEME_COOKIE_NAME)?.value) ?? 'system';
+  const t = await getTranslator();
   return (
     <SettingsProvider initial={settings}>
       <DisplayProvider>
         <ConfirmProvider>
           <DiaryProvider>
             <a className="skip-link" href="#main">
-              Skip to content
+              {t('shell.skipToContent')}
             </a>
             <div className="app-shell">
               <aside className="sidebar">
@@ -67,15 +69,18 @@ export default async function AuthenticatedLayout({ children }: Readonly<{ child
                     <AddReadingButton />
                     <ThemeSelect initial={theme} />
                     <SettingsLink />
-                    <p className="account">
-                      <span className="account-identity">
-                        Signed in as <span data-testid="signed-in-email">{session.user.email}</span>{' '}
-                        ({session.user.name})
-                      </span>
-                    </p>
                     <LogoutButton />
                   </div>
                 </header>
+                <p className="account">
+                  <span className="account-identity">
+                    {t.rich('shell.signedInAs', {
+                      identity: (chunks) => <span data-testid="signed-in-email">{chunks}</span>,
+                      email: session.user.email,
+                      name: session.user.name,
+                    })}
+                  </span>
+                </p>
                 <main id="main" className="app-content" tabIndex={-1}>
                   <DeviceTimeZoneNote />
                   <TrackerStatus inPage />

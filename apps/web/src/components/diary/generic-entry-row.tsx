@@ -1,7 +1,11 @@
 import type { GenericEntry, GenericTracker } from '@ownhealth/contracts';
+import type { ReactNode } from 'react';
 import { sameTimeZone } from '@ownhealth/domain';
+import { useTranslations } from 'use-intl';
 
 import { formatInstant } from '../format';
+import { useFormatters } from '../i18n/formatters';
+import { trackerDisplayName } from '../tracker-name';
 import { EditIcon, TrashIcon } from '../ui/icons';
 import { bloodPressureEntry } from './blood-pressure-adapter';
 import { entrySummary } from './entry-summary';
@@ -25,43 +29,56 @@ export function GenericEntryRow({
   readonly onEdit: () => void;
   readonly onDelete: () => void;
 }) {
+  const t = useTranslations();
+  const fmt = useFormatters();
+  const locale = fmt.locale;
   const { settings } = useSettings();
+  const trackerName = trackerDisplayName(tracker, t);
   const archived = tracker.archivedAt !== null;
   // The time above is in the settings zone; a different original zone is named with its own time.
   const recordedElsewhere = timeZone !== null && !sameTimeZone(entry.originalTimezone, timeZone);
   const bpDetails =
     entry.data.kind === 'blood_pressure'
       ? [
-          entry.data.values.arm ? `${entry.data.values.arm} arm` : null,
-          entry.data.values.posture,
+          entry.data.values.arm === 'left'
+            ? t('entry.row.armLeft')
+            : entry.data.values.arm === 'right'
+              ? t('entry.row.armRight')
+              : null,
+          entry.data.values.posture === 'sitting'
+            ? t('entry.row.postureSitting')
+            : entry.data.values.posture === 'standing'
+              ? t('entry.row.postureStanding')
+              : entry.data.values.posture === 'lying'
+                ? t('entry.row.postureLying')
+                : null,
         ].filter(Boolean)
       : [];
   const details = (
     <>
       {recordedElsewhere ? (
         <p data-testid="original-time-zone">
-          Recorded in {entry.originalTimezone}:{' '}
-          {formatInstant(entry.occurredAt, entry.originalTimezone)} (UTC offset{' '}
-          {entry.originalUtcOffsetMinutes >= 0 ? '+' : ''}
-          {entry.originalUtcOffsetMinutes} min)
+          {t('entry.row.recordedIn', {
+            zone: entry.originalTimezone,
+            time: formatInstant(entry.occurredAt, entry.originalTimezone, locale),
+            offset: new Intl.NumberFormat(locale, { signDisplay: 'always' }).format(
+              entry.originalUtcOffsetMinutes,
+            ),
+          })}
         </p>
       ) : null}
       {bpDetails.length > 0 ? <p>{bpDetails.join(' · ')}</p> : null}
       {entry.note ? <p className={styles.note}>{entry.note}</p> : null}
-      {archived ? (
-        <p>
-          Archived tracker: entries remain visible, but cannot be edited or deleted until the
-          tracker is restored.
-        </p>
-      ) : null}
+      {archived ? <p>{t('entry.row.archived')}</p> : null}
     </>
   );
   const summary =
     !settings && tracker.builtinKey === 'weight'
-      ? 'Weight display units unavailable'
-      : entrySummary(entry, tracker, settings?.weightUnit);
-  const when = timeZone ? formatInstant(entry.occurredAt, timeZone) : entry.occurredAt;
-  const name = `${tracker.name}, ${summary} from ${when}`;
+      ? t('entry.row.weightUnavailable')
+      : entrySummary(entry, t, fmt, tracker, settings?.weightUnit);
+  const when = timeZone ? formatInstant(entry.occurredAt, timeZone, locale) : entry.occurredAt;
+  const name = t('entry.row.entryName', { tracker: trackerName, summary, when });
+  const hidden = (chunks: ReactNode) => <span className="visually-hidden">{chunks}</span>;
   const actions = archived ? null : entry.data.kind === 'blood_pressure' ? (
     <>
       <EditReadingButton
@@ -86,7 +103,7 @@ export function GenericEntryRow({
         onClick={onEdit}
       >
         <EditIcon />
-        Edit<span className="visually-hidden"> reading {name}</span>
+        {t.rich('entry.row.edit', { name, hidden })}
       </button>
       <button
         className="button button-secondary"
@@ -95,7 +112,7 @@ export function GenericEntryRow({
         onClick={onDelete}
       >
         <TrashIcon />
-        Delete<span className="visually-hidden"> reading {name}</span>
+        {t.rich('entry.row.delete', { name, hidden })}
       </button>
     </>
   );
@@ -103,8 +120,7 @@ export function GenericEntryRow({
     <div className={styles.entry}>
       <p className={styles.tracker}>
         <TrackerIcon tracker={tracker} />
-        {tracker.name}
-        {archived ? ' · Archived' : ''}
+        {t('entry.row.tracker', { tracker: trackerName, archived: archived ? 'yes' : 'no' })}
       </p>
       {entry.data.kind === 'blood_pressure' ? (
         <ReadingRow

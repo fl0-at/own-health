@@ -939,6 +939,55 @@ describe('generic tracker mutations', () => {
     expect(await replay.json()).toEqual(await first.json());
   });
 
+  it('refuses a missing name for custom trackers on create and update', async () => {
+    const entityId = randomUUID();
+    const path = `/api/v1/trackers/${entityId}`;
+    const configuration = {
+      unit: null,
+      displayPrecision: null,
+      inputMin: null,
+      inputMax: null,
+    };
+    const create = (name: string | null) =>
+      request('/api/v1/trackers', {
+        method: 'POST',
+        cookie: session.cookie,
+        origin: origin(),
+        json: {
+          mutationId: randomUUID(),
+          entityId,
+          operation: 'create',
+          baseVersion: null,
+          payload: {
+            kind: 'count',
+            builtinKey: null,
+            configSchemaVersion: 1,
+            name,
+            ...configuration,
+          },
+        },
+      });
+    expect((await create(null)).status).toBe(400);
+    expect((await request(path, { cookie: session.cookie })).status).toBe(404);
+    expect((await create('Synthetic named')).status).toBe(201);
+    const unnamed = await request(path, {
+      method: 'PATCH',
+      cookie: session.cookie,
+      origin: origin(),
+      json: {
+        mutationId: randomUUID(),
+        entityId,
+        operation: 'update',
+        baseVersion: 1,
+        payload: { name: null, archived: false, ...configuration },
+      },
+    });
+    expect(unnamed.status).toBe(400);
+    expect(
+      GenericTrackerSchema.parse(await (await request(path, { cookie: session.cookie })).json()),
+    ).toMatchObject({ name: 'Synthetic named', version: 1 });
+  });
+
   it('creates, edits and replays tracker changes without sharing mutation IDs across types', async () => {
     const tracker = {
       mutationId: randomUUID(),

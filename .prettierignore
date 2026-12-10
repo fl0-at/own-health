@@ -9,3 +9,4 @@ packages/contracts/openapi
 packages/design-tokens/generated
 docs/SPEC.md
 infra/postgres/test-fixtures/
+packages/i18n/src/generated

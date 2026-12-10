@@ -180,15 +180,18 @@ try {
   await migrate('deploy');
   for (const owner of owners) {
     const settings = await client.query(
-      'SELECT time_zone, weight_unit, height_unit, units_source, version FROM user_settings WHERE owner_id = $1',
+      'SELECT settings_schema_version, time_zone, weight_unit, height_unit, units_source, locale, locale_source, version FROM user_settings WHERE owner_id = $1',
       [owner],
     );
     assert.deepEqual(settings.rows, [
       {
+        settings_schema_version: 2,
         time_zone: 'Europe/Vienna',
         weight_unit: 'kg',
         height_unit: 'cm',
         units_source: 'default',
+        locale: 'en',
+        locale_source: 'default',
         version: 1,
       },
     ]);
@@ -216,11 +219,12 @@ try {
       tracker,
     );
   assert.equal(afterTrackers.length, 3);
-  assert.equal(
-    afterTrackers.filter(
-      (item) => item.owner_id === owners[2] && item.builtin_key === 'blood_pressure',
-    ).length,
-    1,
+  assert.deepEqual(
+    afterTrackers
+      .filter((item) => item.owner_id === owners[2] && item.builtin_key === 'blood_pressure')
+      .map(({ name, version }) => ({ name, version })),
+    [{ name: null, version: 2 }],
+    'A provisioned built-in tracker keeps no English name after the upgrade.',
   );
   for (const owner of owners)
     await client.query('SELECT ownhealth_ensure_blood_pressure_tracker($1)', [owner]);

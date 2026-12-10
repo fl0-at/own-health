@@ -5,8 +5,11 @@ import {
   type LoginResponse,
 } from '@ownhealth/contracts';
 
+import { localeCookie } from '@/locale-cookie';
 import { authContextFromHeaders, signIn } from '@/server/auth/session-service';
+import { getServerConfig } from '@/server/config/env';
 import { getDb } from '@/server/db';
+import { getCatalogueRegistry } from '@/server/i18n/catalogues';
 import { apiRoute } from '@/server/http/api-route';
 import { readJsonBody } from '@/server/http/body';
 import { methodNotAllowed } from '@/server/http/method-not-allowed';
@@ -42,10 +45,25 @@ export const POST = apiRoute(ROUTE, async (request) => {
   const result = await signIn(credentials.data, authContextFromHeaders(request.headers));
   switch (result.kind) {
     case 'signed_in': {
-      await inferSettingsOnLogin(getDb(), result.user.id, request.headers.get('accept-language'));
+      const language = await inferSettingsOnLogin(
+        getDb(),
+        result.user.id,
+        request.headers.get('accept-language'),
+      );
       log('info', 'auth.login.succeeded', { route: ROUTE });
       const responseBody: LoginResponse = { user: result.user };
-      return jsonResponse(responseBody, 200, { setCookies: result.setCookies });
+      // A language chosen in Settings also applies to this device's signed-out pages.
+      const chosen =
+        language?.localeSource === 'user' &&
+        getCatalogueRegistry().info(language.locale) !== undefined;
+      return jsonResponse(responseBody, 200, {
+        setCookies: chosen
+          ? [
+              ...result.setCookies,
+              localeCookie(language.locale, getServerConfig().origin.startsWith('https://')),
+            ]
+          : result.setCookies,
+      });
     }
     case 'invalid_credentials':
       log('warn', 'auth.login.rejected', { route: ROUTE });

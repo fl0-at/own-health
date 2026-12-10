@@ -12,11 +12,12 @@
   "scripts": {
     "generate": "pnpm --filter @ownhealth/database generate",
     "lint": "eslint . --max-warnings 0",
+    "messages:types": "pnpm --filter @ownhealth/i18n messages:types",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r typecheck",
     "check": "pnpm generate && pnpm lint && pnpm format:check && pnpm typecheck && pnpm check:boundaries && pnpm test:unit",
-    "test:unit": "node --test scripts/assert-full-verification.test.mjs scripts/check-ci-sync.test.mjs && pnpm -r test:unit",
+    "test:unit": "node --test scripts/assert-full-verification.test.mjs scripts/check-ci-sync.test.mjs scripts/test-locales-config.test.mjs eslint-rules/no-literal-ui-string.test.mjs && pnpm -r test:unit",
     "build": "pnpm --filter @ownhealth/web build",
     "openapi": "pnpm --filter @ownhealth/contracts openapi",
     "tokens": "pnpm --filter @ownhealth/design-tokens tokens",

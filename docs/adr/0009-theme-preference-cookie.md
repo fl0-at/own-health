@@ -37,7 +37,11 @@ cannot be rendered by the server, so the page would first paint in the wrong the
 
 ## Consequences
 
-- Choosing a theme is the only state the web app keeps outside the server session.
+- Choosing a theme was the only state the web app kept outside the server session.
+  The language cookie `ownhealth-locale` ([ADR 0012](0012-localisation.md)) has the same
+  attributes and is likewise validated server-side, against the catalogue registry.
+  Unlike the theme, it mirrors an account setting: the login response sets it when the
+  account language was chosen by the user.
 - The Android app will store its own per-device choice (platform preferences), not
   synchronise this cookie.
 - Tests: `apps/web/test/browser/shell.spec.ts` checks the attributes in Chromium over

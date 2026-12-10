@@ -27,6 +27,7 @@ COPY apps/web/package.json apps/web/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/database/package.json packages/database/
 COPY packages/domain/package.json packages/domain/
+COPY packages/i18n/package.json packages/i18n/
 RUN pnpm install --frozen-lockfile
 
 # ---------------------------------------------------------------------------
@@ -58,10 +59,16 @@ FROM ${NODE_IMAGE} AS web
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     HOSTNAME=0.0.0.0 \
-    PORT=3000
+    PORT=3000 \
+    OWNHEALTH_CATALOGUE_DIR=/app/packages/i18n/catalogues
 WORKDIR /app
 COPY --from=build --chown=node:node /repo/apps/web/.next/standalone ./
 COPY --from=build --chown=node:node /repo/apps/web/.next/static ./apps/web/.next/static
+# Message catalogues are read at start-up from OWNHEALTH_CATALOGUE_DIR (set above, so
+# the path does not depend on the working directory), read-only for node.
+COPY --from=build /repo/packages/i18n/catalogues ./packages/i18n/catalogues
+# The image redistributes the bundled font; its licence (OFL-1.1) travels with it.
+COPY THIRD_PARTY_NOTICES.md ./
 USER node
 EXPOSE 3000
 CMD ["node", "apps/web/server.js"]

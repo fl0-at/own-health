@@ -194,7 +194,8 @@ export const GenericTrackerSchema = z
     builtinKey: z
       .enum(['blood_pressure', 'cigarettes', 'weight', 'sleep_duration', 'coffee'])
       .nullable(),
-    name: z.string().min(1).max(100),
+    /** Null only for a built-in tracker: clients show its name in the UI language. */
+    name: z.string().min(1).max(100).nullable(),
     unit: z.string().min(1).max(32).nullable(),
     displayPrecision: z.number().int().min(0).max(6).nullable(),
     inputMin: DecimalSchema.nullable(),
@@ -213,7 +214,8 @@ export const TrackerListResponseSchema = z
   .meta({ id: 'TrackerListResponse' });
 
 const TrackerConfigurationSchema = z.strictObject({
-  name: z.string().trim().min(1).max(100),
+  /** Null keeps a built-in tracker's localised name; custom trackers need a name. */
+  name: z.string().trim().min(1).max(100).nullable(),
   unit: z
     .string()
     .min(1)
@@ -231,6 +233,40 @@ const TrackerConfigurationSchema = z.strictObject({
   inputMax: DecimalSchema.nullish().transform((value) => value ?? null),
 });
 
+const TrackerCreateFields = {
+  kind: z.enum(['numeric', 'count', 'duration']),
+  configSchemaVersion: z.literal(1),
+};
+
+/*
+ * Two strict alternatives rather than a refinement, so the OpenAPI document rejects what
+ * the endpoint rejects: a custom tracker needs a name; only a built-in may omit it.
+ */
+const TrackerCreatePayloadSchema = z.union([
+  TrackerConfigurationSchema.extend({
+    ...TrackerCreateFields,
+    name: z.string().trim().min(1).max(100),
+    builtinKey: z
+      .null()
+      .optional()
+      .transform(() => null),
+  }).meta({ description: 'A custom tracker: the name is required.' }),
+  TrackerConfigurationSchema.extend({
+    ...TrackerCreateFields,
+    name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .nullish()
+      .transform((value) => value ?? null),
+    builtinKey: z.enum(['cigarettes', 'weight', 'coffee']),
+  }).meta({
+    description:
+      'A built-in tracker: an omitted or null name is stored as null and shown in the UI language.',
+  }),
+]);
+
 export const TrackerMutationSchema = z
   .discriminatedUnion('operation', [
     z.strictObject({
@@ -238,14 +274,7 @@ export const TrackerMutationSchema = z
       entityId: z.uuid(),
       operation: z.literal('create'),
       baseVersion: z.null(),
-      payload: TrackerConfigurationSchema.extend({
-        kind: z.enum(['numeric', 'count', 'duration']),
-        builtinKey: z
-          .enum(['cigarettes', 'weight', 'coffee'])
-          .nullish()
-          .transform((value) => value ?? null),
-        configSchemaVersion: z.literal(1),
-      }),
+      payload: TrackerCreatePayloadSchema,
     }),
     z.strictObject({
       mutationId: z.uuid(),

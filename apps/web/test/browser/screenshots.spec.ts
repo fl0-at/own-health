@@ -2,7 +2,7 @@ import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
 import {
   closeBrowserTestDb,
@@ -11,6 +11,7 @@ import {
   type BrowserAccount,
 } from './support/accounts';
 import { newIsolatedContext, signIn } from './support/ui';
+import { expect, test } from './support/fixtures';
 
 /**
  * Review screenshots, not assertions. Skipped unless OWNHEALTH_SCREENSHOTS names

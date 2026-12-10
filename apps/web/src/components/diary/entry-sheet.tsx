@@ -1,5 +1,8 @@
 'use client';
 
+import { useTranslations } from 'use-intl';
+
+import { trackerDisplayName } from '../tracker-name';
 import { Sheet } from '../ui/sheet';
 import { useDiary } from './diary-provider';
 import { TrackerStatus } from './tracker-status';
@@ -12,6 +15,7 @@ import { TrackerChooser } from './tracker-chooser';
  * renders no setup panel, because the page already shows one.
  */
 export function EntrySheet() {
+  const t = useTranslations();
   const {
     sheetOpen,
     closeSheet,
@@ -32,12 +36,12 @@ export function EntrySheet() {
         titleId="entry-heading"
         title={
           editing
-            ? 'Edit reading'
+            ? t('entry.sheet.edit')
             : draftTracker && draftTracker.kind !== 'blood_pressure'
-              ? `Add ${draftTracker.name}`
-              : 'Add a blood-pressure reading'
+              ? t('entry.sheet.add', { tracker: trackerDisplayName(draftTracker, t) })
+              : t('entry.sheet.addBloodPressure')
         }
-        description="Measurements are saved exactly as entered."
+        description={t('entry.sheet.description')}
       >
         {trackerReady ? (
           <>
@@ -49,7 +53,7 @@ export function EntrySheet() {
                 disabled={formLocked}
                 onClick={openSheet}
               >
-                Change tracker
+                {t('entry.sheet.changeTracker')}
               </button>
             ) : null}
             <Form />

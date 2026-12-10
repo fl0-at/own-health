@@ -1,13 +1,18 @@
 'use client';
 
+import { useTranslations } from 'use-intl';
+
+import { useMessageText } from '../i18n/formatters';
 import { CloseIcon } from '../ui/icons';
-import { isSessionExpiredMessage, useDiary } from './diary-provider';
+import { useDiary } from './diary-provider';
 
 /**
  * Page-level outcome of the last save or deletion. The live region is always
  * rendered so that screen readers announce a message when it appears.
  */
 export function DiaryNotice() {
+  const t = useTranslations();
+  const message = useMessageText();
   const { notice, conflictCurrent, dismissNotice, loadCurrentVersion } = useDiary();
   const isError = notice?.tone === 'error';
   return (
@@ -17,27 +22,28 @@ export function DiaryNotice() {
           className={isError ? 'notice callout callout-error' : 'notice callout callout-success'}
         >
           <div className="notice-content">
-            <p className="callout-title">{notice.message}</p>
-            {isError && isSessionExpiredMessage(notice.message) ? (
+            <p className="callout-title">{message(notice.message)}</p>
+            {isError && notice.message.sessionExpired ? (
               <a href="/login" target="_blank" rel="noreferrer">
-                Open sign in in a new tab
+                {t('common.openSignIn')}
               </a>
             ) : null}
             {notice.offerCurrentVersion && conflictCurrent ? (
               <div className="callout-body">
                 <p>
-                  Current saved value:{' '}
-                  <span className="numeric">
-                    {conflictCurrent.systolicMmhg}/{conflictCurrent.diastolicMmhg}
-                  </span>{' '}
-                  mmHg, version {conflictCurrent.version}.
+                  {t.rich('notice.currentValue', {
+                    systolic: String(conflictCurrent.systolicMmhg),
+                    diastolic: String(conflictCurrent.diastolicMmhg),
+                    version: String(conflictCurrent.version),
+                    value: (chunks) => <span className="numeric">{chunks}</span>,
+                  })}
                 </p>
                 <button
                   className="button button-secondary"
                   type="button"
                   onClick={() => void loadCurrentVersion()}
                 >
-                  Load saved version
+                  {t('notice.loadSaved')}
                 </button>
               </div>
             ) : null}
@@ -45,7 +51,7 @@ export function DiaryNotice() {
           <button
             className="icon-button"
             type="button"
-            aria-label="Dismiss"
+            aria-label={t('common.dismiss')}
             onClick={dismissNotice}
           >
             <CloseIcon />

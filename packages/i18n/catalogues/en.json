@@ -1,0 +1,624 @@
+{
+  "$meta": {
+    "locale": "en",
+    "name": "English",
+    "englishName": "English",
+    "direction": "ltr"
+  },
+  "language": {
+    "label": "Language",
+    "browser": "Browser language",
+    "help": "Used for menus, labels and messages. Measurements are always stored unchanged.",
+    "source": {
+      "default": "Not chosen yet: the language of your browser is used.",
+      "inferred": "Taken from your browser at sign-in.",
+      "user": "Chosen by you."
+    },
+    "conflict": "Language: {language}"
+  },
+  "common": {
+    "close": "Close",
+    "dismiss": "Dismiss",
+    "openSignIn": "Open sign in in a new tab",
+    "sessionExpired": "Session expired",
+    "unavailable": "Unavailable",
+    "noActiveTrackers": "No active trackers",
+    "decimalFormat": "Use the decimal separator of your language, without thousands separators."
+  },
+  "shell": {
+    "skipToContent": "Skip to content",
+    "signedInAs": "Signed in as <identity>{email}</identity> ({name})",
+    "signOut": "Sign out",
+    "signOutFailed": "Sign-out failed. You are still signed in.",
+    "addReading": "Add reading",
+    "timeZoneChip": "<hidden>Display time zone: </hidden><name>{zone}</name><hidden> (change in Settings)</hidden>",
+    "deviceTimeZone": "This device is in {deviceZone}. Dates and days are shown in {zone}, the zone in Settings; new entries record the device zone.",
+    "theme": {
+      "label": "Theme",
+      "system": "System theme",
+      "light": "Light theme",
+      "dark": "Dark theme"
+    }
+  },
+  "nav": {
+    "main": "Main",
+    "dashboard": "Dashboard",
+    "history": "History",
+    "settings": "Settings"
+  },
+  "auth": {
+    "tagline": "Your health. Your data.",
+    "heading": "Sign in",
+    "email": "E-mail",
+    "password": "Password",
+    "submit": "Sign in",
+    "submitting": "Signing in…",
+    "error": {
+      "rateLimited": "Too many attempts. Please wait a minute and try again.",
+      "failed": "Sign-in failed. Please try again.",
+      "unreachable": "The server could not be reached. Nothing was sent or saved."
+    }
+  },
+  "notFound": {
+    "heading": "Page not found",
+    "home": "Go to the start page"
+  },
+  "trackerPage": {
+    "archived": "Archived tracker: entries remain available for viewing."
+  },
+  "range": {
+    "active": "{context, select, dashboard {Tracker summaries from {span}, in {zone}.} history {Every reading from {span}, in {zone}.} historyBloodPressure {Every blood-pressure reading from {span}, in {zone}.} bloodPressure {Blood-pressure readings from {span}, in {zone}.} other {Observations from {span}, in {zone}.}}",
+    "trigger": "<hidden>Date range: </hidden><label>{span}</label>",
+    "title": "Date range",
+    "hint": "{hasZone, select, yes {Calendar days in {zone} (from Settings), inclusive.} other {Calendar days in the settings time zone (from Settings), inclusive.}} The dashboard and history use the same range.",
+    "presets": "Quick date ranges",
+    "preset": "{days, plural, one {Last # day} other {Last # days}}",
+    "from": "From",
+    "through": "Through",
+    "apply": "Apply range",
+    "error": {
+      "missingDates": "Choose both a start date and an end date.",
+      "tooLarge": "Choose a date range of 365 days or fewer.",
+      "order": "Choose a valid date range in chronological order.",
+      "noTimeZone": "Settings could not be loaded, so no time zone is available for dates."
+    }
+  },
+  "setup": {
+    "preparing": "Preparing your blood-pressure tracker…",
+    "noActiveTrackers": "Archived entries remain available in History. Restore a tracker through the API before adding readings.",
+    "notReadyTitle": "Blood-pressure setup is not ready",
+    "notReady": "Blood-pressure setup is not ready.",
+    "blocked": "Readings cannot be loaded or saved until setup succeeds.",
+    "retry": "Retry setup"
+  },
+  "settingsUnavailable": {
+    "title": "Settings unavailable",
+    "body": "Display units and the time zone could not be loaded. No substitute values or days are shown.",
+    "retry": "Retry settings"
+  },
+  "notice": {
+    "currentValue": "Current saved value: <value>{systolic}/{diastolic}</value> mmHg, version {version}.",
+    "loadSaved": "Load saved version"
+  },
+  "confirm": {
+    "boundary": {
+      "titleTracker": "Save a value outside the input bounds?",
+      "titleStorage": "Save a value at the storage limit?",
+      "tracker": "{tracker}: this value is outside the configured input bounds ({unitKind, select, seconds {{min} to {max} seconds} unit {{min} to {max} {unit}} other {{min} to {max}}}). This is not a clinical warning.",
+      "noMinimum": "no minimum",
+      "noMaximum": "no maximum",
+      "storage": "One value is exactly at the database storage boundary (1 or 999). This is not a clinical warning.",
+      "question": "Save the values exactly as entered?",
+      "confirm": "Save exactly as entered",
+      "cancel": "Review values"
+    },
+    "discard": {
+      "titleEdit": "Discard your unsaved changes?",
+      "titleNew": "Discard the unsaved reading?",
+      "body": "{subject, select, edit {Your changes to the reading from {when} have not been saved.} other {The values you entered for a new reading have not been saved.}} {reason, select, edit {Editing this reading replaces them.} cancelEdit {Cancelling the edit discards them.} loadCurrent {Loading the saved version replaces them.} other {Switching tracker replaces them.}}",
+      "confirm": "Discard values",
+      "cancel": "Keep values"
+    },
+    "delete": {
+      "title": "Delete this reading?",
+      "summary": "<summary></summary>.",
+      "summaryMeasured": "<summary></summary>, measured {when}.",
+      "irreversible": "Deleting cannot be undone.",
+      "confirm": "Delete reading",
+      "cancel": "Keep reading"
+    }
+  },
+  "entry": {
+    "chooser": {
+      "title": "Choose a tracker",
+      "description": "Select the tracker for your reading."
+    },
+    "sheet": {
+      "edit": "Edit reading",
+      "add": "Add {tracker}",
+      "addBloodPressure": "Add a blood-pressure reading",
+      "description": "Measurements are saved exactly as entered.",
+      "changeTracker": "Change tracker"
+    },
+    "reconcile": {
+      "recorded": "{hasZone, select, yes {{time} in {zone}; recorded} other {Recorded}} in {originalZone} (UTC offset {offset} min).",
+      "compare": "Check the saved reading and compare it with your entered values before deciding whether they describe the same measurement.",
+      "checking": "Checking…",
+      "check": "Check saved reading",
+      "saved": "Saved reading: {summary}, version {version}.",
+      "arm": "Arm: {arm}.",
+      "posture": "Posture: {posture}.",
+      "note": "{hasNote, select, yes {Saved note: {note}} other {Saved note: none}}",
+      "edit": "Edit saved reading",
+      "unavailable": "No active saved reading is available for this identifier. It may have been deleted or may not be accessible, so a previous save cannot be ruled out.",
+      "startNewHint": "Start a new reading only if these values describe a different measurement; otherwise you could create a duplicate.",
+      "startNew": "Start a new reading with these values"
+    },
+    "row": {
+      "pulse": "{value} bpm",
+      "readingName": "{systolic}/{diastolic} mmHg from {when}",
+      "entryName": "{tracker}, {summary} from {when}",
+      "edit": "Edit<hidden> reading {name}</hidden>",
+      "delete": "Delete<hidden> reading {name}</hidden>",
+      "tracker": "{tracker}{archived, select, yes { · Archived} other {}}",
+      "recordedIn": "Recorded in {zone}: {time} (UTC offset {offset} min)",
+      "armLeft": "left arm",
+      "armRight": "right arm",
+      "postureSitting": "sitting",
+      "postureStanding": "standing",
+      "postureLying": "lying",
+      "archived": "Archived tracker: entries remain visible, but cannot be edited or deleted until the tracker is restored.",
+      "weightUnavailable": "Weight display units unavailable"
+    },
+    "scalar": {
+      "hours": "Hours",
+      "minutes": "Minutes (0–59)",
+      "seconds": "Seconds (0–59)",
+      "durationHint": "Whole hours and minutes are stored as integer seconds. Existing leftover seconds are preserved.",
+      "value": "{kind, select, count {Count} other {{tracker}}}{hasUnit, select, yes { ({unit})} other {}}",
+      "bounds": "Optional input bounds: {unitKind, select, seconds {{min} to {max} seconds} unit {{min} to {max} {unit}} other {{min} to {max}}}. Values outside these bounds need confirmation and are never changed.",
+      "noMinimum": "no minimum",
+      "noMaximum": "no maximum",
+      "precision": "Values are saved exactly, without rounding. Configured display precision: {precision}.",
+      "poundsEquivalent": "Enter weight in kg. Equivalent: {pounds} lb (one decimal, half to even).",
+      "poundsInvalid": "Enter weight in kg. Enter a valid kg value to see its lb equivalent."
+    },
+    "summary": {
+      "bloodPressure": "{systolic}/{diastolic} mmHg{hasPulse, select, yes {, pulse {pulse} bpm} other {}}",
+      "value": "{value}{hasUnit, select, yes { {unit}} other {}}",
+      "count": "{hasUnit, select, yes {{count} {unit}} other {Count: {count}}}"
+    },
+    "form": {
+      "measurement": "Measurement",
+      "systolic": "Systolic (mmHg)",
+      "diastolic": "Diastolic (mmHg)",
+      "pulse": "Pulse (bpm, optional)",
+      "correctTime": "Correct measurement date and time",
+      "time": "Measurement date and time",
+      "zoneOriginal": "Time in {zone} (original zone of this entry). {editingTime, select, yes {The correction is saved in this zone.} other {The original time and zone are preserved.}}",
+      "zoneDevice": "Time in {zone} (this device).",
+      "zoneLoading": "Reading this device’s time zone…",
+      "arm": "Arm (optional)",
+      "posture": "Posture (optional)",
+      "notRecorded": "Not recorded",
+      "armLeft": "Left",
+      "armRight": "Right",
+      "postureSitting": "Sitting",
+      "postureStanding": "Standing",
+      "postureLying": "Lying",
+      "note": "Note (optional)",
+      "currentValue": "Current saved value: <value>{summary}</value>, version {version}.",
+      "locked": "Inputs are locked so a retry uses the same identifier and unchanged values.",
+      "saving": "Saving…",
+      "retry": "Retry save",
+      "saveChanges": "Save changes",
+      "save": "Save reading",
+      "cancelEdit": "Cancel edit"
+    }
+  },
+  "dashboard": {
+    "summaryHeading": "Summary",
+    "chartsHeading": "Charts and recent readings",
+    "loading": "Loading dashboard…",
+    "unavailable": "Dashboard unavailable",
+    "retry": "Retry dashboard",
+    "notLoaded": "No figures are shown until the dashboard loads; this does not mean your diary is empty.",
+    "todayIncomplete": "Today is incomplete. Counts and averages may change as readings are added.",
+    "error": {
+      "sessionExpired": "Your session expired. Sign in again to reload the dashboard.",
+      "tooLarge": "Choose a date range of 365 days or fewer.",
+      "invalidTimeZone": "The settings time zone could not be used. Choose another time zone in Settings.",
+      "loadFailed": "The dashboard could not be loaded. Retry.",
+      "unverified": "The dashboard response could not be verified. Retry.",
+      "unreachable": "The server could not be reached. Dashboard data is unavailable."
+    },
+    "kpi": {
+      "latest": "Latest reading",
+      "pair": "{systolic}/{diastolic}",
+      "pulse": "Pulse {value} bpm",
+      "pulseNotRecorded": "Pulse not recorded",
+      "noReadings": "No readings in this range",
+      "mean": "Period mean",
+      "trend": "Trend of {mode, select, raw {{count, plural, one {# reading} other {# readings}}} other {{count, plural, one {# daily average} other {# daily averages}}}}: systolic from {systolicLow} to {systolicHigh} mmHg (round markers{systolicMean, select, yes {, dashed mean line} other {}}), diastolic from {diastolicLow} to {diastolicHigh} mmHg (square markers{diastolicMean, select, yes {, dotted mean line} other {}}).",
+      "meanOf": "Mean of {count, plural, one {# reading} other {# readings}}",
+      "pulseMean": "Pulse mean {value} bpm (n={count})",
+      "noPulse": "No pulse readings",
+      "readings": "Readings",
+      "perDay": "Readings per day: at most {count}, on {date}. Days without readings are shown as baseline ticks.",
+      "perDayNone": "Readings per day: no readings on any day of the range.",
+      "readingsInRange": "{count, plural, one {Reading in this range} other {Readings in this range}}",
+      "daysLogged": "Days logged",
+      "daysOf": "of {count, plural, one {# day} other {# days}}",
+      "days": "{logged, plural, one {# day} other {# days}} with readings and {missing, plural, one {# day} other {# days}} without. Longest stretch without readings: {gap, plural, one {# day} other {# days}}.",
+      "daysHint": "Days with at least one reading"
+    },
+    "chart": {
+      "statusRaw": "Individual readings",
+      "statusDaily": "Daily averages",
+      "pressureTitle": "Blood pressure",
+      "pulseTitle": "Pulse",
+      "descriptionRaw": "Individual readings. Points are not connected.",
+      "descriptionDaily": "Daily averages are placed at the start of each local date. Each day is measurement-weighted; points are not connected.",
+      "pressureDescriptionRaw": "Each bar connects the diastolic and systolic values of one reading. Separate readings are not connected.",
+      "pressureDescriptionDaily": "Each bar connects the daily diastolic and systolic averages at the start of the local date. Daily averages are measurement-weighted; separate days are not connected.",
+      "noPressure": "No blood-pressure readings in this range.",
+      "pressureLabel": "Systolic and diastolic blood-pressure {mode, select, raw {readings} other {daily averages}} for {from} through {through}.",
+      "pulseLabel": "Pulse {mode, select, raw {readings} other {daily averages}} for {from} through {through}.",
+      "noPulse": "No pulse readings in this range.",
+      "noPulseOptional": "No pulse readings in this range. Pulse is optional when you add a reading."
+    },
+    "table": {
+      "summary": "Accessible data table ({count, plural, one {# point} other {# points}})",
+      "region": "Chart data",
+      "rawCaption": "Individual blood-pressure readings in the selected range",
+      "dailyCaption": "Daily measurement-weighted means in the selected range; sample counts are shown for each value.",
+      "time": "Measurement time ({zone})",
+      "date": "Local date ({zone})",
+      "systolic": "Systolic (mmHg)",
+      "diastolic": "Diastolic (mmHg)",
+      "pulse": "Pulse (bpm)",
+      "systolicMean": "Systolic mean (mmHg)",
+      "diastolicMean": "Diastolic mean (mmHg)",
+      "pulseMean": "Pulse mean (bpm)",
+      "notRecorded": "Not recorded",
+      "meanCell": "{value} (n={count})"
+    }
+  },
+  "chart": {
+    "legend": "Chart legend",
+    "series": {
+      "systolic": {
+        "label": "Systolic",
+        "marker": "filled triangles"
+      },
+      "diastolic": {
+        "label": "Diastolic",
+        "marker": "hollow circles"
+      },
+      "pulse": {
+        "label": "Pulse",
+        "marker": "filled diamonds"
+      }
+    },
+    "legendSeries": "{series} <muted>({marker})</muted>",
+    "legendMean": "Mean {value} {unit} <muted>(n={count}, {line, select, dashed {dashed line} other {dotted line}})</muted>",
+    "measurementTime": "Measurement time",
+    "valueWithUnit": "{value} {unit}",
+    "scalar": {
+      "statusRaw": "Individual observations",
+      "statusDaily": "Daily means",
+      "statusTotals": "Daily totals",
+      "descriptionPoints": "Points are not connected. The axis spans the selected range.",
+      "descriptionTotals": "Bars show observed daily totals. No entries is not an observed zero.",
+      "legendSeries": "{name}: {marker, select, numeric {filled diamonds} count {solid bars, hollow circle at observed zero} other {outlined bars, square at observed zero}} ({unit}).",
+      "legendMean": "Dashed period mean: {value} {unit}; {pounds, select, yes {stored kg sum} other {sum}} {sum} / {count, plural, one {# sample} other {# samples}} (measurement-weighted).",
+      "legendMissingGap": "No entries: gap. Observed zero: baseline marker.",
+      "legendMissingZero": "No entries: zero-height placeholder by explicit policy, not an observation. Observed zero: baseline marker.",
+      "label": "{name} {numeric, select, yes {points} other {daily totals}} in {unit}. View data table for exact values.",
+      "unitSeconds": "seconds",
+      "unitCount": "count",
+      "unitValue": "value",
+      "noEntries": "No entries",
+      "tooltip": "{date}: {observed, select, yes {{withUnit, select, yes {{value} {unit}} other {{value}}}} other {No entries}}; {samples, plural, one {# sample} other {# samples}}{exact, select, storedKg {; stored kg {exactValue}} seconds {; exact {exactValue} seconds} yes {; exact {exactValue}} other {}}"
+    }
+  },
+  "recent": {
+    "title": "Recent readings",
+    "subtitle": "Newest first, in the selected range.",
+    "viewAll": "View all readings",
+    "unavailable": "Recent readings unavailable",
+    "retry": "Retry recent readings",
+    "retrying": "Retrying…",
+    "notLoaded": "No readings are shown because loading failed; this does not mean your diary is empty.",
+    "loading": "Loading recent readings…",
+    "empty": "Nothing recorded in this range yet."
+  },
+  "trackerViews": {
+    "noObservations": "No observations",
+    "unavailable": "Diary unavailable",
+    "retry": "Retry diary",
+    "notLoaded": "No figures are shown because loading failed; this does not mean your diary is empty.",
+    "loadingTitle": "Loading diary",
+    "loadingBody": "Loading summaries for the selected range.",
+    "error": {
+      "sessionExpired": "Your session expired. Sign in again to reload your diary.",
+      "tooLarge": "Choose a range of 365 days or fewer.",
+      "loadFailed": "The diary data could not be loaded. Retry.",
+      "unreachable": "The server could not be reached or its response could not be verified. Retry."
+    },
+    "overview": {
+      "empty": "There are no active trackers to show. Archived entries remain available in History.",
+      "viewHistory": "View History",
+      "total": "Total in this range",
+      "latest": "Latest in this range",
+      "entries": "{count, plural, one {# entry} other {# entries}}",
+      "view": "View {name}"
+    },
+    "detail": {
+      "emptyTitle": "No observations in this range",
+      "empty": "Nothing has been recorded for this tracker in the selected range.",
+      "latest": "Latest observation",
+      "total": "Total",
+      "entries": "Entries",
+      "entriesHint": "Entries in this range",
+      "meanOf": "Mean of {count, plural, one {# observation} other {# observations}}; rounded to {places, plural, one {# decimal place} other {# decimal places}}.",
+      "exactMean": "{pounds, select, yes {Stored kg mean:} other {Exact mean:}} sum {sum} / count {count}",
+      "minMax": "Minimum / maximum",
+      "range": "{min} / {max}"
+    },
+    "table": {
+      "summary": "View data table",
+      "region": "{name} data table",
+      "caption": "{name}: {mode, select, raw {Individual observations} other {Daily aggregates}} in {zone}",
+      "measured": "Measured",
+      "date": "Local date",
+      "valueMean": "Mean",
+      "valueDuration": "Duration (hours, minutes, seconds)",
+      "valuePlain": "Value",
+      "valueUnit": "{kind, select, mean {Mean ({unit})} duration {Duration (hours, minutes, seconds) ({unit})} other {Value ({unit})}}",
+      "samples": "Samples",
+      "observation": "Observation",
+      "observed": "Observed",
+      "exact": "{kind, select, storedKg {Stored kg: {value}} seconds {Exact: {value} seconds} other {Exact: {value}}}"
+    }
+  },
+  "format": {
+    "duration": "{withSeconds, select, yes {{hours} h {minutes} min {seconds} s} other {{hours} h {minutes} min}}"
+  },
+  "errors": {
+    "invalid_request": "The request is malformed.",
+    "unsupported_media_type": "The request body must be application/json.",
+    "payload_too_large": "The request body is too large.",
+    "unauthenticated": "Authentication is required.",
+    "invalid_credentials": "E-mail or password is incorrect.",
+    "forbidden_origin": "The request origin is not allowed.",
+    "rate_limited": "Too many attempts. Try again later.",
+    "not_found": "The requested resource was not found.",
+    "tracker_not_initialized": "The blood-pressure tracker is not initialized.",
+    "version_conflict": "This reading changed in another session. Review the current version.",
+    "entry_id_conflict": "This entry identifier was already used for different data.",
+    "mutation_id_conflict": "This mutation identifier was already used for different data.",
+    "tracker_id_conflict": "This tracker identifier or built-in tracker was already used.",
+    "unusual_value_confirmation_required": "This value is outside the configured bounds. Confirm it to save unchanged.",
+    "ambiguous_local_time": "This local time occurs twice. Choose an unambiguous time.",
+    "nonexistent_local_time": "This local time does not exist because of a clock change.",
+    "invalid_time_zone": "The time zone is invalid or unsupported.",
+    "unsupported_locale": "This language is not available.",
+    "date_range_too_large": "The selected date range exceeds the supported limit.",
+    "internal_error": "An unexpected error occurred.",
+    "service_unavailable": "The service is temporarily unavailable.",
+    "unknown": "The request could not be completed. Retry."
+  },
+  "trackers": {
+    "blood_pressure": {
+      "name": "Blood pressure"
+    },
+    "cigarettes": {
+      "name": "Cigarettes"
+    },
+    "weight": {
+      "name": "Weight"
+    },
+    "sleep_duration": {
+      "name": "Sleep duration"
+    },
+    "coffee": {
+      "name": "Coffee"
+    }
+  },
+  "units": {
+    "kg": {
+      "short": "kg"
+    },
+    "lb": {
+      "short": "lb"
+    },
+    "cm": {
+      "short": "cm"
+    },
+    "ft_in": {
+      "short": "ft/in"
+    },
+    "mmHg": {
+      "short": "mmHg"
+    },
+    "bpm": {
+      "short": "bpm"
+    },
+    "s": {
+      "short": "s"
+    }
+  },
+  "diary": {
+    "time": {
+      "ambiguous": "That local time occurs twice when clocks change. Choose a different time.",
+      "nonexistent": "That local time did not occur when clocks changed. Choose a different time.",
+      "invalidZone": "The time zone could not be used. Check the time zone in Settings and on this device, then try again."
+    },
+    "sessionExpired": "Your session expired. The entered values are still here; sign in again and retry.",
+    "dateRangeTooLarge": "The selected date range is too large.",
+    "history": {
+      "sessionExpired": "Your session expired. Sign in again in a new tab, then retry.",
+      "failed": "History could not be loaded. Retry.",
+      "invalid": "History could not be read because the server returned an invalid response.",
+      "unreachable": "The server could not be reached. History is not shown as empty."
+    },
+    "archivedReadOnly": "Archived tracker entries are read-only. Restore the tracker before editing or deleting its entries.",
+    "trackerUnavailable": "That tracker is not available. Refresh tracker setup.",
+    "bloodPressure": {
+      "notReady": "Blood-pressure setup is still in progress.",
+      "notInitialized": "The blood-pressure tracker is not ready yet. Retry setup.",
+      "setupFailed": "Blood-pressure setup failed. Retry.",
+      "setupUnreachable": "The server could not be reached. Retry blood-pressure setup.",
+      "invalidValues": "Enter whole-number blood-pressure values within the storage limits."
+    },
+    "tracker": {
+      "notReady": "Tracker setup is still in progress.",
+      "notInitialized": "The tracker is not ready yet. Retry setup.",
+      "setupFailed": "Tracker setup failed. Retry.",
+      "setupUnreachable": "The server could not be reached. Retry tracker setup."
+    },
+    "validation": {
+      "numeric": "Enter a plain decimal with at most six fractional digits and twelve integer digits.",
+      "count": "Enter a whole-number count between 0 and 2147483647.",
+      "duration": "Enter whole hours, minutes from 0 to 59, and seconds from 0 to 59, totalling at most 2147483647 seconds."
+    },
+    "mutation": {
+      "locked": "Another mutation for this reading is pending. Resolve it before continuing.",
+      "versionConflict": "This reading changed in another session. Your proposed edit is preserved below.",
+      "needsReview": "The save outcome needs review. Check the saved reading before continuing.",
+      "saved": "Reading saved.",
+      "createSessionExpired": "Your session expired. The entered values are still here.",
+      "createFailed": "The reading was not saved. Your entered values are still here.",
+      "createUncertain": "The save outcome is uncertain. Retry with the unchanged values.",
+      "createUncertainNetwork": "The save outcome is uncertain. Retry with the unchanged values to avoid duplicates.",
+      "updated": "Reading updated.",
+      "updateConflict": "This reading changed in another session. Your proposed edit is preserved.",
+      "updateSessionExpired": "Your session expired. The proposed edit is still here.",
+      "updateFailed": "The reading was not updated. Your proposed edit is still here.",
+      "updateUnverified": "The server response could not be verified. Reload history before continuing.",
+      "updateUncertain": "The update outcome is uncertain. Your proposed edit is preserved; retry safely.",
+      "noPendingSave": "There is no pending save to reconcile.",
+      "checkFailed": "The saved reading could not be checked. Retry.",
+      "checkUnverified": "The saved reading could not be verified. Retry.",
+      "checkUnreachable": "The server could not be reached. The pending save is still locked.",
+      "reconciledEdit": "Saved reading loaded for editing. Your entered values remain; its measurement time is unchanged unless you correct it.",
+      "reconciledNew": "No new reading has been saved. Review the retained values before saving.",
+      "deleted": "Reading deleted.",
+      "deleteConflict": "This reading changed in another session. Load its current version before retrying.",
+      "deleteFailed": "The reading was not deleted. Retry.",
+      "deleteUncertain": "The delete outcome is uncertain. Retry the same version; deletion is safe to repeat."
+    }
+  },
+  "history": {
+    "loading": "Loading readings…",
+    "moreFailed": "More readings could not be loaded",
+    "unavailable": "History unavailable",
+    "retrying": "Retrying…",
+    "retry": "Retry history",
+    "partialHint": "The readings below loaded correctly; Retry history loads the next page.",
+    "failedHint": "No readings are shown because loading failed; this does not mean your diary is empty.",
+    "empty": "No readings in this range",
+    "emptyHint": "Choose a longer date range, or use Add reading to record one.",
+    "title": "Reading history",
+    "subtitle": "Newest measurement first, within the selected date range. Each reading is kept individually.",
+    "refresh": "Refresh",
+    "tracker": "Tracker",
+    "allTrackers": "All trackers",
+    "trackerUnavailable": "Tracker unavailable",
+    "trackerUnavailableHint": "This entry cannot be displayed. Refresh tracker setup.",
+    "loadingMore": "Loading…",
+    "loadMore": "Load more"
+  },
+  "settings": {
+    "subtitle": "Display preferences and optional profile data.",
+    "retry": "Retry",
+    "retrying": "Retrying…",
+    "conflict": {
+      "title": "Values changed in another window",
+      "useCurrent": "Use current values",
+      "apply": "Apply my changes on top",
+      "body": "Nothing has been overwritten. Only your changed fields will be applied to the current version.",
+      "yours": "Your values",
+      "current": "Current values"
+    },
+    "timeZone": {
+      "label": "Time zone",
+      "help": "Dashboards, charts, history and date ranges use this zone for times and calendar days. New entries record this device's zone. Changing it never changes stored entries.",
+      "useDevice": "Use this device's zone ({zone})"
+    },
+    "units": {
+      "title": "Display and units",
+      "weightLabel": "Weight unit",
+      "weightHelp": "Changes how weight readings are shown. Readings are stored in kilograms.",
+      "heightLabel": "Height unit",
+      "heightHelp": "Changes how height is entered and shown on this page.",
+      "current": "Current units: {source}.",
+      "sourceUser": "chosen by you",
+      "sourceInferred": "detected",
+      "sourceDefault": "default",
+      "detect": "Detect from this browser",
+      "detected": "Detected: {weight} and {height}. Review and save to apply.",
+      "notDetected": "No explicit browser region was found. Units have not changed.",
+      "summary": "Weight: {weight}; height: {height}; time zone: {zone}; source: {source}",
+      "notSaved": "Settings not saved",
+      "save": "Save display and units"
+    },
+    "status": {
+      "saved": "Saved",
+      "currentLoaded": "Current values loaded",
+      "unsaved": "Unsaved changes",
+      "saving": "Saving…"
+    },
+    "error": {
+      "sessionExpired": "Your session has expired. Sign in in another tab, then retry.",
+      "requestFailed": "The request failed. Your typed values have been kept; retry when ready.",
+      "invalidTimeZone": "The server does not recognise this time zone. Nothing was saved; choose another time zone.",
+      "conflictUnreadable": "The conflict response could not be read. Retry your save.",
+      "unconfirmed": "The save could not be confirmed. Your typed values have been kept. Retry to check the current version.",
+      "loadFailed": "Settings could not be loaded. No default units have been substituted.",
+      "profileLoadFailed": "Profile could not be loaded. This is not an empty profile.",
+      "notLoaded": "Settings have not loaded."
+    },
+    "profile": {
+      "title": "Profile",
+      "intro": "Optional health data. No calculations are made from these values.",
+      "errorsLabel": "Review profile errors",
+      "reviewHeight": "Review the height",
+      "heightCm": "Height (cm, optional)",
+      "heightFeet": "Height (feet, optional)",
+      "inches": "Inches (0–11.9)",
+      "heightHelp": "Height is stored in centimetres. Inches are shown with one decimal. Leave height empty for Not specified.",
+      "sexLabel": "Sex (medical context)",
+      "sexHelp": "Never used in calculations. It will appear in a report only when you choose to include it.",
+      "sexUnspecified": "Not specified",
+      "sexFemale": "Female",
+      "sexMale": "Male",
+      "sexDiverse": "Diverse",
+      "sexPreferNotToSay": "Prefer not to say",
+      "notSaved": "Profile not saved",
+      "unavailable": "Profile unavailable",
+      "save": "Save profile",
+      "heightInvalidCm": "Enter a positive height in cm with at most three decimal places.",
+      "heightInvalidFeetInches": "Enter whole feet and inches from 0 to 11.9 with at most one decimal place.",
+      "heightOutOfRange": "Height must be positive and less than 1000 cm.",
+      "reviewPrevious": "Review the height in its previous unit before changing its display.",
+      "summary": "Height: {height}; sex: {sex}",
+      "heightNone": "Not specified",
+      "heightCmValue": "{cm} cm",
+      "heightFeetValue": "{feet} ft {inches} in",
+      "clearTitle": "Clear profile values?",
+      "clearBody": "The selected height or sex will be removed from your profile. Earlier backups may still contain them.",
+      "clearConfirm": "Clear values",
+      "keepEditing": "Keep editing",
+      "unusualTitle": "Save a height outside the input bounds?",
+      "unusualBody": "This height is outside the non-clinical input bounds of {min}–{max} cm. It will not be changed.",
+      "unusualConfirm": "Save height",
+      "unusualCancel": "Review height"
+    },
+    "page": {
+      "unsavedWarning": "Leaving this page with unsaved edits discards them without a warning.",
+      "unavailable": "Settings unavailable"
+    }
+  }
+}

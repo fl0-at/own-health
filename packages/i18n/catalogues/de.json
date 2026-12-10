@@ -1,0 +1,624 @@
+{
+  "$meta": {
+    "locale": "de",
+    "name": "Deutsch",
+    "englishName": "German",
+    "direction": "ltr"
+  },
+  "language": {
+    "label": "Sprache",
+    "browser": "Sprache des Browsers",
+    "help": "Gilt für Menüs, Beschriftungen und Meldungen. Messwerte werden immer unverändert gespeichert.",
+    "source": {
+      "default": "Noch nicht gewählt: Die Sprache des Browsers wird verwendet.",
+      "inferred": "Bei der Anmeldung aus dem Browser übernommen.",
+      "user": "Selbst gewählt."
+    },
+    "conflict": "Sprache: {language}"
+  },
+  "common": {
+    "close": "Schließen",
+    "dismiss": "Ausblenden",
+    "openSignIn": "Anmeldung in neuem Tab öffnen",
+    "sessionExpired": "Sitzung abgelaufen",
+    "unavailable": "Nicht verfügbar",
+    "noActiveTrackers": "Keine aktiven Tracker",
+    "decimalFormat": "Bitte das Dezimaltrennzeichen deiner Sprache verwenden und keine Tausendertrennzeichen."
+  },
+  "shell": {
+    "skipToContent": "Zum Inhalt springen",
+    "signedInAs": "Angemeldet als <identity>{email}</identity> ({name})",
+    "signOut": "Abmelden",
+    "signOutFailed": "Abmeldung fehlgeschlagen. Die Sitzung ist weiterhin aktiv.",
+    "addReading": "Messwert hinzufügen",
+    "timeZoneChip": "<hidden>Zeitzone der Anzeige: </hidden><name>{zone}</name><hidden> (änderbar in den Einstellungen)</hidden>",
+    "deviceTimeZone": "Dieses Gerät verwendet {deviceZone}. Daten und Tage werden in {zone} angezeigt, der Zeitzone aus den Einstellungen; neue Einträge speichern die Zeitzone des Geräts.",
+    "theme": {
+      "label": "Design",
+      "system": "Design des Systems",
+      "light": "Helles Design",
+      "dark": "Dunkles Design"
+    }
+  },
+  "nav": {
+    "main": "Hauptnavigation",
+    "dashboard": "Übersicht",
+    "history": "Verlauf",
+    "settings": "Einstellungen"
+  },
+  "auth": {
+    "tagline": "Deine Gesundheit. Deine Daten.",
+    "heading": "Anmelden",
+    "email": "E-Mail-Adresse",
+    "password": "Passwort",
+    "submit": "Anmelden",
+    "submitting": "Anmeldung läuft…",
+    "error": {
+      "rateLimited": "Zu viele Versuche. Bitte eine Minute warten und erneut versuchen.",
+      "failed": "Anmeldung fehlgeschlagen. Bitte erneut versuchen.",
+      "unreachable": "Der Server war nicht erreichbar. Es wurde nichts gesendet oder gespeichert."
+    }
+  },
+  "notFound": {
+    "heading": "Seite nicht gefunden",
+    "home": "Zur Startseite"
+  },
+  "trackerPage": {
+    "archived": "Archivierter Tracker: Die Einträge bleiben sichtbar."
+  },
+  "range": {
+    "active": "{context, select, dashboard {Tracker-Zusammenfassungen für {span}, in {zone}.} history {Alle Messwerte für {span}, in {zone}.} historyBloodPressure {Alle Blutdruck-Messwerte für {span}, in {zone}.} bloodPressure {Blutdruck-Messwerte für {span}, in {zone}.} other {Beobachtungen für {span}, in {zone}.}}",
+    "trigger": "<hidden>Zeitraum: </hidden><label>{span}</label>",
+    "title": "Zeitraum",
+    "hint": "{hasZone, select, yes {Kalendertage in {zone} (aus den Einstellungen), einschließlich.} other {Kalendertage in der Zeitzone aus den Einstellungen, einschließlich.}} Übersicht und Verlauf verwenden denselben Zeitraum.",
+    "presets": "Schnellauswahl Zeitraum",
+    "preset": "{days, plural, one {Letzter # Tag} other {Letzte # Tage}}",
+    "from": "Von",
+    "through": "Bis",
+    "apply": "Zeitraum übernehmen",
+    "error": {
+      "missingDates": "Bitte Start- und Enddatum wählen.",
+      "tooLarge": "Bitte einen Zeitraum von höchstens 365 Tagen wählen.",
+      "order": "Bitte einen gültigen Zeitraum in zeitlicher Reihenfolge wählen.",
+      "noTimeZone": "Die Einstellungen konnten nicht geladen werden, daher ist keine Zeitzone für Daten verfügbar."
+    }
+  },
+  "setup": {
+    "preparing": "Blutdruck-Tracker wird eingerichtet…",
+    "noActiveTrackers": "Archivierte Einträge bleiben im Verlauf verfügbar. Vor dem Hinzufügen von Messwerten einen Tracker über die API wiederherstellen.",
+    "notReadyTitle": "Blutdruck-Tracker ist nicht eingerichtet",
+    "notReady": "Der Blutdruck-Tracker ist nicht eingerichtet.",
+    "blocked": "Messwerte können erst geladen oder gespeichert werden, wenn die Einrichtung erfolgreich war.",
+    "retry": "Einrichtung erneut versuchen"
+  },
+  "settingsUnavailable": {
+    "title": "Einstellungen nicht verfügbar",
+    "body": "Anzeigeeinheiten und Zeitzone konnten nicht geladen werden. Es werden keine Ersatzwerte oder -tage angezeigt.",
+    "retry": "Einstellungen erneut laden"
+  },
+  "notice": {
+    "currentValue": "Aktuell gespeicherter Wert: <value>{systolic}/{diastolic}</value> mmHg, Version {version}.",
+    "loadSaved": "Gespeicherte Version laden"
+  },
+  "confirm": {
+    "boundary": {
+      "titleTracker": "Wert außerhalb der Eingabegrenzen speichern?",
+      "titleStorage": "Wert an der Speichergrenze speichern?",
+      "tracker": "{tracker}: Dieser Wert liegt außerhalb der eingestellten Eingabegrenzen ({unitKind, select, seconds {{min} bis {max} Sekunden} unit {{min} bis {max} {unit}} other {{min} bis {max}}}). Dies ist keine medizinische Warnung.",
+      "noMinimum": "kein Minimum",
+      "noMaximum": "kein Maximum",
+      "storage": "Ein Wert liegt genau an der Speichergrenze der Datenbank (1 oder 999). Dies ist keine medizinische Warnung.",
+      "question": "Werte genau wie eingegeben speichern?",
+      "confirm": "Genau wie eingegeben speichern",
+      "cancel": "Werte prüfen"
+    },
+    "discard": {
+      "titleEdit": "Ungespeicherte Änderungen verwerfen?",
+      "titleNew": "Ungespeicherten Messwert verwerfen?",
+      "body": "{subject, select, edit {Die Änderungen am Messwert vom {when} sind nicht gespeichert.} other {Die eingegebenen Werte für einen neuen Messwert sind nicht gespeichert.}} {reason, select, edit {Das Bearbeiten dieses Messwerts ersetzt sie.} cancelEdit {Das Abbrechen der Bearbeitung verwirft sie.} loadCurrent {Das Laden der gespeicherten Version ersetzt sie.} other {Der Wechsel des Trackers ersetzt sie.}}",
+      "confirm": "Werte verwerfen",
+      "cancel": "Werte behalten"
+    },
+    "delete": {
+      "title": "Diesen Messwert löschen?",
+      "summary": "<summary></summary>.",
+      "summaryMeasured": "<summary></summary>, gemessen am {when}.",
+      "irreversible": "Das Löschen kann nicht rückgängig gemacht werden.",
+      "confirm": "Messwert löschen",
+      "cancel": "Messwert behalten"
+    }
+  },
+  "entry": {
+    "chooser": {
+      "title": "Tracker auswählen",
+      "description": "Tracker für den Messwert auswählen."
+    },
+    "sheet": {
+      "edit": "Messwert bearbeiten",
+      "add": "{tracker} hinzufügen",
+      "addBloodPressure": "Blutdruck-Messwert hinzufügen",
+      "description": "Messwerte werden genau wie eingegeben gespeichert.",
+      "changeTracker": "Tracker wechseln"
+    },
+    "reconcile": {
+      "recorded": "{hasZone, select, yes {{time} in {zone}; erfasst} other {Erfasst}} in {originalZone} (UTC-Abweichung {offset} min).",
+      "compare": "Bitte den gespeicherten Messwert prüfen und mit den eingegebenen Werten vergleichen, bevor entschieden wird, ob es derselbe Messwert ist.",
+      "checking": "Wird geprüft…",
+      "check": "Gespeicherten Messwert prüfen",
+      "saved": "Gespeicherter Messwert: {summary}, Version {version}.",
+      "arm": "Arm: {arm}.",
+      "posture": "Körperhaltung: {posture}.",
+      "note": "{hasNote, select, yes {Gespeicherte Notiz: {note}} other {Gespeicherte Notiz: keine}}",
+      "edit": "Gespeicherten Messwert bearbeiten",
+      "unavailable": "Für diese Kennung ist kein aktiver gespeicherter Messwert verfügbar. Er wurde möglicherweise gelöscht oder ist nicht zugänglich; ein früheres Speichern ist daher nicht ausgeschlossen.",
+      "startNewHint": "Nur dann einen neuen Messwert anlegen, wenn diese Werte einen anderen Messwert beschreiben; sonst kann ein Duplikat entstehen.",
+      "startNew": "Neuen Messwert mit diesen Werten anlegen"
+    },
+    "row": {
+      "pulse": "{value} S/min",
+      "readingName": "{systolic}/{diastolic} mmHg vom {when}",
+      "entryName": "{tracker}, {summary} vom {when}",
+      "edit": "Bearbeiten<hidden> (Messwert {name})</hidden>",
+      "delete": "Löschen<hidden> (Messwert {name})</hidden>",
+      "tracker": "{tracker}{archived, select, yes { · Archiviert} other {}}",
+      "recordedIn": "Erfasst in {zone}: {time} (UTC-Abweichung {offset} min)",
+      "armLeft": "linker Arm",
+      "armRight": "rechter Arm",
+      "postureSitting": "sitzend",
+      "postureStanding": "stehend",
+      "postureLying": "liegend",
+      "archived": "Archivierter Tracker: Die Einträge bleiben sichtbar, können aber erst nach dem Wiederherstellen des Trackers bearbeitet oder gelöscht werden.",
+      "weightUnavailable": "Anzeigeeinheit für Gewicht nicht verfügbar"
+    },
+    "scalar": {
+      "hours": "Stunden",
+      "minutes": "Minuten (0–59)",
+      "seconds": "Sekunden (0–59)",
+      "durationHint": "Ganze Stunden und Minuten werden als ganze Sekunden gespeichert. Vorhandene übrige Sekunden bleiben erhalten.",
+      "value": "{kind, select, count {Anzahl} other {{tracker}}}{hasUnit, select, yes { ({unit})} other {}}",
+      "bounds": "Optionale Eingabegrenzen: {unitKind, select, seconds {{min} bis {max} Sekunden} unit {{min} bis {max} {unit}} other {{min} bis {max}}}. Werte außerhalb dieser Grenzen erfordern eine Bestätigung und werden nie verändert.",
+      "noMinimum": "kein Minimum",
+      "noMaximum": "kein Maximum",
+      "precision": "Werte werden exakt und ohne Rundung gespeichert. Eingestellte Anzeigegenauigkeit: {precision}.",
+      "poundsEquivalent": "Gewicht in kg eingeben. Entspricht {pounds} lb (eine Nachkommastelle, halbe Werte zur geraden Ziffer gerundet).",
+      "poundsInvalid": "Gewicht in kg eingeben. Für die Umrechnung in lb einen gültigen kg-Wert eingeben."
+    },
+    "summary": {
+      "bloodPressure": "{systolic}/{diastolic} mmHg{hasPulse, select, yes {, Puls {pulse} S/min} other {}}",
+      "value": "{value}{hasUnit, select, yes { {unit}} other {}}",
+      "count": "{hasUnit, select, yes {{count} {unit}} other {Anzahl: {count}}}"
+    },
+    "form": {
+      "measurement": "Messwert",
+      "systolic": "Systolisch (mmHg)",
+      "diastolic": "Diastolisch (mmHg)",
+      "pulse": "Puls (S/min, optional)",
+      "correctTime": "Messdatum und -zeit korrigieren",
+      "time": "Messdatum und -zeit",
+      "zoneOriginal": "Zeit in {zone} (ursprüngliche Zone dieses Eintrags). {editingTime, select, yes {Die Korrektur wird in dieser Zone gespeichert.} other {Ursprüngliche Zeit und Zone bleiben erhalten.}}",
+      "zoneDevice": "Zeit in {zone} (dieses Gerät).",
+      "zoneLoading": "Zeitzone dieses Geräts wird gelesen…",
+      "arm": "Arm (optional)",
+      "posture": "Körperhaltung (optional)",
+      "notRecorded": "Nicht erfasst",
+      "armLeft": "Links",
+      "armRight": "Rechts",
+      "postureSitting": "Sitzend",
+      "postureStanding": "Stehend",
+      "postureLying": "Liegend",
+      "note": "Notiz (optional)",
+      "currentValue": "Aktuell gespeicherter Wert: <value>{summary}</value>, Version {version}.",
+      "locked": "Die Eingaben sind gesperrt, damit ein erneuter Versuch dieselbe Kennung und unveränderte Werte verwendet.",
+      "saving": "Wird gespeichert…",
+      "retry": "Speichern wiederholen",
+      "saveChanges": "Änderungen speichern",
+      "save": "Messwert speichern",
+      "cancelEdit": "Bearbeiten abbrechen"
+    }
+  },
+  "dashboard": {
+    "summaryHeading": "Zusammenfassung",
+    "chartsHeading": "Diagramme und letzte Messwerte",
+    "loading": "Übersicht wird geladen…",
+    "unavailable": "Übersicht nicht verfügbar",
+    "retry": "Übersicht erneut laden",
+    "notLoaded": "Bis die Übersicht geladen ist, werden keine Zahlen angezeigt; das bedeutet nicht, dass das Tagebuch leer ist.",
+    "todayIncomplete": "Der heutige Tag ist noch nicht abgeschlossen. Anzahlen und Mittelwerte können sich mit neuen Messwerten ändern.",
+    "error": {
+      "sessionExpired": "Die Sitzung ist abgelaufen. Zum Neuladen der Übersicht erneut anmelden.",
+      "tooLarge": "Bitte einen Zeitraum von höchstens 365 Tagen wählen.",
+      "invalidTimeZone": "Die Zeitzone aus den Einstellungen konnte nicht verwendet werden. Bitte in den Einstellungen eine andere Zeitzone wählen.",
+      "loadFailed": "Die Übersicht konnte nicht geladen werden. Bitte erneut versuchen.",
+      "unverified": "Die Antwort für die Übersicht konnte nicht geprüft werden. Bitte erneut versuchen.",
+      "unreachable": "Der Server war nicht erreichbar. Die Daten der Übersicht sind nicht verfügbar."
+    },
+    "kpi": {
+      "latest": "Letzter Messwert",
+      "pair": "{systolic}/{diastolic}",
+      "pulse": "Puls {value} S/min",
+      "pulseNotRecorded": "Puls nicht erfasst",
+      "noReadings": "Keine Messwerte in diesem Zeitraum",
+      "mean": "Mittelwert im Zeitraum",
+      "trend": "Trend aus {mode, select, raw {{count, plural, one {# Messwert} other {# Messwerten}}} other {{count, plural, one {# Tagesmittelwert} other {# Tagesmittelwerten}}}}: systolisch von {systolicLow} bis {systolicHigh} mmHg (runde Markierungen{systolicMean, select, yes {, gestrichelte Mittelwertlinie} other {}}), diastolisch von {diastolicLow} bis {diastolicHigh} mmHg (quadratische Markierungen{diastolicMean, select, yes {, gepunktete Mittelwertlinie} other {}}).",
+      "meanOf": "Mittelwert aus {count, plural, one {# Messwert} other {# Messwerten}}",
+      "pulseMean": "Puls-Mittelwert {value} S/min (n={count})",
+      "noPulse": "Keine Pulswerte",
+      "readings": "Messwerte",
+      "perDay": "Messwerte pro Tag: höchstens {count}, am {date}. Tage ohne Messwerte erscheinen als Markierungen auf der Grundlinie.",
+      "perDayNone": "Messwerte pro Tag: an keinem Tag des Zeitraums gibt es Messwerte.",
+      "readingsInRange": "{count, plural, one {Messwert in diesem Zeitraum} other {Messwerte in diesem Zeitraum}}",
+      "daysLogged": "Erfasste Tage",
+      "daysOf": "von {count, plural, one {# Tag} other {# Tagen}}",
+      "days": "{logged, plural, one {# Tag} other {# Tage}} mit Messwerten und {missing, plural, one {# Tag} other {# Tage}} ohne. Längster Abschnitt ohne Messwerte: {gap, plural, one {# Tag} other {# Tage}}.",
+      "daysHint": "Tage mit mindestens einem Messwert"
+    },
+    "chart": {
+      "statusRaw": "Einzelne Messwerte",
+      "statusDaily": "Tagesmittelwerte",
+      "pressureTitle": "Blutdruck",
+      "pulseTitle": "Puls",
+      "descriptionRaw": "Einzelne Messwerte. Die Punkte sind nicht verbunden.",
+      "descriptionDaily": "Tagesmittelwerte stehen am Beginn des jeweiligen lokalen Datums. Jeder Tag ist nach Messwerten gewichtet; die Punkte sind nicht verbunden.",
+      "pressureDescriptionRaw": "Jeder Balken verbindet den diastolischen und den systolischen Wert eines Messwerts. Einzelne Messwerte sind nicht verbunden.",
+      "pressureDescriptionDaily": "Jeder Balken verbindet die diastolischen und systolischen Tagesmittelwerte am Beginn des lokalen Datums. Tagesmittelwerte sind nach Messwerten gewichtet; einzelne Tage sind nicht verbunden.",
+      "noPressure": "Keine Blutdruck-Messwerte in diesem Zeitraum.",
+      "pressureLabel": "Systolische und diastolische {mode, select, raw {Blutdruck-Messwerte} other {Blutdruck-Tagesmittelwerte}} vom {from} bis {through}.",
+      "pulseLabel": "{mode, select, raw {Pulswerte} other {Puls-Tagesmittelwerte}} vom {from} bis {through}.",
+      "noPulse": "Keine Pulswerte in diesem Zeitraum.",
+      "noPulseOptional": "Keine Pulswerte in diesem Zeitraum. Der Puls ist beim Hinzufügen eines Messwerts optional."
+    },
+    "table": {
+      "summary": "Barrierefreie Datentabelle ({count, plural, one {# Punkt} other {# Punkte}})",
+      "region": "Diagrammdaten",
+      "rawCaption": "Einzelne Blutdruck-Messwerte im gewählten Zeitraum",
+      "dailyCaption": "Nach Messwerten gewichtete Tagesmittelwerte im gewählten Zeitraum; zu jedem Wert ist die Anzahl der Messwerte angegeben.",
+      "time": "Messzeitpunkt ({zone})",
+      "date": "Lokales Datum ({zone})",
+      "systolic": "Systolisch (mmHg)",
+      "diastolic": "Diastolisch (mmHg)",
+      "pulse": "Puls (S/min)",
+      "systolicMean": "Systolischer Mittelwert (mmHg)",
+      "diastolicMean": "Diastolischer Mittelwert (mmHg)",
+      "pulseMean": "Puls-Mittelwert (S/min)",
+      "notRecorded": "Nicht erfasst",
+      "meanCell": "{value} (n={count})"
+    }
+  },
+  "chart": {
+    "legend": "Diagrammlegende",
+    "series": {
+      "systolic": {
+        "label": "Systolisch",
+        "marker": "gefüllte Dreiecke"
+      },
+      "diastolic": {
+        "label": "Diastolisch",
+        "marker": "leere Kreise"
+      },
+      "pulse": {
+        "label": "Puls",
+        "marker": "gefüllte Rauten"
+      }
+    },
+    "legendSeries": "{series} <muted>({marker})</muted>",
+    "legendMean": "Mittelwert {value} {unit} <muted>(n={count}, {line, select, dashed {gestrichelte Linie} other {gepunktete Linie}})</muted>",
+    "measurementTime": "Messzeitpunkt",
+    "valueWithUnit": "{value} {unit}",
+    "scalar": {
+      "statusRaw": "Einzelne Beobachtungen",
+      "statusDaily": "Tagesmittelwerte",
+      "statusTotals": "Tagessummen",
+      "descriptionPoints": "Die Punkte sind nicht verbunden. Die Achse umfasst den gewählten Zeitraum.",
+      "descriptionTotals": "Balken zeigen beobachtete Tagessummen. Fehlende Einträge sind keine beobachtete Null.",
+      "legendSeries": "{name}: {marker, select, numeric {gefüllte Rauten} count {gefüllte Balken, leerer Kreis bei beobachteter Null} other {umrandete Balken, Quadrat bei beobachteter Null}} ({unit}).",
+      "legendMean": "Gestrichelter Mittelwert im Zeitraum: {value} {unit}; {pounds, select, yes {Summe in gespeicherten kg} other {Summe}} {sum} / {count, plural, one {# Eintrag} other {# Einträge}} (nach Einträgen gewichtet).",
+      "legendMissingGap": "Keine Einträge: Lücke. Beobachtete Null: Markierung auf der Grundlinie.",
+      "legendMissingZero": "Keine Einträge: Platzhalter mit Höhe null nach ausdrücklicher Regel, keine Beobachtung. Beobachtete Null: Markierung auf der Grundlinie.",
+      "label": "{name}: {numeric, select, yes {Punkte} other {Tagessummen}} in {unit}. Genaue Werte in der Datentabelle.",
+      "unitSeconds": "Sekunden",
+      "unitCount": "Anzahl",
+      "unitValue": "Wert",
+      "noEntries": "Keine Einträge",
+      "tooltip": "{date}: {observed, select, yes {{withUnit, select, yes {{value} {unit}} other {{value}}}} other {Keine Einträge}}; {samples, plural, one {# Eintrag} other {# Einträge}}{exact, select, storedKg {; gespeichert in kg {exactValue}} seconds {; genau {exactValue} Sekunden} yes {; genau {exactValue}} other {}}"
+    }
+  },
+  "recent": {
+    "title": "Letzte Messwerte",
+    "subtitle": "Neueste zuerst, im gewählten Zeitraum.",
+    "viewAll": "Alle Messwerte anzeigen",
+    "unavailable": "Letzte Messwerte nicht verfügbar",
+    "retry": "Letzte Messwerte erneut laden",
+    "retrying": "Wird wiederholt…",
+    "notLoaded": "Es werden keine Messwerte angezeigt, weil das Laden fehlgeschlagen ist; das bedeutet nicht, dass das Tagebuch leer ist.",
+    "loading": "Letzte Messwerte werden geladen…",
+    "empty": "In diesem Zeitraum ist noch nichts erfasst."
+  },
+  "trackerViews": {
+    "noObservations": "Keine Beobachtungen",
+    "unavailable": "Tagebuch nicht verfügbar",
+    "retry": "Tagebuch erneut laden",
+    "notLoaded": "Es werden keine Zahlen angezeigt, weil das Laden fehlgeschlagen ist; das bedeutet nicht, dass das Tagebuch leer ist.",
+    "loadingTitle": "Tagebuch wird geladen",
+    "loadingBody": "Zusammenfassungen für den gewählten Zeitraum werden geladen.",
+    "error": {
+      "sessionExpired": "Die Sitzung ist abgelaufen. Zum Neuladen des Tagebuchs erneut anmelden.",
+      "tooLarge": "Bitte einen Zeitraum von höchstens 365 Tagen wählen.",
+      "loadFailed": "Die Daten des Tagebuchs konnten nicht geladen werden. Bitte erneut versuchen.",
+      "unreachable": "Der Server war nicht erreichbar oder seine Antwort konnte nicht geprüft werden. Bitte erneut versuchen."
+    },
+    "overview": {
+      "empty": "Es gibt keine aktiven Tracker. Archivierte Einträge bleiben im Verlauf verfügbar.",
+      "viewHistory": "Verlauf anzeigen",
+      "total": "Summe in diesem Zeitraum",
+      "latest": "Letzter Wert in diesem Zeitraum",
+      "entries": "{count, plural, one {# Eintrag} other {# Einträge}}",
+      "view": "{name} anzeigen"
+    },
+    "detail": {
+      "emptyTitle": "Keine Beobachtungen in diesem Zeitraum",
+      "empty": "Für diesen Tracker ist im gewählten Zeitraum nichts erfasst.",
+      "latest": "Letzte Beobachtung",
+      "total": "Summe",
+      "entries": "Einträge",
+      "entriesHint": "Einträge in diesem Zeitraum",
+      "meanOf": "Mittelwert aus {count, plural, one {# Beobachtung} other {# Beobachtungen}}; gerundet auf {places, plural, one {# Nachkommastelle} other {# Nachkommastellen}}.",
+      "exactMean": "{pounds, select, yes {Mittelwert in gespeicherten kg:} other {Genauer Mittelwert:}} Summe {sum} / Anzahl {count}",
+      "minMax": "Minimum / Maximum",
+      "range": "{min} / {max}"
+    },
+    "table": {
+      "summary": "Datentabelle anzeigen",
+      "region": "Datentabelle {name}",
+      "caption": "{name}: {mode, select, raw {Einzelne Beobachtungen} other {Tageswerte}} in {zone}",
+      "measured": "Gemessen",
+      "date": "Lokales Datum",
+      "valueMean": "Mittelwert",
+      "valueDuration": "Dauer (Stunden, Minuten, Sekunden)",
+      "valuePlain": "Wert",
+      "valueUnit": "{kind, select, mean {Mittelwert ({unit})} duration {Dauer (Stunden, Minuten, Sekunden) ({unit})} other {Wert ({unit})}}",
+      "samples": "Anzahl Einträge",
+      "observation": "Beobachtung",
+      "observed": "Beobachtet",
+      "exact": "{kind, select, storedKg {Gespeichert in kg: {value}} seconds {Genau: {value} Sekunden} other {Genau: {value}}}"
+    }
+  },
+  "format": {
+    "duration": "{withSeconds, select, yes {{hours} h {minutes} min {seconds} s} other {{hours} h {minutes} min}}"
+  },
+  "errors": {
+    "invalid_request": "Die Anfrage ist fehlerhaft.",
+    "unsupported_media_type": "Der Inhalt der Anfrage muss application/json sein.",
+    "payload_too_large": "Der Inhalt der Anfrage ist zu groß.",
+    "unauthenticated": "Anmeldung erforderlich.",
+    "invalid_credentials": "E-Mail-Adresse oder Passwort ist falsch.",
+    "forbidden_origin": "Die Herkunft der Anfrage ist nicht erlaubt.",
+    "rate_limited": "Zu viele Versuche. Bitte später erneut versuchen.",
+    "not_found": "Die angeforderten Daten wurden nicht gefunden.",
+    "tracker_not_initialized": "Der Blutdruck-Tracker ist noch nicht eingerichtet.",
+    "version_conflict": "Dieser Messwert wurde in einer anderen Sitzung geändert. Bitte die aktuelle Version prüfen.",
+    "entry_id_conflict": "Diese Eintragskennung wurde bereits für andere Daten verwendet.",
+    "mutation_id_conflict": "Diese Änderungskennung wurde bereits für andere Daten verwendet.",
+    "tracker_id_conflict": "Diese Tracker-Kennung oder dieser vordefinierte Tracker wird bereits verwendet.",
+    "unusual_value_confirmation_required": "Dieser Wert liegt außerhalb der eingestellten Grenzen. Bestätigen, um ihn unverändert zu speichern.",
+    "ambiguous_local_time": "Diese Ortszeit kommt zweimal vor. Bitte eine eindeutige Zeit wählen.",
+    "nonexistent_local_time": "Diese Ortszeit gibt es wegen einer Zeitumstellung nicht.",
+    "invalid_time_zone": "Die Zeitzone ist ungültig oder wird nicht unterstützt.",
+    "unsupported_locale": "Diese Sprache ist nicht verfügbar.",
+    "date_range_too_large": "Der gewählte Zeitraum überschreitet die unterstützte Grenze.",
+    "internal_error": "Ein unerwarteter Fehler ist aufgetreten.",
+    "service_unavailable": "Der Dienst ist vorübergehend nicht verfügbar.",
+    "unknown": "Die Anfrage konnte nicht abgeschlossen werden. Bitte erneut versuchen."
+  },
+  "trackers": {
+    "blood_pressure": {
+      "name": "Blutdruck"
+    },
+    "cigarettes": {
+      "name": "Zigaretten"
+    },
+    "weight": {
+      "name": "Gewicht"
+    },
+    "sleep_duration": {
+      "name": "Schlafdauer"
+    },
+    "coffee": {
+      "name": "Kaffee"
+    }
+  },
+  "units": {
+    "kg": {
+      "short": "kg"
+    },
+    "lb": {
+      "short": "lb"
+    },
+    "cm": {
+      "short": "cm"
+    },
+    "ft_in": {
+      "short": "ft/in"
+    },
+    "mmHg": {
+      "short": "mmHg"
+    },
+    "bpm": {
+      "short": "S/min"
+    },
+    "s": {
+      "short": "s"
+    }
+  },
+  "diary": {
+    "time": {
+      "ambiguous": "Diese Ortszeit kommt bei der Zeitumstellung zweimal vor. Bitte eine andere Zeit wählen.",
+      "nonexistent": "Diese Ortszeit gab es wegen der Zeitumstellung nicht. Bitte eine andere Zeit wählen.",
+      "invalidZone": "Die Zeitzone konnte nicht verwendet werden. Bitte die Zeitzone in den Einstellungen und auf diesem Gerät prüfen und erneut versuchen."
+    },
+    "sessionExpired": "Die Sitzung ist abgelaufen. Die eingegebenen Werte sind noch da; bitte erneut anmelden und wiederholen.",
+    "dateRangeTooLarge": "Der gewählte Zeitraum ist zu groß.",
+    "history": {
+      "sessionExpired": "Die Sitzung ist abgelaufen. Bitte in einem neuen Tab erneut anmelden und dann wiederholen.",
+      "failed": "Der Verlauf konnte nicht geladen werden. Bitte erneut versuchen.",
+      "invalid": "Der Verlauf konnte nicht gelesen werden, weil der Server eine ungültige Antwort geliefert hat.",
+      "unreachable": "Der Server ist nicht erreichbar. Der Verlauf wird nicht als leer angezeigt."
+    },
+    "archivedReadOnly": "Einträge archivierter Tracker sind schreibgeschützt. Den Tracker wiederherstellen, um seine Einträge zu bearbeiten oder zu löschen.",
+    "trackerUnavailable": "Dieser Tracker ist nicht verfügbar. Bitte die Tracker-Einrichtung aktualisieren.",
+    "bloodPressure": {
+      "notReady": "Die Blutdruck-Einrichtung läuft noch.",
+      "notInitialized": "Der Blutdruck-Tracker ist noch nicht bereit. Bitte die Einrichtung wiederholen.",
+      "setupFailed": "Die Blutdruck-Einrichtung ist fehlgeschlagen. Bitte erneut versuchen.",
+      "setupUnreachable": "Der Server ist nicht erreichbar. Bitte die Blutdruck-Einrichtung wiederholen.",
+      "invalidValues": "Bitte ganzzahlige Blutdruckwerte innerhalb der Speichergrenzen eingeben."
+    },
+    "tracker": {
+      "notReady": "Die Tracker-Einrichtung läuft noch.",
+      "notInitialized": "Der Tracker ist noch nicht bereit. Bitte die Einrichtung wiederholen.",
+      "setupFailed": "Die Tracker-Einrichtung ist fehlgeschlagen. Bitte erneut versuchen.",
+      "setupUnreachable": "Der Server ist nicht erreichbar. Bitte die Tracker-Einrichtung wiederholen."
+    },
+    "validation": {
+      "numeric": "Bitte eine Dezimalzahl mit höchstens sechs Nachkomma- und zwölf Vorkommastellen eingeben.",
+      "count": "Bitte eine ganze Anzahl zwischen 0 und 2147483647 eingeben.",
+      "duration": "Bitte ganze Stunden, Minuten von 0 bis 59 und Sekunden von 0 bis 59 eingeben, insgesamt höchstens 2147483647 Sekunden."
+    },
+    "mutation": {
+      "locked": "Für diesen Messwert ist noch eine Änderung offen. Bitte diese zuerst klären.",
+      "versionConflict": "Dieser Messwert wurde in einer anderen Sitzung geändert. Die vorgeschlagene Änderung bleibt unten erhalten.",
+      "needsReview": "Das Ergebnis des Speicherns muss geprüft werden. Bitte zuerst den gespeicherten Messwert prüfen.",
+      "saved": "Messwert gespeichert.",
+      "createSessionExpired": "Die Sitzung ist abgelaufen. Die eingegebenen Werte sind noch da.",
+      "createFailed": "Der Messwert wurde nicht gespeichert. Die eingegebenen Werte sind noch da.",
+      "createUncertain": "Ob gespeichert wurde, ist unklar. Bitte mit unveränderten Werten erneut versuchen.",
+      "createUncertainNetwork": "Ob gespeichert wurde, ist unklar. Bitte mit unveränderten Werten erneut versuchen, um Duplikate zu vermeiden.",
+      "updated": "Messwert aktualisiert.",
+      "updateConflict": "Dieser Messwert wurde in einer anderen Sitzung geändert. Die vorgeschlagene Änderung bleibt erhalten.",
+      "updateSessionExpired": "Die Sitzung ist abgelaufen. Die vorgeschlagene Änderung ist noch da.",
+      "updateFailed": "Der Messwert wurde nicht aktualisiert. Die vorgeschlagene Änderung ist noch da.",
+      "updateUnverified": "Die Serverantwort konnte nicht überprüft werden. Bitte zuerst den Verlauf neu laden.",
+      "updateUncertain": "Ob aktualisiert wurde, ist unklar. Die vorgeschlagene Änderung bleibt erhalten; erneutes Versuchen ist sicher.",
+      "noPendingSave": "Es gibt kein offenes Speichern zum Abgleichen.",
+      "checkFailed": "Der gespeicherte Messwert konnte nicht geprüft werden. Bitte erneut versuchen.",
+      "checkUnverified": "Der gespeicherte Messwert konnte nicht überprüft werden. Bitte erneut versuchen.",
+      "checkUnreachable": "Der Server ist nicht erreichbar. Das offene Speichern bleibt gesperrt.",
+      "reconciledEdit": "Gespeicherter Messwert zum Bearbeiten geladen. Die eingegebenen Werte bleiben; die Messzeit bleibt unverändert, solange sie nicht korrigiert wird.",
+      "reconciledNew": "Es wurde kein neuer Messwert gespeichert. Bitte die übernommenen Werte vor dem Speichern prüfen.",
+      "deleted": "Messwert gelöscht.",
+      "deleteConflict": "Dieser Messwert wurde in einer anderen Sitzung geändert. Bitte zuerst die aktuelle Version laden.",
+      "deleteFailed": "Der Messwert wurde nicht gelöscht. Bitte erneut versuchen.",
+      "deleteUncertain": "Ob gelöscht wurde, ist unklar. Bitte dieselbe Version erneut löschen; das ist sicher."
+    }
+  },
+  "history": {
+    "loading": "Messwerte werden geladen…",
+    "moreFailed": "Weitere Messwerte konnten nicht geladen werden",
+    "unavailable": "Verlauf nicht verfügbar",
+    "retrying": "Wird wiederholt…",
+    "retry": "Verlauf erneut laden",
+    "partialHint": "Die Messwerte unten wurden korrekt geladen; „Verlauf erneut laden“ lädt die nächste Seite.",
+    "failedHint": "Es werden keine Messwerte angezeigt, weil das Laden fehlgeschlagen ist; das bedeutet nicht, dass das Tagebuch leer ist.",
+    "empty": "Keine Messwerte in diesem Zeitraum",
+    "emptyHint": "Einen längeren Zeitraum wählen oder mit „Messwert hinzufügen“ einen erfassen.",
+    "title": "Messwertverlauf",
+    "subtitle": "Neuester Messwert zuerst, innerhalb des gewählten Zeitraums. Jeder Messwert wird einzeln gespeichert.",
+    "refresh": "Aktualisieren",
+    "tracker": "Tracker",
+    "allTrackers": "Alle Tracker",
+    "trackerUnavailable": "Tracker nicht verfügbar",
+    "trackerUnavailableHint": "Dieser Eintrag kann nicht angezeigt werden. Bitte die Tracker-Einrichtung aktualisieren.",
+    "loadingMore": "Wird geladen…",
+    "loadMore": "Mehr laden"
+  },
+  "settings": {
+    "subtitle": "Anzeigeeinstellungen und optionale Profildaten.",
+    "retry": "Erneut versuchen",
+    "retrying": "Wird wiederholt…",
+    "conflict": {
+      "title": "Werte wurden in einem anderen Fenster geändert",
+      "useCurrent": "Aktuelle Werte verwenden",
+      "apply": "Meine Änderungen darauf anwenden",
+      "body": "Nichts wurde überschrieben. Nur die hier geänderten Felder werden auf die aktuelle Version angewendet.",
+      "yours": "Deine Werte",
+      "current": "Aktuelle Werte"
+    },
+    "timeZone": {
+      "label": "Zeitzone",
+      "help": "Übersicht, Diagramme, Verlauf und Zeiträume verwenden diese Zone für Uhrzeiten und Kalendertage. Neue Einträge speichern die Zone dieses Geräts. Eine Änderung verändert nie gespeicherte Einträge.",
+      "useDevice": "Zone dieses Geräts verwenden ({zone})"
+    },
+    "units": {
+      "title": "Anzeige und Einheiten",
+      "weightLabel": "Gewichtseinheit",
+      "weightHelp": "Ändert, wie Gewichtswerte angezeigt werden. Gespeichert wird in Kilogramm.",
+      "heightLabel": "Einheit der Körpergröße",
+      "heightHelp": "Ändert, wie die Körpergröße auf dieser Seite eingegeben und angezeigt wird.",
+      "current": "Aktuelle Einheiten: {source}.",
+      "sourceUser": "selbst gewählt",
+      "sourceInferred": "erkannt",
+      "sourceDefault": "Standard",
+      "detect": "Aus diesem Browser erkennen",
+      "detected": "Erkannt: {weight} und {height}. Zum Übernehmen prüfen und speichern.",
+      "notDetected": "Keine eindeutige Browser-Region gefunden. Die Einheiten bleiben unverändert.",
+      "summary": "Gewicht: {weight}; Größe: {height}; Zeitzone: {zone}; Quelle: {source}",
+      "notSaved": "Einstellungen nicht gespeichert",
+      "save": "Anzeige und Einheiten speichern"
+    },
+    "status": {
+      "saved": "Gespeichert",
+      "currentLoaded": "Aktuelle Werte geladen",
+      "unsaved": "Ungespeicherte Änderungen",
+      "saving": "Wird gespeichert…"
+    },
+    "error": {
+      "sessionExpired": "Die Sitzung ist abgelaufen. Bitte in einem anderen Tab anmelden und dann erneut versuchen.",
+      "requestFailed": "Die Anfrage ist fehlgeschlagen. Die Eingaben bleiben erhalten; bei Bedarf erneut versuchen.",
+      "invalidTimeZone": "Der Server kennt diese Zeitzone nicht. Nichts wurde gespeichert; bitte eine andere Zeitzone wählen.",
+      "conflictUnreadable": "Die Konfliktantwort konnte nicht gelesen werden. Bitte erneut speichern.",
+      "unconfirmed": "Das Speichern konnte nicht bestätigt werden. Die Eingaben bleiben erhalten. Bitte erneut versuchen, um die aktuelle Version zu prüfen.",
+      "loadFailed": "Die Einstellungen konnten nicht geladen werden. Es wurden keine Standardeinheiten eingesetzt.",
+      "profileLoadFailed": "Das Profil konnte nicht geladen werden; das bedeutet nicht, dass das Profil leer ist.",
+      "notLoaded": "Die Einstellungen sind nicht geladen."
+    },
+    "profile": {
+      "title": "Profil",
+      "intro": "Optionale Gesundheitsdaten. Aus diesen Werten wird nichts berechnet.",
+      "errorsLabel": "Profilfehler prüfen",
+      "reviewHeight": "Körpergröße prüfen",
+      "heightCm": "Körpergröße (cm, optional)",
+      "heightFeet": "Körpergröße (Fuß, optional)",
+      "inches": "Zoll (0–11,9)",
+      "heightHelp": "Die Körpergröße wird in Zentimetern gespeichert. Zoll werden mit einer Nachkommastelle angezeigt. Ohne Eingabe gilt „Keine Angabe“.",
+      "sexLabel": "Geschlecht (medizinischer Kontext)",
+      "sexHelp": "Wird nie für Berechnungen verwendet. Erscheint in einem Bericht nur, wenn es dort ausdrücklich eingeschlossen wird.",
+      "sexUnspecified": "Keine Angabe",
+      "sexFemale": "Weiblich",
+      "sexMale": "Männlich",
+      "sexDiverse": "Divers",
+      "sexPreferNotToSay": "Möchte ich nicht angeben",
+      "notSaved": "Profil nicht gespeichert",
+      "unavailable": "Profil nicht verfügbar",
+      "save": "Profil speichern",
+      "heightInvalidCm": "Bitte eine positive Größe in cm mit höchstens drei Nachkommastellen eingeben.",
+      "heightInvalidFeetInches": "Bitte ganze Fuß und Zoll von 0 bis 11,9 mit höchstens einer Nachkommastelle eingeben.",
+      "heightOutOfRange": "Die Körpergröße muss positiv und kleiner als 1000 cm sein.",
+      "reviewPrevious": "Bitte die Körpergröße in der bisherigen Einheit prüfen, bevor die Anzeige geändert wird.",
+      "summary": "Größe: {height}; Geschlecht: {sex}",
+      "heightNone": "Keine Angabe",
+      "heightCmValue": "{cm} cm",
+      "heightFeetValue": "{feet} Fuß {inches} Zoll",
+      "clearTitle": "Profilwerte löschen?",
+      "clearBody": "Die gewählte Größe oder das Geschlecht wird aus dem Profil entfernt. Ältere Sicherungen können sie noch enthalten.",
+      "clearConfirm": "Werte löschen",
+      "keepEditing": "Weiter bearbeiten",
+      "unusualTitle": "Größe außerhalb der Eingabegrenzen speichern?",
+      "unusualBody": "Diese Größe liegt außerhalb der nicht-klinischen Eingabegrenzen von {min}–{max} cm. Sie wird nicht verändert.",
+      "unusualConfirm": "Größe speichern",
+      "unusualCancel": "Größe prüfen"
+    },
+    "page": {
+      "unsavedWarning": "Beim Verlassen dieser Seite werden ungespeicherte Änderungen ohne Warnung verworfen.",
+      "unavailable": "Einstellungen nicht verfügbar"
+    }
+  }
+}

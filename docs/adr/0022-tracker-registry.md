@@ -138,6 +138,19 @@ or implemented here. A future bounded series must label its own dates and semant
 remain in the overview's snapshot and avoid one request per tracker. Any sparkline
 is decorative (`aria-hidden`) with a text summary, following the existing BP component.
 
+Built-in tracker names are display text and come from the message catalogues
+(`trackers.<registry key>.name`, [ADR 0012](0012-localisation.md)). Since milestone
+2d.5 the stored name is nullable for built-in trackers (`NULL` = the built-in name in
+the reader's language), so a stored name is shown only for custom trackers or a
+user's rename. A database check keeps the name required for custom trackers.
+
+`/api/v1` is not released yet, and v1 may change until the first release. The
+nullable `name` in tracker responses therefore stays in v1 without a new API
+version or a compatibility layer. A tracker create request is either a custom
+tracker with a required name or a built-in tracker whose name may be null; the
+OpenAPI document expresses both alternatives. After the first release, an
+incompatible change needs a new API version.
+
 ## Consequences
 
 Adding a kind requires a typed contract and domain rules before a web renderer.

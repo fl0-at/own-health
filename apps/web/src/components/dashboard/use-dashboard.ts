@@ -3,39 +3,46 @@
 import {
   API_V1_PATHS,
   TrackerDetailResponseSchema,
-  ProblemSchema,
   type DashboardResponse,
 } from '@ownhealth/contracts';
 import { useCallback, useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 
+import { problemKey, type ProblemKey } from '../i18n/ui-message';
 import type { DisplayRange } from '../shell/display-provider';
 import { useDiary } from '../diary/diary-provider';
 
 export interface DashboardState {
   readonly dashboard: DashboardResponse | null;
   readonly loading: boolean;
-  readonly error: string | null;
+  readonly error: DashboardError | null;
   readonly sessionExpired: boolean;
   readonly retry: () => void;
 }
 
-const SESSION_EXPIRED = 'Your session expired. Sign in again to reload the dashboard.';
+/** Catalogue keys for a failed dashboard load; other problems use their code's message. */
+export type DashboardError =
+  | 'dashboard.error.sessionExpired'
+  | 'dashboard.error.tooLarge'
+  | 'dashboard.error.invalidTimeZone'
+  | 'dashboard.error.loadFailed'
+  | 'dashboard.error.unverified'
+  | 'dashboard.error.unreachable'
+  | ProblemKey;
 
-function problemMessage(value: unknown): string | null {
-  const parsed = ProblemSchema.safeParse(value);
-  if (!parsed.success) {
-    return null;
-  }
-  switch (parsed.data.code) {
-    case 'date_range_too_large':
-      return 'Choose a date range of 365 days or fewer.';
-    case 'invalid_time_zone':
-      return 'The settings time zone could not be used. Choose another time zone in Settings.';
-    case 'unauthenticated':
+const SESSION_EXPIRED = 'dashboard.error.sessionExpired';
+
+function problemMessage(value: unknown): DashboardError | null {
+  const key = problemKey(value);
+  switch (key) {
+    case 'errors.date_range_too_large':
+      return 'dashboard.error.tooLarge';
+    case 'errors.invalid_time_zone':
+      return 'dashboard.error.invalidTimeZone';
+    case 'errors.unauthenticated':
       return SESSION_EXPIRED;
     default:
-      return parsed.data.message;
+      return key;
   }
 }
 
@@ -57,7 +64,7 @@ export function useDashboard(
   const visible = pathname === `/trackers/${selectedId ?? ''}`;
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<DashboardError | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -84,22 +91,20 @@ export function useDashboard(
             const body: unknown = await response.json().catch(() => null);
             setError(
               problemMessage(body) ??
-                (response.status === 401
-                  ? SESSION_EXPIRED
-                  : 'The dashboard could not be loaded. Retry.'),
+                (response.status === 401 ? SESSION_EXPIRED : 'dashboard.error.loadFailed'),
             );
             return;
           }
           const body: unknown = await response.json();
           const detail = TrackerDetailResponseSchema.safeParse(body);
           if (!detail.success || !('dashboard' in detail.data)) {
-            setError('The dashboard response could not be verified. Retry.');
+            setError('dashboard.error.unverified');
             return;
           }
           setDashboard(detail.data.dashboard);
         } catch {
           if (!controller.signal.aborted) {
-            setError('The server could not be reached. Dashboard data is unavailable.');
+            setError('dashboard.error.unreachable');
           }
         } finally {
           if (!controller.signal.aborted) {

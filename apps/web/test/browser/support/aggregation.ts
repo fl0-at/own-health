@@ -6,17 +6,23 @@ import {
 } from '@ownhealth/contracts';
 import { fillTrackerDays, aggregateTrackerDays } from '@ownhealth/domain';
 
+import { trackerDisplayName } from '../../../src/components/tracker-name';
+import { english, type UiLanguage } from './i18n';
 import { choosePreset, setRange } from './ui';
 
-export async function openOverview(page: Page) {
+export async function openOverview(page: Page, language: UiLanguage = english) {
   await page
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: 'Dashboard', exact: true })
+    .getByRole('navigation', { name: language.text('nav.main') })
+    .getByRole('link', { name: language.text('nav.dashboard'), exact: true })
     .click();
   await expect(page.getByTestId('tracker-overview')).toBeVisible();
 }
 
-export async function showNumericDailyFixture(page: Page, tracker: GenericTracker) {
+export async function showNumericDailyFixture(
+  page: Page,
+  tracker: GenericTracker,
+  language: UiLanguage = english,
+) {
   const pattern = `**/api/v1/trackers/${tracker.id}/dashboard?**`;
   await page.route(pattern, async (route) => {
     const response = await route.fetch();
@@ -38,14 +44,17 @@ export async function showNumericDailyFixture(page: Page, tracker: GenericTracke
       },
     });
   });
-  await choosePreset(page, 7);
+  await choosePreset(page, 7, language);
   await expect(page.getByTestId('tracker-detail').filter({ visible: true })).toContainText(
-    'Daily means',
+    language.text('chart.scalar.statusDaily'),
   );
-  await page.getByText('View data table', { exact: true }).filter({ visible: true }).click();
+  await page
+    .getByText(language.text('trackerViews.table.summary'), { exact: true })
+    .filter({ visible: true })
+    .click();
   return async () => {
     await page.unroute(pattern);
-    await choosePreset(page, 30);
+    await choosePreset(page, 30, language);
   };
 }
 
@@ -53,9 +62,12 @@ export async function walkAggregationViews(
   page: Page,
   trackers: readonly GenericTracker[],
   visit: (state: string) => Promise<void>,
+  language: UiLanguage = english,
 ) {
-  await openOverview(page);
-  await choosePreset(page, 30);
+  const retryDiary = page.getByRole('button', { name: language.text('trackerViews.retry') });
+  const sessionExpired = language.text('common.sessionExpired');
+  await openOverview(page, language);
+  await choosePreset(page, 30, language);
   await expect(page.getByTestId('tracker-overview')).toBeVisible();
   await visit('tracker overview');
   let release!: () => void;
@@ -78,7 +90,7 @@ export async function walkAggregationViews(
     (request) => new URL(request.url()).pathname === '/api/v1/dashboard/overview',
   );
   try {
-    await choosePreset(page, 7);
+    await choosePreset(page, 7, language);
     await requested;
     await expect(page.getByTestId('tracker-view-loading').filter({ visible: true })).toBeVisible();
     await visit('overview loading');
@@ -88,74 +100,84 @@ export async function walkAggregationViews(
     await page.unroute('**/api/v1/dashboard/overview?**');
   }
   await expect(page.getByTestId('tracker-overview')).toBeVisible();
-  await choosePreset(page, 30);
+  await choosePreset(page, 30, language);
   const directory = TrackerListResponseSchema.parse(
     await (await page.request.get('/api/v1/trackers')).json(),
   );
   const bp = directory.trackers.find((tracker) => tracker.builtinKey === 'blood_pressure');
   for (const tracker of [...(bp ? [bp] : []), ...trackers]) {
-    await page.getByRole('link', { name: `View ${tracker.name}`, exact: true }).click();
+    await page
+      .getByRole('link', {
+        name: language.text('trackerViews.overview.view', {
+          name: trackerDisplayName(tracker, (key) => language.text(key)),
+        }),
+        exact: true,
+      })
+      .click();
     if (tracker.kind === 'blood_pressure')
       await expect(page.getByTestId('dashboard-reading-count')).toBeVisible();
     else {
       await expect(page.getByTestId('tracker-detail').filter({ visible: true })).toBeVisible();
-      await page.getByText('View data table', { exact: true }).filter({ visible: true }).click();
+      await page
+        .getByText(language.text('trackerViews.table.summary'), { exact: true })
+        .filter({ visible: true })
+        .click();
     }
     await visit(`${tracker.kind} detail`);
     if (tracker.kind === 'numeric') {
-      const restore = await showNumericDailyFixture(page, tracker);
+      const restore = await showNumericDailyFixture(page, tracker, language);
       await visit('numeric daily means');
       await restore();
     }
     if (tracker.kind !== 'blood_pressure') {
-      await setRange(page, '2020-01-01', '2020-01-02');
+      await setRange(page, '2020-01-01', '2020-01-02', language);
       await expect(page.getByTestId('detail-empty').filter({ visible: true })).toBeVisible();
       await visit(`${tracker.kind} detail empty`);
-      await choosePreset(page, 30);
+      await choosePreset(page, 30, language);
       const route = '**/api/v1/trackers/*/dashboard?**';
       await page.route(route, (r) =>
         r.fulfill({ status: 503, contentType: 'application/json', body: '{}' }),
       );
-      await choosePreset(page, 7);
+      await choosePreset(page, 7, language);
       await expect(page.getByTestId('tracker-view-error').filter({ visible: true })).toBeVisible();
       await visit(`${tracker.kind} detail error`);
       await page.unroute(route);
-      await page.getByRole('button', { name: 'Retry diary' }).click();
+      await retryDiary.click();
       await expect(page.getByTestId('tracker-detail').filter({ visible: true })).toBeVisible();
       await page.route(route, (r) =>
         r.fulfill({ status: 401, contentType: 'application/json', body: '{}' }),
       );
-      await choosePreset(page, 90);
+      await choosePreset(page, 90, language);
       await expect(page.getByTestId('tracker-view-error').filter({ visible: true })).toContainText(
-        'Session expired',
+        sessionExpired,
       );
       await visit(`${tracker.kind} detail expired session`);
       await page.unroute(route);
-      await page.getByRole('button', { name: 'Retry diary' }).click();
+      await retryDiary.click();
       await expect(page.getByTestId('tracker-detail').filter({ visible: true })).toBeVisible();
-      await choosePreset(page, 30);
+      await choosePreset(page, 30, language);
     }
-    await openOverview(page);
+    await openOverview(page, language);
   }
   await page.route('**/api/v1/dashboard/overview?**', (route) =>
     route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }),
   );
-  await choosePreset(page, 7);
+  await choosePreset(page, 7, language);
   await expect(page.getByTestId('tracker-view-error').filter({ visible: true })).toBeVisible();
   await visit('overview error');
   await page.unroute('**/api/v1/dashboard/overview?**');
-  await page.getByRole('button', { name: 'Retry diary' }).click();
+  await retryDiary.click();
   await expect(page.getByTestId('tracker-overview')).toBeVisible();
   await page.route('**/api/v1/dashboard/overview?**', (route) =>
     route.fulfill({ status: 401, contentType: 'application/json', body: '{}' }),
   );
-  await choosePreset(page, 90);
+  await choosePreset(page, 90, language);
   await expect(page.getByTestId('tracker-view-error').filter({ visible: true })).toContainText(
-    'Session expired',
+    sessionExpired,
   );
   await visit('overview expired session');
   await page.unroute('**/api/v1/dashboard/overview?**');
-  await page.getByRole('button', { name: 'Retry diary' }).click();
+  await retryDiary.click();
   await expect(page.getByTestId('tracker-overview')).toBeVisible();
-  await choosePreset(page, 30);
+  await choosePreset(page, 30, language);
 }

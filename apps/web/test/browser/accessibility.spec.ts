@@ -1,24 +1,28 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { mkdir } from 'node:fs/promises';
+import path from 'node:path';
 
-import {
-  closeBrowserTestDb,
-  createBrowserAccount,
-  expireBrowserSessions,
-  type BrowserAccount,
-} from './support/accounts';
+import AxeBuilder from '@axe-core/playwright';
+import { PSEUDO_LOCALE } from '@ownhealth/i18n';
+import type { Locator, Page } from '@playwright/test';
+
+import { closeBrowserTestDb, createBrowserAccount } from './support/accounts';
 import { seed, utcDaysAgo } from './support/seed';
 import { walkTrackerViews } from './support/trackers';
 import { walkSettingsViews } from './support/settings';
+import { uiLanguage } from './support/i18n';
 import {
   choosePreset,
   elementsBeyondViewport,
   finiteAnimationsFinished,
+  fontsReady,
   hasHorizontalOverflow,
   newIsolatedContext,
   signIn,
-  openBloodPressure,
+  stressShellText,
+  truncatedText,
 } from './support/ui';
+import { entrySheet, goTo, mainNav, walkEveryState } from './support/walk';
+import { expect, test } from './support/fixtures';
 
 const DESKTOP = { width: 1440, height: 900 } as const;
 const PHONE = { width: 390, height: 844 } as const;
@@ -29,256 +33,155 @@ test.afterAll(async () => {
   await closeBrowserTestDb();
 });
 
-function mainNav(page: Page): Locator {
-  return page.getByRole('navigation', { name: 'Main' });
-}
+const VIEWPORTS = [
+  { name: 'desktop', size: DESKTOP },
+  { name: 'phone', size: PHONE },
+  { name: '320 px', size: NARROW },
+] as const;
 
-function entrySheet(page: Page, name = 'Add a blood-pressure reading'): Locator {
-  return page.getByRole('dialog', { name });
-}
-
-function row(page: Page, values: string): Locator {
-  return page.getByRole('listitem').filter({ hasText: values });
-}
-
-async function goTo(page: Page, destination: 'Dashboard' | 'History'): Promise<void> {
-  await mainNav(page).getByRole('link', { name: destination }).click();
-  if (destination === 'Dashboard') await openBloodPressure(page);
-  await expect(mainNav(page).getByRole('link', { name: destination })).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
-}
-
-/**
- * Walks through every page and designed state of the web UI, calling `visit` at each:
- * public pages, tracker setup failure, empty and filled dashboard and history, the entry
- * sheet and its failure, every confirmation dialog, load failures and expired sessions.
- */
-async function walkEveryState(
-  page: Page,
-  account: BrowserAccount,
-  visit: (state: string) => Promise<void>,
-): Promise<void> {
-  await page.goto('/login', { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
-  await visit('sign in');
-
-  await page.getByLabel('E-mail').fill(account.email);
-  await page.getByLabel('Password').fill(`${account.password}-wrong`);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.locator('main').getByRole('alert')).toBeVisible();
-  await visit('sign in failed');
-
-  // Tracker setup fails until it is retried.
-  await page.route('**/api/v1/trackers', (route) =>
-    route.request().method() === 'GET'
-      ? route.fulfill({ status: 503, contentType: 'application/json', body: '{}' })
-      : route.continue(),
-  );
-  await page.goto('/login', { waitUntil: 'domcontentloaded' });
-  await page.getByLabel('E-mail').fill(account.email);
-  await page.getByLabel('Password').fill(account.password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  const setupFailure = page.getByTestId('tracker-setup-error');
-  await expect(setupFailure).toBeVisible();
-  await visit('tracker setup failure');
-  await page.getByRole('button', { name: 'Add reading' }).click();
-  await expect(entrySheet(page).getByTestId('tracker-setup-error')).toBeVisible();
-  await visit('entry sheet during setup failure');
-  await page.keyboard.press('Escape');
-  await expect(entrySheet(page)).toBeHidden();
-  await page.unroute('**/api/v1/trackers');
-  await setupFailure.getByRole('button', { name: 'Retry setup' }).click();
-  await openBloodPressure(page);
-  await expect(page.getByTestId('dashboard-reading-count')).toHaveText('0');
-  // The settings zone (Europe/Vienna by default) differs from this UTC device.
-  await expect(page.getByTestId('device-time-zone-note')).toBeVisible();
-  await visit('empty dashboard');
-
-  // Unknown paths are only reachable signed in; the proxy sends everyone else to sign in.
-  await page.goto('/no-such-page', { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
-  await visit('not found');
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await openBloodPressure(page);
-  await expect(page.getByTestId('dashboard-reading-count')).toHaveText('0');
-
-  // The entry sheet, the storage-limit confirmation and a save that may not have arrived.
-  await page.getByRole('button', { name: 'Add reading' }).click();
-  const sheet = entrySheet(page);
-  await expect(sheet).toBeVisible();
-  await visit('entry sheet');
-  await sheet.getByLabel('Systolic (mmHg)').fill('999');
-  await sheet.getByLabel('Diastolic (mmHg)').fill('80');
-  await sheet.getByRole('button', { name: 'Save reading' }).click();
-  const boundary = page.getByRole('alertdialog', { name: 'Save a value at the storage limit?' });
-  await expect(boundary).toBeVisible();
-  await visit('storage-limit confirmation');
-  await boundary.getByRole('button', { name: 'Review values' }).click();
-  await sheet.getByLabel('Systolic (mmHg)').fill('140');
-  await sheet.getByRole('button', { name: 'Close' }).click();
-  await expect(sheet).toBeHidden();
-
-  await goTo(page, 'History');
-  await expect(page.getByTestId('history-empty')).toBeVisible();
-  await visit('empty history');
-
-  // A reading without pulse: the pulse card shows its own empty state.
-  await seed(account, [
-    { occurredAt: utcDaysAgo(3, 7), systolic: 118, diastolic: 76, pulse: null },
-  ]);
-  await goTo(page, 'Dashboard');
-  await expect(page.getByTestId('dashboard-reading-count')).toHaveText('1');
-  await expect(page.getByText(/^No pulse readings in this range\./)).toBeVisible();
-  await visit('dashboard without pulse');
-
-  await seed(account, [
-    { occurredAt: utcDaysAgo(2, 8), systolic: 121, diastolic: 79, pulse: 64, note: 'Synthetic' },
-    { occurredAt: utcDaysAgo(1, 19), systolic: 126, diastolic: 81, pulse: 70 },
-  ]);
-  await goTo(page, 'History');
-  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
-  await expect(row(page, '126/81 mmHg')).toHaveCount(1);
-  await visit('history with readings');
-
-  await row(page, '126/81 mmHg')
-    .getByRole('button', { name: /^Delete reading/ })
-    .click();
-  const deleteDialog = page.getByRole('alertdialog', { name: 'Delete this reading?' });
-  await expect(deleteDialog).toBeVisible();
-  await visit('delete confirmation');
-  await page.keyboard.press('Escape');
-  await expect(deleteDialog).toBeHidden();
-
-  // The unsaved draft from above makes editing ask first.
-  await row(page, '121/79 mmHg')
-    .getByRole('button', { name: /^Edit reading/ })
-    .click();
-  const discard = page.getByRole('alertdialog', { name: 'Discard the unsaved reading?' });
-  await expect(discard).toBeVisible();
-  await visit('discard confirmation');
-  await discard.getByRole('button', { name: 'Discard values' }).click();
-  const editSheet = entrySheet(page, 'Edit reading');
-  await expect(editSheet.getByLabel('Systolic (mmHg)')).toHaveValue('121');
-  await visit('edit sheet');
-  await editSheet.getByRole('button', { name: 'Cancel edit' }).click();
-  await expect(editSheet).toBeHidden();
-
-  await goTo(page, 'Dashboard');
-  await expect(page.getByTestId('dashboard-reading-count')).toHaveText('3');
-  await expect(page.locator('.recharts-scatter-symbol').first()).toBeVisible();
-  await page.getByText(/^Accessible data table/).click();
-  await visit('dashboard with readings');
-  await page.getByRole('button', { name: /^Date range:/ }).click();
-  await expect(page.getByRole('group', { name: 'Quick date ranges' })).toBeVisible();
-  await visit('date-range panel');
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('group', { name: 'Quick date ranges' })).toBeHidden();
-
-  // A save whose outcome is unknown keeps the values and offers recovery. The request never
-  // reaches the server, so the counts below are unchanged.
-  await page.getByRole('button', { name: 'Add reading' }).click();
-  await sheet.getByLabel('Systolic (mmHg)').fill('130');
-  await sheet.getByLabel('Diastolic (mmHg)').fill('85');
-  await page.route('**/api/v1/trackers/*/entries', (route) =>
-    route.request().method() === 'POST' ? route.abort() : route.continue(),
-  );
-  await sheet.getByRole('button', { name: 'Save reading' }).click();
-  await expect(sheet.getByRole('alert')).toBeVisible();
-  await visit('entry sheet after an uncertain save');
-  await page.unroute('**/api/v1/trackers/*/entries');
-  await sheet.getByRole('button', { name: 'Close' }).click();
-  await expect(sheet).toBeHidden();
-
-  // Load failures are errors with Retry, never empty states.
-  const failing = (route: Parameters<Parameters<Page['route']>[1]>[0]) =>
-    route.fulfill({ status: 503, contentType: 'application/json', body: '{}' });
-  await page.route('**/api/v1/trackers/*/dashboard?**', failing);
-  await page.route('**/api/v1/entries?**', failing);
-  await choosePreset(page, 7);
-  await expect(page.getByTestId('dashboard-error')).toBeVisible();
-  await expect(page.getByTestId('recent-readings-error')).toBeVisible();
-  await visit('dashboard and recent readings failed');
-  await goTo(page, 'History');
-  await expect(page.getByTestId('history-error')).toContainText('History unavailable');
-  await visit('history failed');
-  await page.unroute('**/api/v1/trackers/*/dashboard?**');
-  await page.unroute('**/api/v1/entries?**');
-  await page.getByRole('button', { name: 'Retry history' }).click();
-  await expect(page.getByTestId('history-error')).toHaveCount(0);
-
-  // Expired session: every panel offers sign in; the entered values are kept.
-  await goTo(page, 'Dashboard');
-  await expect(page.getByTestId('dashboard-reading-count')).toBeVisible();
-  await expireBrowserSessions(account.id);
-  await choosePreset(page, 30);
-  await expect(page.getByTestId('dashboard-error')).toContainText('Session expired');
-  await expect(page.getByTestId('recent-readings-error')).toContainText('Session expired');
-  await visit('dashboard with an expired session');
-  // Signing in again in another tab lets this page navigate; the history error remains.
-  const other = await page.context().newPage();
-  await signIn(other, account, { settingsTimeZone: 'Europe/Vienna' });
-  await other.close();
-  await goTo(page, 'History');
-  await expect(page.getByTestId('history-error')).toContainText('Session expired');
-  await visit('history with an expired session');
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await walkTrackerViews(page, visit);
-  await walkSettingsViews(page, account, visit);
+/** Layout faults: sideways scrolling, content past the viewport edge and clipped text. */
+async function layoutFaults(page: Page, state: string): Promise<string[]> {
+  await fontsReady(page);
+  await finiteAnimationsFinished(page);
+  const offenders = await elementsBeyondViewport(page);
+  const faults = offenders.map((offender) => `${state}: ${offender}`);
+  if (await hasHorizontalOverflow(page)) faults.push(`${state}: document scrolls sideways`);
+  return faults;
 }
 
 test.describe('every page and state', () => {
-  test.setTimeout(120_000);
-  test('reflows at 320 px without horizontal scrolling', async ({ browser }) => {
-    const account = await createBrowserAccount('a11y-reflow');
-    const context = await newIsolatedContext(browser, { viewport: NARROW, timeZone: 'UTC' });
-    const page = await context.newPage();
-    const failures: string[] = [];
-    try {
-      await walkEveryState(page, account, async (state) => {
-        await finiteAnimationsFinished(page);
-        const offenders = await elementsBeyondViewport(page);
-        if ((await hasHorizontalOverflow(page)) || offenders.length > 0) {
-          failures.push(`${state}: ${offenders.join(', ') || 'document scrolls sideways'}`);
-        }
-      });
-      expect(failures).toEqual([]);
-    } finally {
-      await context.close();
-    }
-  });
-
-  for (const viewport of [
-    { name: 'desktop', size: DESKTOP },
-    { name: 'phone', size: PHONE },
-  ]) {
-    for (const colorScheme of ['dark', 'light'] as const) {
-      test(`passes axe (${viewport.name}, ${colorScheme})`, async ({ browser }) => {
-        const account = await createBrowserAccount(`a11y-axe-${viewport.name}-${colorScheme}`);
-        const context = await newIsolatedContext(browser, {
-          viewport: viewport.size,
-          colorScheme,
-          timeZone: 'UTC',
-        });
-        const page = await context.newPage();
-        const failures: string[] = [];
-        try {
-          await walkEveryState(page, account, async (state) => {
-            await finiteAnimationsFinished(page);
-            const { violations } = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
-            for (const violation of violations) {
-              failures.push(
-                `${state}: ${violation.id} (${violation.nodes.map((node) => node.target.join(' ')).join('; ')})`,
-              );
-            }
+  test.setTimeout(180_000);
+  // The full walk with axe and reflow in every shipped release language, both themes.
+  for (const tag of ['en', 'de']) {
+    const language = uiLanguage(tag);
+    for (const viewport of VIEWPORTS) {
+      for (const colorScheme of ['dark', 'light'] as const) {
+        test(`passes axe and reflows (${tag}, ${viewport.name}, ${colorScheme})`, async ({
+          browser,
+        }) => {
+          const account = await createBrowserAccount(
+            `a11y-${tag}-${viewport.size.width}-${colorScheme}`,
+          );
+          const context = await newIsolatedContext(browser, {
+            viewport: viewport.size,
+            colorScheme,
+            timeZone: 'UTC',
+            language,
           });
-          expect(failures).toEqual([]);
-        } finally {
-          await context.close();
-        }
-      });
+          const page = await context.newPage();
+          const failures: string[] = [];
+          try {
+            await walkEveryState(
+              page,
+              account,
+              async (state) => {
+                failures.push(...(await layoutFaults(page, state)));
+                const { violations } = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+                for (const violation of violations) {
+                  failures.push(
+                    `${state}: ${violation.id} (${violation.nodes.map((node) => node.target.join(' ')).join('; ')})`,
+                  );
+                }
+              },
+              language,
+            );
+            expect(failures).toEqual([]);
+          } finally {
+            await context.close();
+          }
+        });
+      }
     }
+  }
+
+  // The pseudo-locale lengthens every message by about 40 %. Extra shell letter spacing,
+  // calibrated on the bundled Source Sans 3, stands in for wider fonts.
+  for (const viewport of VIEWPORTS.filter(({ name }) => name !== 'desktop')) {
+    test(`reflows longer text without clipping (en-XA, ${viewport.name})`, async ({ browser }) => {
+      const language = uiLanguage(PSEUDO_LOCALE);
+      const account = await createBrowserAccount(`a11y-pseudo-${viewport.size.width}`);
+      const context = await newIsolatedContext(browser, {
+        viewport: viewport.size,
+        timeZone: 'UTC',
+        language,
+      });
+      const page = await context.newPage();
+      const failures: string[] = [];
+      try {
+        await walkEveryState(
+          page,
+          account,
+          async (state) => {
+            await stressShellText(page);
+            failures.push(...(await layoutFaults(page, state)));
+            failures.push(
+              ...(
+                await page.evaluate(() => {
+                  const faults: string[] = [];
+                  const chip = document.querySelector('.time-zone-chip');
+                  const icon = chip?.querySelector('svg');
+                  if (chip && icon) {
+                    const chipBox = chip.getBoundingClientRect();
+                    const iconBox = icon.getBoundingClientRect();
+                    const iconSize = Number.parseFloat(
+                      getComputedStyle(document.documentElement).fontSize,
+                    );
+                    if (
+                      iconBox.width > 0 &&
+                      (iconBox.width < iconSize - 0.5 ||
+                        iconBox.left < chipBox.left - 0.5 ||
+                        iconBox.right > chipBox.right + 0.5)
+                    ) {
+                      faults.push('time-zone icon shrinks or escapes its chip');
+                    }
+                  }
+                  for (const label of document.querySelectorAll(
+                    '.bottom-nav-link > span, .bottom-nav-add > span:not(.bottom-nav-add-icon)',
+                  )) {
+                    const box = label.getBoundingClientRect();
+                    const item = label.parentElement!.getBoundingClientRect();
+                    if (
+                      box.width > 0 &&
+                      (box.left < item.left - 0.5 ||
+                        box.right > item.right + 0.5 ||
+                        box.top < item.top - 0.5 ||
+                        box.bottom > item.bottom + 0.5)
+                    ) {
+                      faults.push('bottom navigation label escapes its item');
+                    }
+                  }
+                  return faults;
+                })
+              ).map((fault) => `${state}: ${fault}`),
+            );
+            for (const clipped of await truncatedText(page)) {
+              // By design (shell.css) a phone shortens the zone name beside the date range;
+              // the full name stays in the chip's accessible name and in the entry form.
+              if (clipped.startsWith('span.time-zone-name ')) continue;
+              failures.push(`${state}: ${clipped}`);
+            }
+            const screenshots = process.env['OWNHEALTH_SCREENSHOTS'];
+            if (screenshots && viewport.name === '320 px' && state === 'empty dashboard') {
+              const folder = path.join(
+                process.cwd(),
+                'screenshots',
+                screenshots,
+                'en-xa-stress-320',
+              );
+              await mkdir(folder, { recursive: true });
+              await page.locator('.top-bar').screenshot({ path: path.join(folder, 'top-bar.png') });
+              await page
+                .locator('.bottom-nav')
+                .screenshot({ path: path.join(folder, 'bottom-nav.png') });
+            }
+          },
+          language,
+        );
+        expect(failures).toEqual([]);
+      } finally {
+        await context.close();
+      }
+    });
   }
 });
 
@@ -366,7 +269,7 @@ test('with reduced motion nothing animates: sheet, dialogs, panels, placeholders
       page.getByRole('status').filter({ hasText: 'Loading recent readings' }),
     ).toBeVisible();
     expect(await animations()).toEqual([]);
-    await goTo(page, 'History');
+    await goTo(page, 'history');
     await expect(page.getByRole('status').filter({ hasText: 'Loading readings' })).toBeVisible();
     expect(await animations()).toEqual([]);
     release();

@@ -2,9 +2,11 @@
 
 import type { DashboardResponse } from '@ownhealth/contracts';
 import { formatExactMean } from '@ownhealth/domain';
+import { useTranslations } from 'use-intl';
 
 import { useDiary } from '../diary/diary-provider';
-import { formatInstant, formatLocalDate } from '../format';
+import { useFormatters } from '../i18n/formatters';
+import { unitLabel } from '../i18n/unit-label';
 import { SettingsUnavailable } from '../settings/settings-unavailable';
 import { useDisplay } from '../shell/display-provider';
 import { AlertIcon, LockIcon } from '../ui/icons';
@@ -31,10 +33,6 @@ import { useDashboard } from './use-dashboard';
 
 function NoValue() {
   return <span aria-hidden="true">—</span>;
-}
-
-function plural(count: number, one: string, many: string): string {
-  return `${String(count)} ${count === 1 ? one : many}`;
 }
 
 function longestGap(days: readonly { count: number }[]): number {
@@ -67,14 +65,18 @@ function legendEntries(dashboard: DashboardResponse, keys: readonly SeriesKey[])
 }
 
 function KpiRow({ dashboard }: { readonly dashboard: DashboardResponse }) {
+  const t = useTranslations();
+  const fmt = useFormatters();
+  const mmHg = unitLabel('mmHg', 'application', t);
   const { summary, timeZone } = dashboard;
   const perDay = readingsPerDay(dashboard);
   const totalDays = perDay.length;
   const busiest = perDay.reduce((best, day) => (day.count > best.count ? day : best), perDay[0]!);
   const gap = longestGap(perDay);
-  const systolicMean = formatExactMean(summary.systolicMean);
-  const diastolicMean = formatExactMean(summary.diastolicMean);
-  const pulseMean = formatExactMean(summary.pulseMean);
+  const localMean = (text: string | null) => (text === null ? null : fmt.decimal(text));
+  const systolicMean = localMean(formatExactMean(summary.systolicMean));
+  const diastolicMean = localMean(formatExactMean(summary.diastolicMean));
+  const pulseMean = localMean(formatExactMean(summary.pulseMean));
 
   const [start, end] = chartAxisFor(dashboard).domain;
   const position = (x: number) => (end > start ? (x - start) / (end - start) : 0.5);
@@ -88,120 +90,155 @@ function KpiRow({ dashboard }: { readonly dashboard: DashboardResponse }) {
   }));
   const systolicRange = seriesExtremes(dashboard, 'systolic');
   const diastolicRange = seriesExtremes(dashboard, 'diastolic');
-  const pointsLabel = dashboard.chart.mode === 'raw' ? 'readings' : 'daily averages';
 
   return (
     <div className={styles.kpis}>
       <KpiCard
-        label="Latest reading"
+        label={t('dashboard.kpi.latest')}
         emphasis
         testId="dashboard-latest"
         value={
           summary.latest ? (
-            `${String(summary.latest.systolicMmhg)}/${String(summary.latest.diastolicMmhg)}`
+            t('dashboard.kpi.pair', {
+              systolic: fmt.count(summary.latest.systolicMmhg),
+              diastolic: fmt.count(summary.latest.diastolicMmhg),
+            })
           ) : (
             <NoValue />
           )
         }
-        unit={summary.latest ? 'mmHg' : undefined}
+        unit={summary.latest ? mmHg : undefined}
       >
         {summary.latest ? (
           <>
             <p>
               {summary.latest.pulseBpm === null
-                ? 'Pulse not recorded'
-                : `Pulse ${String(summary.latest.pulseBpm)} bpm`}
+                ? t('dashboard.kpi.pulseNotRecorded')
+                : t('dashboard.kpi.pulse', { value: fmt.count(summary.latest.pulseBpm) })}
             </p>
             <p>
               <time dateTime={summary.latest.occurredAt}>
-                {formatInstant(summary.latest.occurredAt, timeZone)}
+                {fmt.instant(summary.latest.occurredAt, timeZone)}
               </time>
             </p>
           </>
         ) : (
-          <p>No readings in this range</p>
+          <p>{t('dashboard.kpi.noReadings')}</p>
         )}
       </KpiCard>
 
       <KpiCard
-        label="Period mean"
+        label={t('dashboard.kpi.mean')}
         testId="dashboard-mean"
-        value={systolicMean && diastolicMean ? `${systolicMean}/${diastolicMean}` : <NoValue />}
-        unit={systolicMean && diastolicMean ? 'mmHg' : undefined}
+        value={
+          systolicMean && diastolicMean ? (
+            t('dashboard.kpi.pair', { systolic: systolicMean, diastolic: diastolicMean })
+          ) : (
+            <NoValue />
+          )
+        }
+        unit={systolicMean && diastolicMean ? mmHg : undefined}
         trend={
           systolicRange && diastolicRange ? (
             <Sparkline
               kind="points"
               series={trend}
-              summary={`Trend of ${plural(data.length, pointsLabel.slice(0, -1), pointsLabel)}: systolic from ${systolicRange.lowest} to ${systolicRange.highest} mmHg (round markers${trend[0]!.mean === null ? '' : ', dashed mean line'}), diastolic from ${diastolicRange.lowest} to ${diastolicRange.highest} mmHg (square markers${trend[1]!.mean === null ? '' : ', dotted mean line'}).`}
+              summary={t('dashboard.kpi.trend', {
+                mode: dashboard.chart.mode,
+                count: data.length,
+                systolicLow: fmt.decimal(systolicRange.lowest),
+                systolicHigh: fmt.decimal(systolicRange.highest),
+                systolicMean: trend[0]!.mean === null ? 'no' : 'yes',
+                diastolicLow: fmt.decimal(diastolicRange.lowest),
+                diastolicHigh: fmt.decimal(diastolicRange.highest),
+                diastolicMean: trend[1]!.mean === null ? 'no' : 'yes',
+              })}
             />
           ) : null
         }
       >
         {summary.systolicMean ? (
           <>
-            <p>Mean of {plural(summary.systolicMean.sampleCount, 'reading', 'readings')}</p>
+            <p>{t('dashboard.kpi.meanOf', { count: summary.systolicMean.sampleCount })}</p>
             <p>
               {pulseMean && summary.pulseMean
-                ? `Pulse mean ${pulseMean} bpm (n=${String(summary.pulseMean.sampleCount)})`
-                : 'No pulse readings'}
+                ? t('dashboard.kpi.pulseMean', {
+                    value: pulseMean,
+                    count: fmt.count(summary.pulseMean.sampleCount),
+                  })
+                : t('dashboard.kpi.noPulse')}
             </p>
           </>
         ) : (
-          <p>No readings in this range</p>
+          <p>{t('dashboard.kpi.noReadings')}</p>
         )}
       </KpiCard>
 
       <KpiCard
-        label="Readings"
+        label={t('dashboard.kpi.readings')}
         testId="dashboard-reading-count"
-        value={summary.readingCount}
+        value={fmt.count(summary.readingCount)}
         trend={
           <Sparkline
             kind="bars"
             values={perDay.map((day) => day.count)}
             summary={
               busiest && busiest.count > 0
-                ? `Readings per day: at most ${String(busiest.count)}, on ${formatLocalDate(busiest.localDate)}. Days without readings are shown as baseline ticks.`
-                : 'Readings per day: no readings on any day of the range.'
+                ? t('dashboard.kpi.perDay', {
+                    count: fmt.count(busiest.count),
+                    date: fmt.localDate(busiest.localDate),
+                  })
+                : t('dashboard.kpi.perDayNone')
             }
           />
         }
       >
-        <p>{summary.readingCount === 1 ? 'Reading in this range' : 'Readings in this range'}</p>
+        <p>{t('dashboard.kpi.readingsInRange', { count: summary.readingCount })}</p>
       </KpiCard>
 
       <KpiCard
-        label="Days logged"
+        label={t('dashboard.kpi.daysLogged')}
         testId="dashboard-days-logged"
-        value={summary.daysWithReadings}
-        unit={`of ${plural(totalDays, 'day', 'days')}`}
+        value={fmt.count(summary.daysWithReadings)}
+        unit={t('dashboard.kpi.daysOf', { count: totalDays })}
         trend={
           <Sparkline
             kind="presence"
             values={perDay.map((day) => day.count > 0)}
-            summary={`${plural(summary.daysWithReadings, 'day', 'days')} with readings and ${plural(totalDays - summary.daysWithReadings, 'day', 'days')} without. Longest stretch without readings: ${plural(gap, 'day', 'days')}.`}
+            summary={t('dashboard.kpi.days', {
+              logged: summary.daysWithReadings,
+              missing: totalDays - summary.daysWithReadings,
+              gap,
+            })}
           />
         }
       >
-        <p>Days with at least one reading</p>
+        <p>{t('dashboard.kpi.daysHint')}</p>
       </KpiCard>
     </div>
   );
 }
 
 function Charts({ dashboard }: { readonly dashboard: DashboardResponse }) {
+  const t = useTranslations();
+  const fmt = useFormatters();
   const data = chartDataFor(dashboard);
   const axis = chartAxisFor(dashboard);
-  const daily = dashboard.chart.mode === 'daily_average';
-  const pointsText = daily ? 'daily averages' : 'readings';
-  const description = daily
-    ? 'Daily averages are placed at the start of each local date. Each day is measurement-weighted; points are not connected.'
-    : 'Individual readings. Points are not connected.';
-  const pressureDescription = daily
-    ? 'Each bar connects the daily diastolic and systolic averages at the start of the local date. Daily averages are measurement-weighted; separate days are not connected.'
-    : 'Each bar connects the diastolic and systolic values of one reading. Separate readings are not connected.';
-  const chip = <StatusChip>{daily ? 'Daily averages' : 'Individual readings'}</StatusChip>;
+  const mode = dashboard.chart.mode;
+  const from = fmt.localDate(dashboard.fromDate);
+  const through = fmt.localDate(dashboard.throughDate);
+  const raw = mode === 'raw';
+  const description = raw
+    ? t('dashboard.chart.descriptionRaw')
+    : t('dashboard.chart.descriptionDaily');
+  const pressureDescription = raw
+    ? t('dashboard.chart.pressureDescriptionRaw')
+    : t('dashboard.chart.pressureDescriptionDaily');
+  const chip = (
+    <StatusChip>
+      {raw ? t('dashboard.chart.statusRaw') : t('dashboard.chart.statusDaily')}
+    </StatusChip>
+  );
   const hasPulse = data.some((datum) => datum.pulse !== null);
   const means = {
     systolic: meanLineValue(dashboard.summary.systolicMean),
@@ -213,7 +250,7 @@ function Charts({ dashboard }: { readonly dashboard: DashboardResponse }) {
     <>
       <ChartCard
         className={styles.pressure}
-        title="Blood pressure"
+        title={t('dashboard.chart.pressureTitle')}
         status={chip}
         description={data.length > 0 ? pressureDescription : undefined}
         legend={
@@ -223,7 +260,7 @@ function Charts({ dashboard }: { readonly dashboard: DashboardResponse }) {
         }
       >
         {data.length === 0 ? (
-          <p>No blood-pressure readings in this range.</p>
+          <p>{t('dashboard.chart.noPressure')}</p>
         ) : (
           <MeasurementChart
             data={data}
@@ -234,14 +271,14 @@ function Charts({ dashboard }: { readonly dashboard: DashboardResponse }) {
             timeZone={dashboard.timeZone}
             unit="mmHg"
             height={300}
-            label={`Systolic and diastolic blood-pressure ${pointsText} for ${dashboard.fromDate} through ${dashboard.throughDate}.`}
+            label={t('dashboard.chart.pressureLabel', { mode, from, through })}
           />
         )}
       </ChartCard>
 
       <ChartCard
         className={styles.pulse}
-        title="Pulse"
+        title={t('dashboard.chart.pulseTitle')}
         status={chip}
         description={hasPulse ? description : undefined}
         legend={
@@ -258,13 +295,13 @@ function Charts({ dashboard }: { readonly dashboard: DashboardResponse }) {
             timeZone={dashboard.timeZone}
             unit="bpm"
             height={220}
-            label={`Pulse ${pointsText} for ${dashboard.fromDate} through ${dashboard.throughDate}.`}
+            label={t('dashboard.chart.pulseLabel', { mode, from, through })}
           />
         ) : (
           <p>
             {data.length === 0
-              ? 'No pulse readings in this range.'
-              : 'No pulse readings in this range. Pulse is optional when you add a reading.'}
+              ? t('dashboard.chart.noPulse')
+              : t('dashboard.chart.noPulseOptional')}
           </p>
         )}
       </ChartCard>
@@ -273,10 +310,11 @@ function Charts({ dashboard }: { readonly dashboard: DashboardResponse }) {
 }
 
 function LoadingState() {
+  const t = useTranslations();
   return (
     <div className={styles.loading}>
       <p role="status" className="visually-hidden">
-        Loading dashboard…
+        {t('dashboard.loading')}
       </p>
       <div className={styles.kpis} aria-hidden="true">
         {[0, 1, 2, 3].map((index) => (
@@ -293,6 +331,7 @@ function LoadingState() {
  * shown as an error with a retry, never as an empty diary.
  */
 export function Dashboard({ trackerId }: { readonly trackerId?: string }) {
+  const t = useTranslations();
   const { timeZone, range } = useDisplay();
   const { trackerReady, directoryReady, dashboardRefreshVersion } = useDiary();
   const { dashboard, loading, error, sessionExpired, retry } = useDashboard(
@@ -310,18 +349,18 @@ export function Dashboard({ trackerId }: { readonly trackerId?: string }) {
     <div className={styles.dashboard}>
       <section aria-labelledby="dashboard-summary-heading">
         <h2 id="dashboard-summary-heading" className="visually-hidden">
-          Summary
+          {t('dashboard.summaryHeading')}
         </h2>
         {error ? (
           <StatePanel
             tone="error"
             testId="dashboard-error"
             icon={sessionExpired ? <LockIcon /> : <AlertIcon />}
-            title={sessionExpired ? 'Session expired' : 'Dashboard unavailable'}
+            title={sessionExpired ? t('common.sessionExpired') : t('dashboard.unavailable')}
             actions={
               <>
                 <button className="button" type="button" onClick={retry}>
-                  Retry dashboard
+                  {t('dashboard.retry')}
                 </button>
                 {sessionExpired ? (
                   <a
@@ -330,24 +369,21 @@ export function Dashboard({ trackerId }: { readonly trackerId?: string }) {
                     target="_blank"
                     rel="noreferrer"
                   >
-                    Open sign in in a new tab
+                    {t('common.openSignIn')}
                   </a>
                 ) : null}
               </>
             }
           >
-            <p>{error}</p>
-            <p>
-              No figures are shown until the dashboard loads; this does not mean your diary is
-              empty.
-            </p>
+            <p>{t(error)}</p>
+            <p>{t('dashboard.notLoaded')}</p>
           </StatePanel>
         ) : null}
         {ready ? (
           <>
             {dashboard.todayIsIncomplete ? (
               <p className={styles.note} role="note">
-                Today is incomplete. Counts and averages may change as readings are added.
+                {t('dashboard.todayIncomplete')}
               </p>
             ) : null}
             <KpiRow dashboard={dashboard} />
@@ -358,7 +394,7 @@ export function Dashboard({ trackerId }: { readonly trackerId?: string }) {
 
       <section className={styles.main} aria-labelledby="dashboard-charts-heading">
         <h2 id="dashboard-charts-heading" className="visually-hidden">
-          Charts and recent readings
+          {t('dashboard.chartsHeading')}
         </h2>
         {ready ? (
           <Charts dashboard={dashboard} />

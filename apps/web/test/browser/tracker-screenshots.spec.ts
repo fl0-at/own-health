@@ -1,12 +1,11 @@
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 
-import { expect, test } from '@playwright/test';
-
 import { closeBrowserTestDb, createBrowserAccount } from './support/accounts';
 import { newIsolatedContext, signIn, finiteAnimationsFinished } from './support/ui';
-import { SCALAR_FIXTURES, seedTrackers } from './support/trackers';
+import { SCALAR_FIXTURES, seedTrackers, trackerDirectoryReady } from './support/trackers';
 import { seed, utcDaysAgo } from './support/seed';
+import { expect, test } from './support/fixtures';
 
 const label = process.env['OWNHEALTH_SCREENSHOTS'];
 test.skip(!label, 'Set OWNHEALTH_SCREENSHOTS to capture production-build tracker views.');
@@ -48,6 +47,10 @@ test('captures history, filter, chooser and each scalar form in both themes and 
           .getByRole('navigation', { name: 'Main' })
           .getByRole('link', { name: 'History' })
           .click();
+        await trackerDirectoryReady(page, [
+          'Blood pressure',
+          ...SCALAR_FIXTURES.map((fixture) => fixture.name),
+        ]);
         await expect(page.getByText('12.345678 units', { exact: true })).toBeVisible();
         await shot('history-all-trackers');
         await page

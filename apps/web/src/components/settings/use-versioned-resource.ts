@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import type { ZodType } from 'zod';
 
+import { uiMessage, type MessageKey, type UiMessage } from '../i18n/ui-message';
 import { readResource, ResourceFailure, saveFailure } from './resource';
 
 export function useVersionedResource<T extends { version: number }, C extends Partial<T>>(
@@ -15,10 +16,10 @@ export function useVersionedResource<T extends { version: number }, C extends Pa
 ) {
   const [saved, setSaved] = useState(initial);
   const [conflict, setConflict] = useState<T | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiMessage | null>(null);
   const [expired, setExpired] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState<MessageKey | null>(null);
   const proposal = useRef<C | null>(null);
   const locked = useRef(false);
   const matches = (current: T, changes: Partial<T>) =>
@@ -32,7 +33,7 @@ export function useVersionedResource<T extends { version: number }, C extends Pa
     setConflict(null);
     setError(null);
     setExpired(false);
-    setStatus('Saved');
+    setStatus('settings.status.saved');
     onSaved(value);
   };
   const submit = async (changes: C, baseVersion = saved.version) => {
@@ -41,7 +42,7 @@ export function useVersionedResource<T extends { version: number }, C extends Pa
     proposal.current = changes;
     setSaving(true);
     setError(null);
-    setStatus('');
+    setStatus(null);
     try {
       let response: Response;
       try {
@@ -64,7 +65,7 @@ export function useVersionedResource<T extends { version: number }, C extends Pa
       if (response.status === 409) {
         const result: unknown = await response.json();
         if (!result || typeof result !== 'object' || !('current' in result))
-          throw new ResourceFailure('The conflict response could not be read. Retry your save.');
+          throw new ResourceFailure(uiMessage('settings.error.conflictUnreadable'));
         const current = schema.parse(result.current);
         if (matches(current, changes)) accept(current);
         else setConflict(current);
@@ -77,8 +78,8 @@ export function useVersionedResource<T extends { version: number }, C extends Pa
       setExpired(error instanceof ResourceFailure && error.expired);
       setError(
         error instanceof ResourceFailure
-          ? error.message
-          : 'The save could not be confirmed. Your typed values have been kept. Retry to check the current version.',
+          ? error.uiMessage
+          : uiMessage('settings.error.unconfirmed'),
       );
     } finally {
       locked.current = false;
@@ -93,11 +94,11 @@ export function useVersionedResource<T extends { version: number }, C extends Pa
     saving,
     status,
     submit,
-    edited: () => setStatus(''),
+    edited: () => setStatus(null),
     useCurrent: () => {
       if (conflict) {
         accept(conflict);
-        setStatus('Current values loaded');
+        setStatus('settings.status.currentLoaded');
       }
     },
     apply: () => {

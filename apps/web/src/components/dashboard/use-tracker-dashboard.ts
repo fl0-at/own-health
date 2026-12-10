@@ -6,13 +6,21 @@ import {
   API_V1_PATHS,
   TrackerOverviewResponseSchema,
   TrackerDetailResponseSchema,
-  ProblemSchema,
   type TrackerOverviewResponse,
   type TrackerDetailResponse,
 } from '@ownhealth/contracts';
 
+import { problemKey, type ProblemKey } from '../i18n/ui-message';
 import { useDisplay } from '../shell/display-provider';
 import { useDiary } from '../diary/diary-provider';
+
+/** Catalogue keys for a failed overview or tracker-detail load. */
+export type TrackerDashboardError =
+  | 'trackerViews.error.sessionExpired'
+  | 'trackerViews.error.tooLarge'
+  | 'trackerViews.error.loadFailed'
+  | 'trackerViews.error.unreachable'
+  | ProblemKey;
 
 export function useTrackerDashboard(trackerId?: string) {
   const pathname = usePathname();
@@ -21,7 +29,7 @@ export function useTrackerDashboard(trackerId?: string) {
   const throughDate = range?.throughDate;
   const { directoryReady, dashboardRefreshVersion } = useDiary();
   const [data, setData] = useState<TrackerOverviewResponse | TrackerDetailResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<TrackerDashboardError | null>(null);
   const [sessionExpired, setSessionExpired] = useState(false);
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
@@ -61,15 +69,15 @@ export function useTrackerDashboard(trackerId?: string) {
           });
           const body: unknown = await response.json();
           if (!response.ok) {
-            const problem = ProblemSchema.safeParse(body);
+            const problem = problemKey(body);
             if (!controller.signal.aborted) {
               setSessionExpired(response.status === 401);
               setError(
                 response.status === 401
-                  ? 'Your session expired. Sign in again to reload your diary.'
-                  : problem.success && problem.data.code === 'date_range_too_large'
-                    ? 'Choose a range of 365 days or fewer.'
-                    : 'The diary data could not be loaded. Retry.',
+                  ? 'trackerViews.error.sessionExpired'
+                  : problem === 'errors.date_range_too_large'
+                    ? 'trackerViews.error.tooLarge'
+                    : (problem ?? 'trackerViews.error.loadFailed'),
               );
             }
             return;
@@ -80,10 +88,7 @@ export function useTrackerDashboard(trackerId?: string) {
           if (!parsed.success) throw new Error('Unverified diary response.');
           if (!controller.signal.aborted) setData(parsed.data);
         } catch {
-          if (!controller.signal.aborted)
-            setError(
-              'The server could not be reached or its response could not be verified. Retry.',
-            );
+          if (!controller.signal.aborted) setError('trackerViews.error.unreachable');
         } finally {
           if (!controller.signal.aborted) setLoading(false);
         }

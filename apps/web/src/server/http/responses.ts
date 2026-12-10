@@ -62,6 +62,7 @@ const PROBLEM_MESSAGES: Readonly<Record<ProblemCode, string>> = {
   ambiguous_local_time: 'This local time occurs twice. Choose an unambiguous time.',
   nonexistent_local_time: 'This local time does not exist because of a clock change.',
   invalid_time_zone: 'The time zone is invalid or unsupported.',
+  unsupported_locale: 'This language is not available.',
   date_range_too_large: 'The selected date range exceeds the supported limit.',
   internal_error: 'An unexpected error occurred.',
   service_unavailable: 'The service is temporarily unavailable.',

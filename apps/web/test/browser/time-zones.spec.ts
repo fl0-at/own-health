@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { GenericEntrySchema, MutationResultSchema, SettingsSchema } from '@ownhealth/contracts';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import {
   closeBrowserTestDb,
@@ -11,6 +11,7 @@ import {
 } from './support/accounts';
 import { seed, utcDaysAgo } from './support/seed';
 import { newIsolatedContext, setRange, signIn } from './support/ui';
+import { expect, test } from './support/fixtures';
 
 /**
  * Option B time-zone semantics (ADR 0011): the settings zone is the display and day

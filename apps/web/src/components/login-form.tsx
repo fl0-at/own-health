@@ -1,24 +1,31 @@
 'use client';
 
 import { API_V1_PATHS } from '@ownhealth/contracts';
+import { useTranslations } from 'use-intl';
 import { useEffect, useState, type FormEvent } from 'react';
 
 type Status = 'idle' | 'submitting';
+type LoginError =
+  | 'errors.invalid_credentials'
+  | 'auth.error.rateLimited'
+  | 'auth.error.failed'
+  | 'auth.error.unreachable';
 
-function messageForStatus(status: number): string {
+function errorForStatus(status: number): LoginError {
   if (status === 401) {
-    return 'E-mail or password is incorrect.';
+    return 'errors.invalid_credentials';
   }
   if (status === 429) {
-    return 'Too many attempts. Please wait a minute and try again.';
+    return 'auth.error.rateLimited';
   }
-  return 'Sign-in failed. Please try again.';
+  return 'auth.error.failed';
 }
 
 export function LoginForm() {
+  const t = useTranslations();
   const [hydrated, setHydrated] = useState(false);
   const [status, setStatus] = useState<Status>('idle');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<LoginError | null>(null);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => setHydrated(true));
@@ -45,9 +52,9 @@ export function LoginForm() {
         window.location.assign('/');
         return;
       }
-      setError(messageForStatus(response.status));
+      setError(errorForStatus(response.status));
     } catch {
-      setError('The server could not be reached. Nothing was sent or saved.');
+      setError('auth.error.unreachable');
     }
     setStatus('idle');
   }
@@ -59,11 +66,11 @@ export function LoginForm() {
       noValidate
     >
       <div className="field">
-        <label htmlFor="email">E-mail</label>
+        <label htmlFor="email">{t('auth.email')}</label>
         <input id="email" name="email" type="email" autoComplete="username" required />
       </div>
       <div className="field">
-        <label htmlFor="password">Password</label>
+        <label htmlFor="password">{t('auth.password')}</label>
         <input
           id="password"
           name="password"
@@ -73,10 +80,10 @@ export function LoginForm() {
         />
       </div>
       <p className="error" role="alert" aria-live="assertive">
-        {error}
+        {error ? t(error) : null}
       </p>
       <button className="button" type="submit" disabled={!hydrated || status === 'submitting'}>
-        {status === 'submitting' ? 'Signing in…' : 'Sign in'}
+        {status === 'submitting' ? t('auth.submitting') : t('auth.submit')}
       </button>
     </form>
   );

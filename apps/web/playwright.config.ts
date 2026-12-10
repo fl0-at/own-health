@@ -26,11 +26,13 @@ export default defineConfig({
   ...(process.env['OWNHEALTH_BROWSER_GREP']
     ? { grep: new RegExp(process.env['OWNHEALTH_BROWSER_GREP']) }
     : {}),
-  reporter: 'list',
+  reporter: process.env['CI'] ? [['list'], ['github']] : 'list',
   use: {
     baseURL,
     browserName: 'chromium',
     headless: true,
+    // Existing tests assert English copy; German flows opt in per context.
+    locale: 'en-US',
     // Accepted risk, scoped to this harness: the only HTTPS origin the tests reach is the
     // forwarder in scripts/run-integration.mjs, bound to 127.0.0.1, presenting a
     // self-signed `localhost` certificate minted in memory for this run (valid one day,
@@ -54,6 +56,9 @@ export default defineConfig({
       NODE_ENV: 'production',
       NEXT_TELEMETRY_DISABLED: '1',
       OWNHEALTH_ORIGIN: baseURL,
+      // The pseudo-locale en-XA for the reflow walk. This is the regular (non-image) build;
+      // the container image refuses the flag (src/test-locales.ts).
+      OWNHEALTH_TEST_LOCALES: '1',
     },
     reuseExistingServer: false,
     timeout: 120_000,

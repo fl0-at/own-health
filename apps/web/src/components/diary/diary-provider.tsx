@@ -5,6 +5,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -13,6 +14,12 @@ import {
   type ReactNode,
 } from 'react';
 import { usePathname } from 'next/navigation';
+import { useTranslations } from 'use-intl';
+
+import { useFormatters, type Formatters, type Translator } from '../i18n/formatters';
+import type { UiMessage } from '../i18n/ui-message';
+import { unitLabel } from '../i18n/unit-label';
+import { trackerDisplayName } from '../tracker-name';
 
 import { useDisplay } from '../shell/display-provider';
 import { useSettings } from '../settings/settings-provider';
@@ -53,14 +60,17 @@ const DIARY_OPTIONS: DiaryOptions = {
   defaultTracker: { kind: 'blood_pressure', builtinKey: 'blood_pressure' },
 };
 
-export { isSessionExpiredMessage } from './diary-machine';
 export type { DiaryNotice, HistoryError } from './diary-machine';
 
 export type CreateReconciliation =
   { readonly kind: 'saved'; readonly entry: BloodPressureEntry } | { readonly kind: 'unavailable' };
 
-export function entryDateTime(entry: { readonly occurredAt: string }, timeZone: string): string {
-  return new Intl.DateTimeFormat(undefined, {
+export function entryDateTime(
+  entry: { readonly occurredAt: string },
+  timeZone: string,
+  locale: string,
+): string {
+  return new Intl.DateTimeFormat(locale, {
     dateStyle: 'medium',
     timeStyle: 'short',
     timeZone,
@@ -83,6 +93,8 @@ interface DiaryContextValue {
   readonly dashboardRefreshVersion: number;
 
   readonly form: EntryFormValues | ScalarFormValues;
+  /** The language the draft's text is written in and parsed in. */
+  readonly formLocale: string;
   readonly editing: BloodPressureEntry | null;
   readonly editingTime: boolean;
   readonly conflictCurrent: BloodPressureEntry | null;
@@ -92,8 +104,8 @@ interface DiaryContextValue {
   readonly saving: boolean;
   readonly reconciling: boolean;
   readonly formLocked: boolean;
-  readonly error: string | null;
-  readonly success: string | null;
+  readonly error: UiMessage | null;
+  readonly success: UiMessage | null;
 
   readonly entries: readonly BloodPressureEntry[];
   readonly nextCursor: string | null;
@@ -142,13 +154,12 @@ export function useDiary(): DiaryContextValue {
   return value;
 }
 
-const DISCARD_REASONS: Record<DiscardReason, string> = {
-  edit: 'Editing this reading replaces them.',
-  'cancel-edit': 'Cancelling the edit discards them.',
-  'load-current': 'Loading the saved version replaces them.',
-  'switch-tracker': 'Switching tracker replaces them.',
-};
-
+const DISCARD_REASONS = {
+  edit: 'edit',
+  'cancel-edit': 'cancelEdit',
+  'load-current': 'loadCurrent',
+  'switch-tracker': 'switchTracker',
+} as const satisfies Record<DiscardReason, string>;
 function asBloodPressure(entry: GenericEntry | null): BloodPressureEntry | null {
   return entry?.data.kind === 'blood_pressure' ? bloodPressureEntry(entry) : null;
 }
@@ -158,59 +169,81 @@ function confirmOptions(
   request: DiaryConfirmRequest,
   timeZone: string | null,
   trackers: readonly GenericTracker[],
+  t: Translator,
+  fmt: Formatters,
 ): ConfirmOptions {
   switch (request.kind) {
-    case 'storage-boundary':
+    case 'storage-boundary': {
+      const { tracker } = request;
       return {
-        title: request.tracker
-          ? 'Save a value outside the input bounds?'
-          : 'Save a value at the storage limit?',
+        title: tracker ? t('confirm.boundary.titleTracker') : t('confirm.boundary.titleStorage'),
         body: (
           <>
             <p>
-              {request.tracker
-                ? `${request.tracker.name}: this value is outside the configured input bounds (${request.tracker.inputMin ?? 'no minimum'} to ${request.tracker.inputMax ?? 'no maximum'}${request.tracker.kind === 'duration' ? ' seconds' : request.tracker.unit ? ` ${request.tracker.unit}` : ''}). This is not a clinical warning.`
-                : 'One value is exactly at the database storage boundary (1 or 999). This is not a clinical warning.'}
+              {tracker
+                ? t('confirm.boundary.tracker', {
+                    tracker: trackerDisplayName(tracker, t),
+                    min:
+                      tracker.inputMin === null
+                        ? t('confirm.boundary.noMinimum')
+                        : fmt.decimal(tracker.inputMin),
+                    max:
+                      tracker.inputMax === null
+                        ? t('confirm.boundary.noMaximum')
+                        : fmt.decimal(tracker.inputMax),
+                    unitKind:
+                      tracker.kind === 'duration' ? 'seconds' : tracker.unit ? 'unit' : 'none',
+                    unit: tracker.unit ? unitLabel(tracker.unit, tracker, t) : '',
+                  })
+                : t('confirm.boundary.storage')}
             </p>
-            <p>Save the values exactly as entered?</p>
+            <p>{t('confirm.boundary.question')}</p>
           </>
         ),
-        confirmLabel: 'Save exactly as entered',
-        cancelLabel: 'Review values',
+        confirmLabel: t('confirm.boundary.confirm'),
+        cancelLabel: t('confirm.boundary.cancel'),
       };
+    }
     case 'discard': {
       const { editing } = request;
       return {
-        title: editing ? 'Discard your unsaved changes?' : 'Discard the unsaved reading?',
+        title: editing ? t('confirm.discard.titleEdit') : t('confirm.discard.titleNew'),
         body: (
           <p>
-            {editing && timeZone
-              ? `Your changes to the reading from ${entryDateTime(editing, timeZone)} have not been saved.`
-              : 'The values you entered for a new reading have not been saved.'}{' '}
-            {DISCARD_REASONS[request.reason]}
+            {t('confirm.discard.body', {
+              subject: editing && timeZone ? 'edit' : 'new',
+              when: editing && timeZone ? entryDateTime(editing, timeZone, fmt.locale) : '',
+              reason: DISCARD_REASONS[request.reason],
+            })}
           </p>
         ),
-        confirmLabel: 'Discard values',
-        cancelLabel: 'Keep values',
+        confirmLabel: t('confirm.discard.confirm'),
+        cancelLabel: t('confirm.discard.cancel'),
         destructive: true,
       };
     }
-    case 'delete':
+    case 'delete': {
+      const summary = () => <ConfirmEntrySummary entry={request.entry} trackers={trackers} />;
       return {
-        title: 'Delete this reading?',
+        title: t('confirm.delete.title'),
         body: (
           <>
             <p>
-              <ConfirmEntrySummary entry={request.entry} trackers={trackers} />
-              {timeZone ? `, measured ${entryDateTime(request.entry, timeZone)}` : ''}.
+              {timeZone
+                ? t.rich('confirm.delete.summaryMeasured', {
+                    summary,
+                    when: entryDateTime(request.entry, timeZone, fmt.locale),
+                  })
+                : t.rich('confirm.delete.summary', { summary })}
             </p>
-            <p>Deleting cannot be undone.</p>
+            <p>{t('confirm.delete.irreversible')}</p>
           </>
         ),
-        confirmLabel: 'Delete reading',
-        cancelLabel: 'Keep reading',
+        confirmLabel: t('confirm.delete.confirm'),
+        cancelLabel: t('confirm.delete.cancel'),
         destructive: true,
       };
+    }
   }
 
   function ConfirmEntrySummary({
@@ -223,9 +256,27 @@ function confirmOptions(
     const { settings } = useSettings();
     return entrySummary(
       entry,
+      t,
+      fmt,
       trackers.find((tracker) => tracker.id === entry.trackerId),
       settings?.weightUnit,
     );
+  }
+}
+
+/** Confirmations are built when the machine asks, in the language shown at that moment. */
+class ConfirmText {
+  t: Translator;
+  fmt: Formatters;
+
+  constructor(t: Translator, fmt: Formatters) {
+    this.t = t;
+    this.fmt = fmt;
+  }
+
+  update(t: Translator, fmt: Formatters): void {
+    this.t = t;
+    this.fmt = fmt;
   }
 }
 
@@ -240,22 +291,39 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
   const pathname = usePathname();
   const { timeZone, deviceTimeZone, range } = useDisplay();
   const confirm = useConfirm();
+  const t = useTranslations();
+  const fmt = useFormatters();
   // `useConfirm()` is stable for the lifetime of `ConfirmProvider`.
-  const [machine] = useState(() => {
+  const [{ machine, text }] = useState(() => {
+    const text = new ConfirmText(t, fmt);
     const created: DiaryMachine = new DiaryMachine(
       {
         fetch: (input, init) => fetch(input, init),
         confirm: (request) =>
           confirm(
-            confirmOptions(request, created.getSnapshot().timeZone, created.getSnapshot().trackers),
+            confirmOptions(
+              request,
+              created.getSnapshot().timeZone,
+              created.getSnapshot().trackers,
+              text.t,
+              text.fmt,
+            ),
           ),
         randomUUID: () => globalThis.crypto.randomUUID(),
         now: () => new Date().toISOString(),
+        locale: () => text.fmt.locale,
       },
       DIARY_OPTIONS,
     );
-    return created;
+    return { machine: created, text };
   });
+  useEffect(() => {
+    text.update(t, fmt);
+  }, [text, t, fmt]);
+  // Before paint, so a draft is never shown in one language and hinted in another.
+  useLayoutEffect(() => {
+    machine.relocalize(fmt.locale);
+  }, [machine, fmt.locale]);
   const state = useSyncExternalStore(machine.subscribe, machine.getSnapshot, machine.getSnapshot);
 
   useEffect(() => {
@@ -330,6 +398,7 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
     dashboardRefreshVersion: state.dashboardRefreshVersion,
     // The kind-adapter seam owns the concrete form shape.
     form: state.form as EntryFormValues | ScalarFormValues,
+    formLocale: state.formLocale,
     editing: asBloodPressure(state.editing),
     editingTime: state.editingTime,
     conflictCurrent: asBloodPressure(state.conflictCurrent),

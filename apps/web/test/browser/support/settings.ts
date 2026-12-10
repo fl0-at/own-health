@@ -3,6 +3,7 @@ import { SettingsSchema, ProfileSchema } from '@ownhealth/contracts';
 import { expect, type Page } from '@playwright/test';
 
 import { testDb, type BrowserAccount } from './accounts';
+import { english, type UiLanguage } from './i18n';
 
 export async function metricSettings(account: BrowserAccount) {
   await testDb().userSettings.updateMany({
@@ -11,11 +12,15 @@ export async function metricSettings(account: BrowserAccount) {
   });
 }
 
-export function unitsForm(page: Page) {
-  return page.getByRole('form', { name: 'Display and units' }).filter({ visible: true });
+export function unitsForm(page: Page, language: UiLanguage = english) {
+  return page
+    .getByRole('form', { name: language.text('settings.units.title') })
+    .filter({ visible: true });
 }
-export function profileForm(page: Page) {
-  return page.getByRole('form', { name: 'Profile', exact: true }).filter({ visible: true });
+export function profileForm(page: Page, language: UiLanguage = english) {
+  return page
+    .getByRole('form', { name: language.text('settings.profile.title'), exact: true })
+    .filter({ visible: true });
 }
 
 export async function goSettings(page: Page) {
@@ -75,13 +80,18 @@ export async function walkSettingsViews(
   page: Page,
   account: BrowserAccount,
   visit: (state: string) => Promise<void>,
+  language: UiLanguage = english,
 ) {
+  const text = language.text;
+  const settingsUnavailable = page.getByText(text('settings.page.unavailable'), { exact: true });
+  const pageUnavailable = page.getByText(text('settingsUnavailable.title'), { exact: true });
+  const sessionExpired = text('common.sessionExpired');
   await metricSettings(account);
   await page.goto('/settings', { waitUntil: 'domcontentloaded' });
-  await expect(profileForm(page)).toBeVisible();
+  await expect(profileForm(page, language)).toBeVisible();
   await visit('settings forms');
-  const units = unitsForm(page);
-  const zone = units.getByLabel('Time zone', { exact: true });
+  const units = unitsForm(page, language);
+  const zone = units.getByLabel(text('settings.timeZone.label'), { exact: true });
   const savedZone = await zone.inputValue();
   await zone.selectOption('America/New_York');
   await page.route('**/api/v1/settings', (route) =>
@@ -93,94 +103,118 @@ export async function walkSettingsViews(
         })
       : route.continue(),
   );
-  await units.getByRole('button', { name: 'Save display and units' }).click();
-  await expect(units.getByText('The server does not recognise this time zone.')).toBeVisible();
+  await units.getByRole('button', { name: text('settings.units.save') }).click();
+  await expect(units.getByText(text('settings.error.invalidTimeZone'))).toBeVisible();
   await visit('settings time zone rejected');
   await page.unroute('**/api/v1/settings');
   await zone.selectOption(savedZone);
-  const profile = profileForm(page);
-  await profile.getByLabel('Height (cm, optional)').fill('invalid');
-  await profile.getByRole('button', { name: 'Save profile' }).click();
-  await expect(page.getByRole('alert', { name: 'Review profile errors' })).toBeFocused();
+  const profile = profileForm(page, language);
+  await profile.getByLabel(text('settings.profile.heightCm')).fill('invalid');
+  await profile.getByRole('button', { name: text('settings.profile.save') }).click();
+  await expect(
+    page.getByRole('alert', { name: text('settings.profile.errorsLabel') }),
+  ).toBeFocused();
   await visit('settings field errors');
-  await profile.getByLabel('Height (cm, optional)').fill('171.45');
-  await profile.getByRole('radio', { name: 'Female', exact: true }).check();
-  await profile.getByRole('button', { name: 'Save profile' }).click();
-  await expect(profile.getByRole('status')).toHaveText('Saved');
-  await profile.getByLabel('Height (cm, optional)').fill('');
-  await profile.getByRole('button', { name: 'Save profile' }).click();
-  await expect(page.getByRole('alertdialog', { name: 'Clear profile values?' })).toBeVisible();
+  await profile
+    .getByLabel(text('settings.profile.heightCm'))
+    .fill(language.format.decimal('171.45'));
+  await profile
+    .getByRole('radio', { name: text('settings.profile.sexFemale'), exact: true })
+    .check();
+  await profile.getByRole('button', { name: text('settings.profile.save') }).click();
+  await expect(profile.getByRole('status')).toHaveText(text('settings.status.saved'));
+  await profile.getByLabel(text('settings.profile.heightCm')).fill('');
+  await profile.getByRole('button', { name: text('settings.profile.save') }).click();
+  await expect(
+    page.getByRole('alertdialog', { name: text('settings.profile.clearTitle') }),
+  ).toBeVisible();
   await visit('settings clear confirmation');
   await page.keyboard.press('Escape');
-  await profile.getByLabel('Height (cm, optional)').fill('175');
+  await profile.getByLabel(text('settings.profile.heightCm')).fill('175');
   await patchProfile(page, { sex: 'male' });
-  await profile.getByRole('button', { name: 'Save profile' }).click();
+  await profile.getByRole('button', { name: text('settings.profile.save') }).click();
   await expect(page.getByTestId('settings-conflict')).toBeVisible();
   await visit('settings profile conflict');
-  await page.getByRole('button', { name: 'Use current values' }).click();
-  await units.getByRole('radio', { name: 'lb', exact: true }).check();
+  await page.getByRole('button', { name: text('settings.conflict.useCurrent') }).click();
+  await units.getByRole('radio', { name: text('units.lb.short'), exact: true }).check();
   await patchSettings(page, { heightUnit: 'ft_in' });
-  await units.getByRole('button', { name: 'Save display and units' }).click();
+  await units.getByRole('button', { name: text('settings.units.save') }).click();
   await expect(page.getByTestId('settings-conflict')).toBeVisible();
   await visit('settings units conflict');
-  await page.getByRole('button', { name: 'Apply my changes on top' }).click();
-  await expect(units.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
-  await expect(profile.getByLabel('Height (feet, optional)')).toBeVisible();
+  await page.getByRole('button', { name: text('settings.conflict.apply') }).click();
+  await expect(
+    units.getByRole('status').filter({ hasText: text('settings.status.saved') }),
+  ).toBeVisible();
+  await expect(profile.getByLabel(text('settings.profile.heightFeet'))).toBeVisible();
   // Start at the top, as on arrival: the conflict flow leaves the page scrolled so that a
   // control can sit half under the fixed phone navigation.
   await page.evaluate(() => window.scrollTo(0, 0));
   await visit('settings imperial profile');
-  await units.getByRole('button', { name: 'Detect from this browser' }).click();
-  await expect(units.getByRole('status').filter({ hasText: 'Detected:' })).toBeVisible();
+  await units.getByRole('button', { name: text('settings.units.detect') }).click();
+  // Units are inferred from a region; a language-only browser locale such as `de` has none.
+  const hasRegion = new Intl.Locale(language.browserLocale).region !== undefined;
+  await expect(
+    units.getByRole('status').filter({
+      hasText: hasRegion
+        ? language.startsWith('settings.units.detected', 'weight', { height: '' })
+        : text('settings.units.notDetected'),
+    }),
+  ).toBeVisible();
   await visit('settings detected preview');
-  await units.getByRole('button', { name: 'Save display and units' }).click();
+  // Saving applies the detected units; with none detected nothing changed and Save stays off.
+  if (hasRegion) await units.getByRole('button', { name: text('settings.units.save') }).click();
   await page.route('**/api/v1/profile', (route) =>
     route.request().method() === 'PATCH'
       ? route.fulfill({ status: 503, contentType: 'application/json', body: '{}' })
       : route.continue(),
   );
-  await profile.getByRole('radio', { name: 'Diverse' }).check();
-  await profile.getByRole('button', { name: 'Save profile' }).click();
-  await expect(profile.getByText('Profile not saved', { exact: true })).toBeVisible();
+  await profile.getByRole('radio', { name: text('settings.profile.sexDiverse') }).check();
+  await profile.getByRole('button', { name: text('settings.profile.save') }).click();
+  await expect(profile.getByText(text('settings.profile.notSaved'), { exact: true })).toBeVisible();
   await visit('settings save failure');
   await page.unroute('**/api/v1/profile');
-  await profile.getByRole('button', { name: 'Retry', exact: true }).click();
-  await expect(profile.getByRole('status')).toHaveText('Saved');
+  await profile.getByRole('button', { name: text('settings.retry'), exact: true }).click();
+  await expect(profile.getByRole('status')).toHaveText(text('settings.status.saved'));
   await page.route('**/api/v1/profile', (route) =>
     route.fulfill({ status: 401, contentType: 'application/json', body: '{}' }),
   );
-  await profile.getByRole('radio', { name: 'Female', exact: true }).check();
-  await profile.getByRole('button', { name: 'Save profile' }).click();
-  await expect(profile.getByText('Session expired', { exact: true })).toBeVisible();
+  await profile
+    .getByRole('radio', { name: text('settings.profile.sexFemale'), exact: true })
+    .check();
+  await profile.getByRole('button', { name: text('settings.profile.save') }).click();
+  await expect(profile.getByText(sessionExpired, { exact: true })).toBeVisible();
   await visit('settings expired save');
   await page.unroute('**/api/v1/profile');
   const restore = await missingPreferences(account);
   try {
     await page.goto('/settings', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByText('Profile unavailable', { exact: true })).toBeVisible();
-    await expect(page.getByText('Settings unavailable', { exact: true })).toBeVisible();
+    await expect(
+      page.getByText(text('settings.profile.unavailable'), { exact: true }),
+    ).toBeVisible();
+    await expect(settingsUnavailable).toBeVisible();
     await visit('settings server load errors');
     await page.route('**/api/v1/settings', (route) =>
       route.fulfill({ status: 401, contentType: 'application/json', body: '{}' }),
     );
-    await page
-      .getByText('Settings unavailable', { exact: true })
+    await settingsUnavailable
       .locator('..')
-      .getByRole('button', { name: 'Retry' })
+      .getByRole('button', { name: text('settings.retry') })
       .click();
-    await expect(page.getByText('Session expired', { exact: true })).toBeVisible();
+    await expect(page.getByText(sessionExpired, { exact: true })).toBeVisible();
     await visit('settings expired retry');
     await page.unroute('**/api/v1/settings');
     // Without settings there is no display zone: no days, times or ranges are guessed.
     await page.goto('/history', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByText('Settings unavailable', { exact: true })).toBeVisible();
-    await expect(page.locator('.time-zone-chip .time-zone-name')).toHaveText('Unavailable');
+    await expect(pageUnavailable).toBeVisible();
+    await expect(page.locator('.time-zone-chip .time-zone-name')).toHaveText(
+      text('common.unavailable'),
+    );
     await visit('history without settings');
     const tracker = await testDb().tracker.findUniqueOrThrow({
       where: { ownerId_builtinKey: { ownerId: account.id, builtinKey: 'blood_pressure' } },
     });
     await page.goto(`/trackers/${tracker.id}`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByText('Settings unavailable', { exact: true })).toBeVisible();
+    await expect(pageUnavailable).toBeVisible();
     await visit('blood-pressure dashboard without settings');
   } finally {
     await restore();

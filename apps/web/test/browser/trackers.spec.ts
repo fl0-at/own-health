@@ -1,13 +1,19 @@
 import { randomUUID } from 'node:crypto';
 
-import { expect, test } from '@playwright/test';
 import { GenericEntryListResponseSchema, TrackerListResponseSchema } from '@ownhealth/contracts';
 import { formatLocalDateTime } from '@ownhealth/domain';
 
 import { closeBrowserTestDb, createBrowserAccount } from './support/accounts';
 import { newIsolatedContext, signIn } from './support/ui';
-import { archiveTracker, savedEntry, SCALAR_FIXTURES, seedTrackers } from './support/trackers';
+import {
+  archiveTracker,
+  savedEntry,
+  SCALAR_FIXTURES,
+  seedTrackers,
+  trackerDirectoryReady,
+} from './support/trackers';
 import { seed, utcDaysAgo } from './support/seed';
+import { expect, test } from './support/fixtures';
 
 test.afterAll(closeBrowserTestDb);
 
@@ -24,6 +30,10 @@ test('scalar kinds add, edit, notes, backdating, bounds and delete through the d
       .getByRole('navigation', { name: 'Main' })
       .getByRole('link', { name: 'History' })
       .click();
+    await trackerDirectoryReady(page, [
+      'Blood pressure',
+      ...SCALAR_FIXTURES.map((fixture) => fixture.name),
+    ]);
     for (const fixture of SCALAR_FIXTURES) {
       const tracker = trackers.find((item) => item.kind === fixture.kind);
       if (!tracker) throw new Error('Missing synthetic tracker.');
@@ -166,13 +176,13 @@ test('chooser count, archived entries, discard on tracker switch, and filtered p
       .getByRole('link', { name: 'History' })
       .click();
     await page.getByLabel('Tracker', { exact: true }).selectOption(archived.id);
-    const archivedRow = page.getByRole('listitem').filter({ hasText: archived.name });
+    const archivedRow = page.getByRole('listitem').filter({ hasText: archived.name! });
     await expect(archivedRow).toContainText('Archived');
     await expect(archivedRow.getByRole('button')).toHaveCount(0);
     await expect(archivedRow).toContainText('cannot be edited or deleted');
     await page.getByRole('button', { name: 'Add reading', exact: true }).click();
     const chooser = page.getByRole('dialog', { name: 'Choose a tracker' });
-    await expect(chooser.getByRole('button', { name: archived.name })).toHaveCount(0);
+    await expect(chooser.getByRole('button', { name: archived.name! })).toHaveCount(0);
     const choices = chooser.locator('ul button');
     await expect(choices).toHaveText(['Blood pressure', 'Synthetic count', 'Synthetic duration']);
     await chooser.getByRole('button', { name: 'Synthetic count', exact: true }).click();

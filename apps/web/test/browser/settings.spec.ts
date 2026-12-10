@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 
-import { expect, test } from '@playwright/test';
 import {
   GenericEntryListResponseSchema,
   ProfileSchema,
@@ -29,6 +28,8 @@ import {
   walkSettingsViews,
 } from './support/settings';
 import { utcDaysAgo } from './support/seed';
+import { trackerDirectoryReady } from './support/trackers';
+import { expect, test } from './support/fixtures';
 
 test.afterAll(closeBrowserTestDb);
 
@@ -604,6 +605,7 @@ test('settings API-created weight displays lb and back in kg everywhere, custom 
       .getByRole('navigation', { name: 'Main' })
       .getByRole('link', { name: 'History' })
       .click();
+    await trackerDirectoryReady(page, ['Blood pressure', 'Weight', 'Custom kg']);
     await expect(
       page.getByText('180.5 lb', { exact: true }).filter({ visible: true }),
     ).toBeVisible();
@@ -686,7 +688,12 @@ test('settings profile is not queried or serialized on other pages', async ({ br
     restore = await missingPreferences(account, true);
     await page.goto('/history', { waitUntil: 'domcontentloaded' });
     await expect(page.getByText('Profile unavailable', { exact: true })).toHaveCount(0);
-    expect(await (await page.request.get('/history')).text()).not.toContain('Profile could not');
+    // Every page carries the catalogue (including the profile messages), so check that the
+    // settings page's profile prop is not serialised here.
+    const history = await (await page.request.get('/history')).text();
+    expect(history).toContain('signed-in-email');
+    expect(history).not.toContain('initialProfile');
+    expect(await (await page.request.get('/settings')).text()).toContain('initialProfile');
   } finally {
     await restore?.();
     await context.close();

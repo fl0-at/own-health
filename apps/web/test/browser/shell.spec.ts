@@ -1,7 +1,8 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 
 import { closeBrowserTestDb, createBrowserAccount, type BrowserAccount } from './support/accounts';
-import { hasHorizontalOverflow, newIsolatedContext, signIn } from './support/ui';
+import { fontsReady, hasHorizontalOverflow, newIsolatedContext, signIn } from './support/ui';
+import { expect, test } from './support/fixtures';
 
 const DESKTOP = { width: 1440, height: 900 } as const;
 const PHONE = { width: 390, height: 844 } as const;
@@ -92,6 +93,7 @@ test.describe('app shell', () => {
       // Two compact rows on phones: brand and account actions, then the shared date range
       // and display time zone side by side.
       const banner = page.getByRole('banner');
+      await fontsReady(page);
       const bannerBox = await banner.boundingBox();
       const brandBox = await banner.locator('.top-bar-brand').boundingBox();
       const rangeBox = await page.getByRole('button', { name: /^Date range:/ }).boundingBox();

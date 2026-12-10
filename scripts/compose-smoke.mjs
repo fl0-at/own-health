@@ -69,6 +69,22 @@ function run(command, args, { input, inherit = false } = {}) {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
+ * `docker run` that is expected to exit on its own; the named container is removed
+ * after `timeoutMs` if it does not. `args` must contain `--name <name>`.
+ */
+async function runWithTimeout(args, timeoutMs) {
+  const name = args[args.indexOf('--name') + 1];
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    void run('docker', ['rm', '-f', name]);
+  }, timeoutMs);
+  const result = await run('docker', args);
+  clearTimeout(timer);
+  return { ...result, timedOut };
+}
+
+/**
  * Drives an interactive program: waits for each prompt to appear in the
  * output, then types the answer.
  */
@@ -332,6 +348,65 @@ async function main() {
     const beforeAccount = await login();
     check('nobody can sign in before the account is created', beforeAccount.status === 401);
 
+    step('Language');
+    const htmlLang = (body) => /<html\b[^>]*\slang="([^"]+)"/.exec(body)?.[1] ?? null;
+    const german = await request('GET', '/login', {
+      headers: { 'accept-language': 'de-AT, en;q=0.5' },
+    });
+    check(
+      'the login page renders in German from the built image for a German browser',
+      german.status === 200 && htmlLang(german.body) === 'de' && german.body.includes('Sprache'),
+      `${german.status} ${htmlLang(german.body)}`,
+    );
+    const chosen = await request('GET', '/login', {
+      headers: { 'accept-language': 'de', cookie: 'ownhealth-locale=en' },
+    });
+    check(
+      'a language stored on the device overrides the browser language',
+      chosen.status === 200 && htmlLang(chosen.body) === 'en',
+      `${chosen.status} ${htmlLang(chosen.body)}`,
+    );
+    const webLog = await compose(['logs', '--no-color', 'web']);
+    const webLogText = `${webLog.stdout}${webLog.stderr}`;
+    check(
+      'the web container logged no fatal catalogue error',
+      webLog.code === 0 && !webLogText.includes('i18n.catalogue.fatal'),
+      webLogText.slice(-300),
+    );
+    const catalogueDir = await exec('web', [
+      'sh',
+      '-c',
+      'printf %s "$OWNHEALTH_CATALOGUE_DIR"; ls "$OWNHEALTH_CATALOGUE_DIR" | grep -c "^en.json$"',
+    ]);
+    check(
+      'the image reads the catalogues from an absolute path that contains en.json',
+      catalogueDir.stdout.trim() === '/app/packages/i18n/catalogues1',
+      catalogueDir.stdout.trim(),
+    );
+    // Negative control: the same image with a wrong catalogue path must not start.
+    const misconfigured = await runWithTimeout(
+      [
+        'run',
+        '--rm',
+        '--name',
+        `${project}-catalogue-probe`,
+        '--network',
+        'none',
+        '--read-only',
+        '-e',
+        'OWNHEALTH_CATALOGUE_DIR=/app/packages/i18n/missing',
+        images.web,
+      ],
+      60_000,
+    );
+    check(
+      'the image stops with i18n.catalogue.fatal when the catalogue path is wrong',
+      misconfigured.code !== 0 &&
+        !misconfigured.timedOut &&
+        `${misconfigured.stdout}${misconfigured.stderr}`.includes('i18n.catalogue.fatal'),
+      `exit ${misconfigured.code}${misconfigured.timedOut ? ', timed out' : ''}`,
+    );
+
     step('Administrative account creation');
     // The documented interactive path, on a real pseudo-terminal: `script`
     // allocates one inside the container, so the hidden password prompt is
@@ -487,6 +562,10 @@ async function main() {
       !webEnv.includes(secrets.migrator) &&
         !webEnv.includes(secrets.superuser) &&
         !webEnv.includes('MIGRATION_DATABASE_URL'),
+    );
+    check(
+      'the web container does not enable the test-only locales',
+      !webEnv.includes('OWNHEALTH_TEST_LOCALES'),
     );
     const tooling = await exec('web', [
       'sh',

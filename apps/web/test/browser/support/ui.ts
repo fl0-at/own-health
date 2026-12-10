@@ -2,6 +2,7 @@ import { SettingsSchema } from '@ownhealth/contracts';
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
 import { uniqueBrowserClientIp, type BrowserAccount } from './accounts';
+import { english, setUiLanguageCookie, type UiLanguage } from './i18n';
 
 export interface ContextOptions {
   readonly viewport?: { readonly width: number; readonly height: number };
@@ -9,20 +10,27 @@ export interface ContextOptions {
   readonly timeZone?: string;
   readonly reducedMotion?: 'reduce' | 'no-preference';
   readonly forcedColors?: 'active' | 'none';
+  /** Browser language (Accept-Language and navigator.language); defaults to en-US. */
+  readonly locale?: string;
+  /** UI language through the locale cookie; also sets the browser language unless given. */
+  readonly language?: UiLanguage;
 }
 
 export async function newIsolatedContext(
   browser: Browser,
   options: ContextOptions = {},
 ): Promise<BrowserContext> {
-  return browser.newContext({
+  const context = await browser.newContext({
     extraHTTPHeaders: { 'x-ownhealth-client-ip': uniqueBrowserClientIp() },
     ...(options.viewport ? { viewport: options.viewport } : {}),
     ...(options.colorScheme ? { colorScheme: options.colorScheme } : {}),
-    ...(options.timeZone ? { timezoneId: options.timeZone, locale: 'en-US' } : {}),
+    locale: options.locale ?? options.language?.browserLocale ?? 'en-US',
+    ...(options.timeZone ? { timezoneId: options.timeZone } : {}),
     ...(options.reducedMotion ? { reducedMotion: options.reducedMotion } : {}),
     ...(options.forcedColors ? { forcedColors: options.forcedColors } : {}),
   });
+  if (options.language) await setUiLanguageCookie(context, options.language);
+  return context;
 }
 
 export interface SignInOptions {
@@ -67,46 +75,107 @@ export async function signIn(
   page: Page,
   account: BrowserAccount,
   options: SignInOptions = {},
+  language: UiLanguage = english,
 ): Promise<void> {
   await page.goto('/login', { waitUntil: 'domcontentloaded' });
-  await page.getByLabel('E-mail').fill(account.email);
-  await page.getByLabel('Password').fill(account.password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByLabel(language.text('auth.email')).fill(account.email);
+  await page.getByLabel(language.text('auth.password')).fill(account.password);
+  await page.getByRole('button', { name: language.text('auth.submit') }).click();
   await expect(page.getByTestId('signed-in-email')).toHaveText(account.email);
   await applySettingsTimeZone(page, options);
-  await expect(page.getByRole('button', { name: 'Add reading' })).toBeVisible();
-  await openBloodPressure(page);
+  await expect(page.getByRole('button', { name: language.text('shell.addReading') })).toBeVisible();
+  await openBloodPressure(page, language);
   // The tracker is provisioned after sign-in; the dashboard figures appear once it is ready
   // and the first range has loaded.
   await expect(page.getByTestId('dashboard-reading-count')).toBeVisible();
 }
 
-export async function openBloodPressure(page: Page): Promise<void> {
-  await page.getByRole('link', { name: 'View Blood pressure', exact: true }).click();
+export async function openBloodPressure(page: Page, language: UiLanguage = english): Promise<void> {
+  const name = language.text('trackers.blood_pressure.name');
+  await page
+    .getByRole('link', { name: language.text('trackerViews.overview.view', { name }), exact: true })
+    .click();
   await expect(page.getByTestId('dashboard-reading-count')).toBeVisible();
 }
 
-function rangeTrigger(page: Page) {
-  return page.getByRole('button', { name: /^Date range:/ });
+export function rangeTrigger(page: Page, language: UiLanguage = english) {
+  return page.getByRole('button', { name: language.startsWith('range.trigger', 'span') });
 }
 
 /** Applies a custom inclusive range through the top-bar date-range selector. */
-export async function setRange(page: Page, fromDate: string, throughDate: string): Promise<void> {
-  await rangeTrigger(page).click();
-  await page.getByLabel('From', { exact: true }).fill(fromDate);
-  await page.getByLabel('Through', { exact: true }).fill(throughDate);
-  await page.getByRole('button', { name: 'Apply range' }).click();
-  await expect(page.getByRole('button', { name: 'Apply range' })).toBeHidden();
+export async function setRange(
+  page: Page,
+  fromDate: string,
+  throughDate: string,
+  language: UiLanguage = english,
+): Promise<void> {
+  await rangeTrigger(page, language).click();
+  await page.getByLabel(language.text('range.from'), { exact: true }).fill(fromDate);
+  await page.getByLabel(language.text('range.through'), { exact: true }).fill(throughDate);
+  const apply = page.getByRole('button', { name: language.text('range.apply') });
+  await apply.click();
+  await expect(apply).toBeHidden();
 }
 
 /** Chooses a quick range ("Last N days") through the top-bar date-range selector. */
-export async function choosePreset(page: Page, days: 7 | 30 | 90 | 365): Promise<void> {
-  await rangeTrigger(page).click();
-  await page
-    .getByRole('group', { name: 'Quick date ranges' })
-    .getByRole('button', { name: `Last ${String(days)} days` })
-    .click();
-  await expect(page.getByRole('group', { name: 'Quick date ranges' })).toBeHidden();
+export async function choosePreset(
+  page: Page,
+  days: 7 | 30 | 90 | 365,
+  language: UiLanguage = english,
+): Promise<void> {
+  await rangeTrigger(page, language).click();
+  const presets = page.getByRole('group', { name: language.text('range.presets') });
+  await presets.getByRole('button', { name: language.text('range.preset', { days }) }).click();
+  await expect(presets).toBeHidden();
+}
+
+/** The bundled UI font (`font.sans[0]` in @ownhealth/design-tokens). */
+export const UI_FONT_FAMILY = 'Source Sans 3';
+
+/**
+ * Waits until every Source Sans 3 subset the page's text needs has loaded, then for any
+ * other pending font loads (`document.fonts.ready`). Layout budgets are calibrated on
+ * Source Sans 3; with `font-display: swap`, measuring earlier could see fallback metrics.
+ * Fails if the font never loads, so a budget is never silently measured on system fonts.
+ */
+export async function fontsReady(page: Page): Promise<void> {
+  const loaded = await page.evaluate(async (family) => {
+    const text = document.body.innerText;
+    await document.fonts.load(`1em "${family}"`, text);
+    await document.fonts.ready;
+    const faces = [...document.fonts].filter(
+      (face) => face.family.replace(/^["']|["']$/g, '') === family,
+    );
+    return (
+      faces.some((face) => face.status === 'loaded') &&
+      document.fonts.check(`1em "${family}"`, text)
+    );
+  }, UI_FONT_FAMILY);
+  expect(loaded, `${UI_FONT_FAMILY} loaded for the page text`).toBe(true);
+}
+
+/**
+ * Letter spacing that widens the phone shell text (date range, zone chip, bottom navigation)
+ * so the layout budgets hold for fonts wider than the bundled one. Calibrated once on
+ * Source Sans 3 (docs/design-system.md, "Font"): `base` matches the old 0.15em stress on
+ * Arial-class widths; `wide` is the strongest round value that keeps the phone banner at
+ * least 10 px under its 120 px budget at 390 and 320 px in en, de and en-XA.
+ */
+export const SHELL_TEXT_STRESS = { base: '0.2em', wide: '0.25em' } as const;
+
+export async function stressShellText(
+  page: Page,
+  letterSpacing: string = SHELL_TEXT_STRESS.base,
+  selector = '.top-bar-context, .top-bar-context *, .bottom-nav-link > span, .bottom-nav-add > span:not(.bottom-nav-add-icon)',
+): Promise<void> {
+  await page.evaluate(
+    ([spacing, query]) => {
+      for (const element of document.querySelectorAll(query)) {
+        if (element instanceof HTMLElement) element.style.letterSpacing = spacing;
+      }
+    },
+    [letterSpacing, selector] as const,
+  );
 }
 
 export async function hasHorizontalOverflow(page: Page): Promise<boolean> {
@@ -183,6 +252,34 @@ const INTENTIONAL_OVERFLOW: readonly { readonly selector: string; readonly reaso
       'Below 64rem the signed-in e-mail is visually hidden: its 1 px, clipped .account-identity box is still checked, only the text clipped inside that box may lie beyond it.',
   },
 ];
+
+/**
+ * Visible text that is clipped by its own box (`overflow: hidden` or `clip`, for example with
+ * `text-overflow: ellipsis` or a fixed height), so part of it cannot be read. Visually hidden
+ * text (1 px boxes for screen readers) is not reading text and is skipped.
+ */
+export async function truncatedText(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const clipped: string[] = [];
+    for (const element of document.body.querySelectorAll<HTMLElement>('*')) {
+      if (!(element instanceof HTMLElement) || !element.innerText.trim()) continue;
+      const box = element.getBoundingClientRect();
+      if (box.width <= 1 || box.height <= 1) continue;
+      const style = getComputedStyle(element);
+      if (style.visibility === 'hidden') continue;
+      const hides = (value: string) => value === 'hidden' || value === 'clip';
+      const wide = hides(style.overflowX) && element.scrollWidth > element.clientWidth + 1;
+      const tall = hides(style.overflowY) && element.scrollHeight > element.clientHeight + 1;
+      if (wide || tall) {
+        const name = `${element.tagName.toLowerCase()}${[...element.classList]
+          .map((className) => `.${className}`)
+          .join('')}`;
+        clipped.push(`${name} "${element.innerText.trim().slice(0, 60)}"`);
+      }
+    }
+    return clipped;
+  });
+}
 
 /**
  * Waits for finite animations (sheet and dialog entrances) to end, so that checks such as

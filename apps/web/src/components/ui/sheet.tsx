@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, type ReactNode } from 'react';
+import { useTranslations } from 'use-intl';
 
 import { CloseIcon } from './icons';
 
@@ -31,6 +32,7 @@ export function Sheet({
   children,
   className,
 }: SheetProps) {
+  const t = useTranslations();
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -71,7 +73,12 @@ export function Sheet({
             </h2>
             {description ? <p className="sheet-description">{description}</p> : null}
           </div>
-          <button className="icon-button" type="button" aria-label="Close" onClick={onClose}>
+          <button
+            className="icon-button"
+            type="button"
+            aria-label={t('common.close')}
+            onClick={onClose}
+          >
             <CloseIcon />
           </button>
         </header>

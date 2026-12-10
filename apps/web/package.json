@@ -15,11 +15,13 @@
     "admin": "tsx --conditions=react-server src/cli/admin.ts"
   },
   "dependencies": {
+    "@fontsource-variable/source-sans-3": "catalog:",
     "@node-rs/argon2": "catalog:",
     "@ownhealth/contracts": "workspace:*",
     "@ownhealth/database": "workspace:*",
     "@ownhealth/design-tokens": "workspace:*",
     "@ownhealth/domain": "workspace:*",
+    "@ownhealth/i18n": "workspace:*",
     "better-auth": "catalog:",
     "next": "catalog:",
     "react": "catalog:",
@@ -27,6 +29,7 @@
     "recharts": "catalog:",
     "server-only": "catalog:",
     "tsx": "catalog:",
+    "use-intl": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

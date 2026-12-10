@@ -347,8 +347,8 @@ hard-deleted. No arbitrary JSON payloads.
 ### 17.3 Settings and profile
 
 - A settings page with typed, versioned settings per owner: display and report
-  time zone (default Europe/Vienna), weight display unit, height display unit.
-  Language (en, de) is deferred to step 2d.
+  time zone (default Europe/Vienna), weight display unit, height display unit,
+  language (settings schema version 2, ADR 0012).
 - Unit defaults are metric. At sign-in, the first explicit region in the
   browser's Accept-Language header selects pounds and feet/inches for US, LR or
   MM and metric otherwise, and marks the units inferred. Without an explicit
@@ -369,12 +369,19 @@ hard-deleted. No arbitrary JSON payloads.
 - The UI is available in English and German. The locale comes from the user's
   setting (a preference-only cookie validated against an allow-list, documented
   in an ADR like the theme cookie), then Accept-Language, then English. No
-  locale prefix in URLs.
+  locale prefix in URLs. ADR 0012 refines the order: a language chosen in the
+  account, then the cookie, then a language inferred once at sign-in, then
+  Accept-Language, then English. The allow-list is the set of valid catalogues.
+- Adding a further language is a catalogue-only change (a file and its
+  glossary); no code, migration or configuration lists languages. Plurals use
+  the CLDR categories of each language (zero, one, two, few, many, other), and
+  tests enforce them per catalogue.
 - All user-visible text comes from message catalogs. Tests fail when catalogs
   differ in keys or placeholders. Server errors are mapped from error codes and
   never shown as raw English server messages.
 - Numbers and dates are formatted per locale without changing stored decimals.
-  Numeric inputs accept the locale's decimal separator, parsed strictly.
+  Numeric inputs accept the locale's decimal separator, parsed strictly. The
+  API, CSV and JSON export headers and stored values stay canonical.
 - A glossary fixes German terminology and the form of address. PDF reports use
   the same catalogs and German fixtures (section 10.1).
 - A browser smoke suite runs the main flows in German. Accessible names and
@@ -431,7 +438,8 @@ This replaces the Health Connect non-goal in section 2 for this module only.
 
 ### 17.7 Open decisions (resolve in the relevant milestone's ADR)
 
-- German form of address: du or Sie.
+- German form of address: decided in milestone 2d (ADR 0012): "du", with
+  neutral wording wherever possible.
 - Mood scale labels and aggregation.
 - Allocation of cigarette period counts to days.
 - Lab files in the database or on a volume, the OCR engine, and whether lab data

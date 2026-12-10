@@ -84,14 +84,12 @@ export function isFormDirty(
   );
 }
 
-export function readingValuesText(entry: BloodPressureEntry): string {
-  return `${String(entry.systolicMmhg)}/${String(entry.diastolicMmhg)} mmHg${
-    entry.pulseBpm === null ? '' : `, pulse ${String(entry.pulseBpm)} bpm`
-  }`;
-}
-
 export function hasStorageBoundary(values: readonly string[]): boolean {
-  return values.some((value) => value === '1' || value === '999');
+  // Compared by value, so " 999" or "0999" cannot skip the confirmation.
+  return values.some((value) => {
+    const text = value.trim();
+    return text !== '' && (Number(text) === 1 || Number(text) === 999);
+  });
 }
 
 function entryInput(form: EntryFormValues) {
@@ -215,44 +213,38 @@ export function genericBloodPressureEntry(
   };
 }
 
+/** Messages shared by every kind; `notReady` to `invalidValues` name blood pressure. */
 export const BLOOD_PRESSURE_MESSAGES: KindMessages = {
-  notReady: 'Blood-pressure setup is still in progress.',
-  trackerNotInitialized: 'The blood-pressure tracker is not ready yet. Retry setup.',
-  setupFailed: 'Blood-pressure setup failed. Retry.',
-  setupUnreachable: 'The server could not be reached. Retry blood-pressure setup.',
-  invalidValues: 'Enter whole-number blood-pressure values within the storage limits.',
-  locked: 'Another mutation for this reading is pending. Resolve it before continuing.',
-  versionConflictProblem:
-    'This reading changed in another session. Your proposed edit is preserved below.',
-  needsReview: 'The save outcome needs review. Check the saved reading before continuing.',
-  saved: 'Reading saved.',
-  createSessionExpired: 'Your session expired. The entered values are still here.',
-  createFailed: 'The reading was not saved. Your entered values are still here.',
-  createUncertain: 'The save outcome is uncertain. Retry with the unchanged values.',
-  createUncertainNetwork:
-    'The save outcome is uncertain. Retry with the unchanged values to avoid duplicates.',
-  updated: 'Reading updated.',
-  updateConflict: 'This reading changed in another session. Your proposed edit is preserved.',
-  updateSessionExpired: 'Your session expired. The proposed edit is still here.',
-  updateFailed: 'The reading was not updated. Your proposed edit is still here.',
-  updateUnverified: 'The server response could not be verified. Reload history before continuing.',
-  updateUncertain:
-    'The update outcome is uncertain. Your proposed edit is preserved; retry safely.',
-  noPendingSave: 'There is no pending save to reconcile.',
-  checkFailed: 'The saved reading could not be checked. Retry.',
-  checkUnverified: 'The saved reading could not be verified. Retry.',
-  checkUnreachable: 'The server could not be reached. The pending save is still locked.',
-  reconciledEdit:
-    'Saved reading loaded for editing. Your entered values remain; its measurement time is unchanged unless you correct it.',
-  reconciledNew: 'No new reading has been saved. Review the retained values before saving.',
-  deleted: 'Reading deleted.',
-  deleteConflict:
-    'This reading changed in another session. Load its current version before retrying.',
-  deleteFailed: 'The reading was not deleted. Retry.',
-  deleteUncertain:
-    'The delete outcome is uncertain. Retry the same version; deletion is safe to repeat.',
+  notReady: 'diary.bloodPressure.notReady',
+  trackerNotInitialized: 'diary.bloodPressure.notInitialized',
+  setupFailed: 'diary.bloodPressure.setupFailed',
+  setupUnreachable: 'diary.bloodPressure.setupUnreachable',
+  invalidValues: 'diary.bloodPressure.invalidValues',
+  locked: 'diary.mutation.locked',
+  versionConflictProblem: 'diary.mutation.versionConflict',
+  needsReview: 'diary.mutation.needsReview',
+  saved: 'diary.mutation.saved',
+  createSessionExpired: 'diary.mutation.createSessionExpired',
+  createFailed: 'diary.mutation.createFailed',
+  createUncertain: 'diary.mutation.createUncertain',
+  createUncertainNetwork: 'diary.mutation.createUncertainNetwork',
+  updated: 'diary.mutation.updated',
+  updateConflict: 'diary.mutation.updateConflict',
+  updateSessionExpired: 'diary.mutation.updateSessionExpired',
+  updateFailed: 'diary.mutation.updateFailed',
+  updateUnverified: 'diary.mutation.updateUnverified',
+  updateUncertain: 'diary.mutation.updateUncertain',
+  noPendingSave: 'diary.mutation.noPendingSave',
+  checkFailed: 'diary.mutation.checkFailed',
+  checkUnverified: 'diary.mutation.checkUnverified',
+  checkUnreachable: 'diary.mutation.checkUnreachable',
+  reconciledEdit: 'diary.mutation.reconciledEdit',
+  reconciledNew: 'diary.mutation.reconciledNew',
+  deleted: 'diary.mutation.deleted',
+  deleteConflict: 'diary.mutation.deleteConflict',
+  deleteFailed: 'diary.mutation.deleteFailed',
+  deleteUncertain: 'diary.mutation.deleteUncertain',
 };
-
 export const bloodPressureAdapter: KindAdapter<EntryFormValues> = {
   kind: 'blood_pressure',
   messages: BLOOD_PRESSURE_MESSAGES,
@@ -281,5 +273,4 @@ export const bloodPressureAdapter: KindAdapter<EntryFormValues> = {
       measurementSessionId,
       mutationId,
     ),
-  valuesText: (entry) => readingValuesText(bloodPressureEntry(entry)),
 };

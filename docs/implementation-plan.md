@@ -143,8 +143,31 @@ documentation.
 ### 2d. German localisation foundation
 
 - **Dependencies:** Milestones 2b and 2c.
-- **ADRs:** Planned ADR 0012, _Locale preference and message catalogs_, including the
-  locale cookie and Android catalog strategy.
+- **ADRs:** [ADR 0012](adr/0012-localisation.md), _Locale preference and message
+  catalogues_ (use-intl, the locale cookie, the shared catalogue package; Android
+  conversion is left to the Android ADR).
+- **Checkpoints:**
+  - 2d.1 package and checks, 2d.2 locale setting and cookie, 2d.3 shell, login and
+    navigation. These are implemented without string extraction:
+    - the catalogue package and its checks;
+    - locale-aware decimal helpers;
+    - settings schema version 2 with locale inference;
+    - the locale cookie, `html lang`, and the login and Settings language controls;
+    - the literal-text lint rule, with a temporary per-file baseline;
+    - refusal of the test locales in the image;
+    - the German Compose smoke check.
+  - 2d.4 shell, navigation, login, `StatePanel`, `ConfirmDialog`, setup and
+    expired-session states; 2d.5 dashboard, charts, legends, KPI cards and accessible
+    tables, with built-in tracker names from catalogue keys and a nullable stored
+    name; 2d.6 diary and forms (strict localised decimal input and display); 2d.7
+    settings and errors (problem-code mapping, removal of raw-message fallbacks). Each
+    area shrank the literal-text baseline; it reached zero at 2d.7 and was deleted.
+    The non-blocking, case-insensitive duplicate-name warning moves to milestone 3,
+    which adds the first UI that names trackers.
+  - 2d.8: German catalogue review, the state walk in en and de (both themes, desktop,
+    phone, 320 px), `en-XA` at phone width and 320 px, a smoke loop over every
+    catalogue on disk, review screenshots and the final gates. Milestone 2d is
+    finished ([STATUS](STATUS.md)).
 - **Exit criteria:** English and German message catalogs have matching keys/placeholders;
   locale selection, strict localized decimal parsing, error-code mapping and German
   browser smoke/accessibility coverage meet SPEC §17.4 for existing screens; final gate
@@ -158,7 +181,9 @@ documentation.
   semantics_.
 - **Exit criteria:** Cigarettes, weight, mood, coffee and custom trackers meet SPEC §17.2;
   tracker management supports create, rename, archive/restore, reorder and dashboard
-  visibility; shared domain aggregation fixtures agree across charts, accessible tables,
+  visibility; naming or renaming a tracker warns, without blocking, when the name matches
+  another tracker or a built-in name in the current language (case-insensitive, decided in
+  milestone 2d); shared domain aggregation fixtures agree across charts, accessible tables,
   reports and exports; localized tracker screens meet SPEC §17.4; tests cover period-count
   overlap, decimal-safe weight, ordinal mood aggregation and immutable tracker type;
   final gate passes.

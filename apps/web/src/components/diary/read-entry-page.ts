@@ -1,13 +1,13 @@
-import { GenericEntryListResponseSchema, ProblemSchema } from '@ownhealth/contracts';
+import { GenericEntryListResponseSchema } from '@ownhealth/contracts';
 
-import { DIARY_MESSAGES } from './diary-messages';
+import { problemKey, uiMessage, type UiMessage } from '../i18n/ui-message';
 
 export class HistoryLoadError extends Error {
-  constructor(
-    message: string,
-    readonly sessionExpired = false,
-  ) {
-    super(message);
+  readonly sessionExpired: boolean;
+
+  constructor(readonly uiMessage: UiMessage) {
+    super(uiMessage.key);
+    this.sessionExpired = uiMessage.sessionExpired === true;
   }
 }
 
@@ -15,18 +15,18 @@ export class HistoryLoadError extends Error {
 export async function readEntryPage(response: Response) {
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => null);
-    const problem = ProblemSchema.safeParse(body);
-    if (response.status === 401 || (problem.success && problem.data.code === 'unauthenticated')) {
-      throw new HistoryLoadError(DIARY_MESSAGES.historySessionExpired, true);
+    const key = problemKey(body);
+    if (response.status === 401 || key === 'errors.unauthenticated') {
+      throw new HistoryLoadError(uiMessage('diary.history.sessionExpired', undefined, true));
     }
     throw new HistoryLoadError(
-      problem.success && problem.data.code === 'date_range_too_large'
-        ? DIARY_MESSAGES.dateRangeTooLarge
-        : DIARY_MESSAGES.historyFailed,
+      uiMessage(
+        key === 'errors.date_range_too_large' ? 'diary.dateRangeTooLarge' : 'diary.history.failed',
+      ),
     );
   }
   const body: unknown = await response.json().catch(() => null);
   const result = GenericEntryListResponseSchema.safeParse(body);
-  if (!result.success) throw new HistoryLoadError(DIARY_MESSAGES.historyInvalid);
+  if (!result.success) throw new HistoryLoadError(uiMessage('diary.history.invalid'));
   return result.data;
 }

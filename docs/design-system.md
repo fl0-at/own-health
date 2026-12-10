@@ -25,7 +25,8 @@ code is the reference implementation:
    sum/count inputs remain available in text. Rounding never changes a stored reading.
    Built-in weight displayed in lb is the explicit exception: exact kg conversion,
    one decimal, half to even. Stored kg remains unchanged and available in chart tables.
-5. **No third-party requests.** System fonts only, inline SVG icons, no CDNs.
+5. **No third-party requests.** One bundled font (Source Sans 3, see [Font](#font)),
+   inline SVG icons, no CDNs.
 
 ## Tokens
 
@@ -37,8 +38,8 @@ unitless numbers in CSS pixels, which equal density-independent pixels (dp) on A
 | Colour     | 23 roles per theme: surfaces, borders, text, accent, focus ring, action outcomes (danger, success), three data series, chart grid and axis               |
 | Spacing    | 4 px grid: `0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64`                                                                                                     |
 | Radius     | `sm 6`, `md 10`, `lg 16`, `xl 24`, `pill`                                                                                                                |
-| Type scale | `caption 12/16`, `bodySm 14/20`, `body 16/24`, `titleSm 18/24`, `title 22/28`, `display 32/40`, `kpi 40/44` (size/line height)                           |
-| Font       | System stack; measurements use `tabular-nums`                                                                                                            |
+| Type scale | `caption 12/16`, `bodySm 15/20`, `body 17/24`, `titleSm 18/24`, `title 22/28`, `display 32/40`, `kpi 40/44` (size/line height)                           |
+| Font       | Source Sans 3, then the system stack; measurements use lining, tabular figures ([Font](#font))                                                           |
 | Elevation  | Levels 0–3, each with a web `box-shadow` and native `elevation`/shadow values                                                                            |
 | Motion     | `durationFast 120 ms`, `durationBase 200 ms`, standard easing; both become 0 under reduced motion                                                        |
 | Layout     | Breakpoints `tablet 640`, `desktop 1024`; sidebar 248, rail 88, top bar 64, bottom bar 64, sheet 448, content max 1280; KPI minimum 224; touch target 44 |
@@ -65,10 +66,94 @@ elevation, layout } from '@ownhealth/design-tokens'`.
 - `themes[scheme]` is chosen from `useColorScheme()`, or from the stored per-device choice.
 - `elevation[n].native` maps to `elevation` on Android.
 - `typeScale` maps to `fontSize`/`lineHeight`/`fontWeight`.
-- `font.numericVariant` maps to `fontVariant: ['tabular-nums']`.
+- `font.sans[0]` is the family to bundle: ship the Source Sans 3 files as native font
+  assets, with the same licence notice. Do not download fonts at run time.
+- `font.numericVariant` maps to `fontVariant: ['lining-nums', 'tabular-nums']`.
 - The CSS file and the web-only `elevation[n].web` strings are ignored.
 
 The package has no runtime dependencies and no DOM code, so it bundles unchanged.
+
+## Font
+
+The interface uses **Source Sans 3** (Adobe, SIL Open Font License 1.1). It is a humanist
+sans serif with open letter shapes, clear distinction between `I`, `l` and `1`, and
+lining, tabular figures by default, so readings line up in tables. It renders the same on
+every platform, unlike the earlier system stack. That makes layout tests independent of
+the fonts a machine has installed. The licence is recorded in
+[`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md), which also ships in the container
+image.
+
+**How it is delivered.** The web app self-hosts the variable font from
+`@fontsource-variable/source-sans-3` (exact version in the `pnpm-workspace.yaml`
+catalog). `apps/web/src/app/styles/base.css` declares one `@font-face` per subset. Each
+rule has a `unicode-range`, upright style, weights 200–900 from one file, and
+`font-display: swap`. The bundler copies the files to `/_next/static/media/`, so they are
+same-origin and the CSP `font-src 'self'` covers them. No page requests a font from
+another origin. Plain `@font-face` is used instead of `next/font` because the family name
+must stay `Source Sans 3` for the shared token and for Android. There is no italic file;
+the interface uses no italics.
+
+**Subsets.** A browser downloads a subset only when the page contains one of its
+characters. English and German pages load the Latin file only (28 KB); the others are
+10–60 KB each.
+
+| Subset         | Covers                                                                                                                      |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `latin`        | English, German, Spanish, Italian, Portuguese, French, Dutch, Danish, Norwegian, Swedish, Icelandic and Faroese (Þ ð Æ Ø Å) |
+| `latin-ext`    | Polish, Czech, Slovak, Hungarian (ő ű), Romanian (ș ț), Croatian, Slovenian, Baltic, Maltese, Turkish, Welsh; also ẞ, Ÿ, ĳ  |
+| `cyrillic`     | Russian, Ukrainian (ґ є і ї), Serbian (ђ ј љ њ ћ џ), Bulgarian, Belarusian, Macedonian                                      |
+| `cyrillic-ext` | Rarer Cyrillic letters and accents, loaded only when used                                                                   |
+| `greek`        | Modern Greek, loaded only when used                                                                                         |
+
+Glyph coverage for these languages was checked against the font files; see `docs/STATUS.md`.
+The font has no `⟦ ⟧`, `≤ ≥` or `← →`. These characters fall back to a system font: the
+pseudo-locale's brackets do, and the catalogues do not use the symbols. The package's
+`vietnamese` and `greek-ext` subsets are not bundled.
+
+**Adding a subset** (for a new language or script):
+
+1. Copy the subset's `@font-face` rule from the package's `wght.css` into `base.css`.
+   Keep its `unicode-range` verbatim, and point `src` at
+   `../../../node_modules/@fontsource-variable/source-sans-3/files/` like the others.
+2. Check that the language's letters are in the file. Render the main screens in the
+   language and confirm that `document.fonts.check('1em "Source Sans 3"', text)` passes,
+   or inspect the font's character map.
+3. Run `pnpm build && pnpm check:bundle`, then the browser specs for the language.
+4. Add the file to the list in `THIRD_PARTY_NOTICES.md` and record the change in
+   `docs/STATUS.md`.
+
+A script the package does not cover needs a different OFL font family. That is a
+design decision of its own; record it here before adding one.
+
+**Size and readability.** Source Sans 3 has an x-height of 0.478 em, smaller than Segoe
+UI (0.500), Roboto (about 0.53) or Arial (0.519). At 16 and 14 px its lowercase letters
+were 7.6 and 6.7 px tall, noticeably smaller on a phone than the system text before. The
+body sizes were therefore raised by one pixel: `body` 17 px and `bodySm` 15 px give
+x-heights of 8.1 and 7.2 px, about what Segoe UI gave at 16 and 14 px. Line heights (24
+and 20 px) are unchanged, so the vertical rhythm stays on the 4 px grid. `caption`
+(12 px, weight 500) and the headings are unchanged. Because the font is about 11–13 %
+narrower than Segoe UI or Arial, the larger body text still takes less width than before.
+The root font size stays at the browser default (16 px), so user zoom and `rem`-based
+spacing behave as before.
+
+**Layout budgets and tests.** Layout tests are calibrated on Source Sans 3. Before
+measuring, they wait for the font with `fontsReady()` (`test/browser/support/ui.ts`),
+which fails if the font did not load. Letter spacing on the phone shell text
+(`SHELL_TEXT_STRESS`) stands in for wider fonts, such as a fallback or an Android system
+font:
+
+- `base`: 0.2em. On Source Sans 3 this matches the old 0.15em stress on Arial-class
+  widths.
+- `wide`: 0.25em, for the long custom range at 390 px.
+
+The phone banner budget is 120 px. With the stress applied it stays at or below 107 px at
+390 px and 101 px at 320 px in en, de and en-XA, so the headroom is at least 10 px. The
+first stress that leaves less than 10 px is 0.28em (en-XA, 320 px). Re-calibrate when the
+font, type scale or shell layout changes. Never raise a budget to fit.
+
+**Reports (future).** Source Serif 4 (same family, OFL-1.1) is a candidate for printed and
+PDF reports. It is not bundled; a report would embed its font files and add them to
+the notices.
 
 ## Themes
 
@@ -132,7 +217,23 @@ Focus is always visible: a 2 px `--color-focus-ring` outline with an offset, nev
 | -------------------- | ------------------------------------------- | ------------------------------------------------------------------------ | --------------------- |
 | < 640 px (phone)     | Bottom bar: Dashboard, Add reading, History | Brand mark, date range, time zone, theme, Settings gear, sign out (icon) | Bottom sheet          |
 | 640–1023 px (tablet) | Narrow navigation rail                      | Date range, time zone, Add reading, theme, sign out                      | Right-hand slide-over |
-| ≥ 1024 px (desktop)  | Sidebar with brand, links and account       | As tablet                                                                | Right-hand slide-over |
+| ≥ 1024 px (desktop)  | Sidebar with brand and links                | As tablet                                                                | Right-hand slide-over |
+
+- The account identity is in normal flow below the sticky bar on desktop, where it
+  wraps without clipping; it remains available to assistive technology on smaller
+  screens. At the narrowest phone widths the brand is visually hidden to leave room
+  for the full control labels. The date-range panel scrolls within the space between
+  the trigger and the visible bottom navigation (or the viewport bottom), measured
+  while it is open. On short phone screens (landscape) it uses the width instead:
+  presets in one row and Apply beside the dates. Scroll padding leaves room for the
+  sticky bar and bottom bar. The bottom bar's rendered height (it grows with long
+  labels, text spacing and the safe area) is measured by `BottomNav` with a
+  `ResizeObserver` and written through the CSSOM to `--bottom-nav-space`, which sets
+  the content's bottom padding and `scroll-padding-block-end`; `--bottom-nav-height`
+  is only its minimum and the fallback before the first measurement.
+  The phone date-range trigger uses compact padding and gaps, without reducing its
+  font size or touch target. Its prefix is visually hidden in every language; the
+  full date text remains visible and part of the accessible name.
 
 - Navigation lists only features that exist: Dashboard, History and Settings. Settings
   is the final sidebar/rail entry and a phone top-bar gear link with accessible name
@@ -314,6 +415,49 @@ with `currentColor`.
 | Settings conflict panel        | Current resource and local changed fields                      | Side-by-side labelled values, explicit use-current/apply-on-top buttons; no silent overwrite              | TalkBack-labelled comparison and the same two actions                                                    |
 | Weight display                 | Built-in key, saved unit, exact kg or rational mean            | lb conversion one decimal half to even; entry remains kg with live equivalent                             | Same domain conversion and rounding; native charts/table project the same kg data                        |
 
+## Copy and localisation
+
+User-visible text lives in the message catalogues of `packages/i18n`
+([ADR 0012](adr/0012-localisation.md)). Write copy with these rules:
+
+- Write short, plain sentences. Describe what happened and what the user can do. No
+  exclamation marks, humour, advice or medical judgement.
+- Address the user as "you" in English and "du" in German. Prefer neutral wording that
+  needs no address at all ("Sign-in required", "Anmeldung erforderlich").
+- One message is one whole sentence or label. Never build text by concatenating
+  messages, and never splice values into translated fragments. Word order differs
+  between languages.
+- Values are ICU arguments: `{name}`, `{count, plural, …}`, `{kind, select, …}`. Use a
+  plural for every count, even if English looks fine without one; other languages
+  have up to six categories. Use `=0` only for a sentence that differs, not to replace
+  the `zero` category.
+- User-supplied text (tracker names, notes, file names) is always an argument, shown
+  as written and never translated. Messages must read correctly with any name, so do
+  not inflect it (no German case endings or articles attached to `{name}`).
+- Markup inside a message uses ICU tags (`<b>{name}</b>`), rendered by components.
+  Never put HTML in catalogues.
+- Keys are lowercase dotted paths by area and purpose: `settings.units.title`, not
+  `settings.text3` or the English wording. Call `t()` with the full literal key.
+- Numbers, dates and units are formatted from canonical values with the locale
+  helpers; never format a decimal through a JavaScript number. Keep units as their
+  own labels (`units.*`).
+- Leave room for about 40 % longer text. Layouts must not depend on English widths:
+  wrap rather than truncate. The pseudo-locale `en-XA` checks this at phone width and
+  320 px, with the shell text stress described in [Font](#font). The only designed truncation is the time-zone name in the phone header:
+  the date range keeps its width when possible and wraps if needed; the zone name is
+  shortened with an ellipsis. On phones the range and zone chip share a row.
+- Use logical CSS properties (`margin-inline-start`, `padding-block`, `inset-inline`)
+  in new styles, so right-to-left languages remain possible.
+- Set `lang` on text in another language than the page, such as the language names in
+  the language picker.
+- Each language has a glossary (`packages/i18n/glossary/<tag>.md`). Use its terms.
+
+Literal text in JSX fails linting (`ownhealth/no-literal-ui-string`) in every linted file,
+tests included; there is no baseline. Keep messages as descriptors (key and values) in state and
+translate them when rendering; API errors are shown from `errors.<code>`, never from the
+server's English `message`. To add a language, follow
+[adding a language](i18n/adding-a-language.md).
+
 ## Rules for contributors
 
 - Confirm with `useConfirm()` (`ConfirmDialog`). Never use `window.confirm`, `alert` or
@@ -327,3 +471,4 @@ with `currentColor`.
 - No clinical colours, thresholds or bands, and no meaning carried by colour alone.
 - Test new states with the axe, reflow, reduced-motion and forced-colours checks in
   `apps/web/test/browser/accessibility.spec.ts`.
+- Take user-visible text from the catalogues ([Copy and localisation](#copy-and-localisation)).

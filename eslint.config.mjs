@@ -8,11 +8,14 @@
 //
 // eslint-config-next is not used: it bundles plugins that do not support
 // ESLint 10 yet. The Next.js and React Hooks plugins are configured directly.
+
 import js from '@eslint/js';
 import nextPlugin from '@next/eslint-plugin-next';
 import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
+
+import noLiteralUiString, { UNTRANSLATED } from './eslint-rules/no-literal-ui-string.mjs';
 
 const NO_OPT_IN_CACHING = {
   selector: 'ExpressionStatement[directive=/^use cache/]',
@@ -73,6 +76,8 @@ export default tseslint.config(
       'packages/database/src/generated/**',
       'packages/contracts/openapi/**',
       'infra/postgres/test-fixtures/**',
+      // Git-ignored local screenshot and review output.
+      'apps/web/screenshots/**',
     ],
   },
 
@@ -109,6 +114,7 @@ export default tseslint.config(
       'packages/contracts/src/**/*.ts',
       'packages/domain/src/**/*.ts',
       'packages/design-tokens/src/**/*.ts',
+      'packages/i18n/src/**/*.ts',
     ],
     rules: {
       'no-restricted-imports': [
@@ -129,7 +135,7 @@ export default tseslint.config(
                 'better-auth/*',
               ],
               message:
-                'packages/contracts, packages/domain and packages/design-tokens must stay platform-neutral.',
+                'packages/contracts, domain, design-tokens and i18n must stay platform-neutral.',
             },
           ],
         },
@@ -168,6 +174,14 @@ export default tseslint.config(
     },
   },
   {
+    // User-visible text comes from the message catalogues (docs/adr/0012). No exemptions.
+    files: ['**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
+    plugins: { ownhealth: { rules: { 'no-literal-ui-string': noLiteralUiString } } },
+    rules: {
+      'ownhealth/no-literal-ui-string': ['error', { allow: UNTRANSLATED }],
+    },
+  },
+  {
     // Application code logs only through the allow-listed logger.
     files: ['apps/web/src/**/*.{ts,tsx}'],
     ignores: ['apps/web/src/**/*.test.ts'],
@@ -203,6 +217,8 @@ export default tseslint.config(
       'apps/web/src/components/**/*.{ts,tsx}',
       'apps/web/src/proxy.ts',
       'apps/web/src/session-cookie.ts',
+      'apps/web/src/locale-cookie.ts',
+      'apps/web/src/test-locales.ts',
     ],
     rules: {
       'no-restricted-imports': [

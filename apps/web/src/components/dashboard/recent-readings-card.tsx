@@ -4,11 +4,13 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useId, useState } from 'react';
 import { API_V1_PATHS, type BloodPressureEntry } from '@ownhealth/contracts';
+import { useTranslations } from 'use-intl';
 
-import { useDiary } from '../diary/diary-provider';
+import { useDiary, type HistoryError } from '../diary/diary-provider';
 import { bloodPressureEntry } from '../diary/blood-pressure-adapter';
-import { DIARY_MESSAGES } from '../diary/diary-messages';
 import { HistoryLoadError, readEntryPage } from '../diary/read-entry-page';
+import { useMessageText } from '../i18n/formatters';
+import { uiMessage } from '../i18n/ui-message';
 import { useDisplay } from '../shell/display-provider';
 import { ReadingRow } from '../diary/reading-row';
 import { AlertIcon, ArrowRightIcon, LockIcon } from '../ui/icons';
@@ -22,6 +24,8 @@ const RECENT_LIMIT = 5;
  * live on the history page this card links to.
  */
 export function RecentReadingsCard({ className }: { readonly className?: string | undefined }) {
+  const t = useTranslations();
+  const message = useMessageText();
   const pathname = usePathname();
   const diary = useDiary();
   const { range } = useDisplay();
@@ -33,7 +37,7 @@ export function RecentReadingsCard({ className }: { readonly className?: string 
   const [page, setPage] = useState<{
     readonly entries: readonly BloodPressureEntry[];
     readonly loading: boolean;
-    readonly error: { readonly message: string; readonly sessionExpired: boolean } | null;
+    readonly error: HistoryError | null;
   }>({ entries: [], loading: true, error: null });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -70,8 +74,8 @@ export function RecentReadingsCard({ className }: { readonly className?: string 
               error: {
                 message:
                   error instanceof HistoryLoadError
-                    ? error.message
-                    : DIARY_MESSAGES.historyUnreachable,
+                    ? error.uiMessage
+                    : uiMessage('diary.history.unreachable'),
                 sessionExpired: error instanceof HistoryLoadError && error.sessionExpired,
               },
             });
@@ -99,7 +103,7 @@ export function RecentReadingsCard({ className }: { readonly className?: string 
         tone="error"
         testId="recent-readings-error"
         icon={historyError.sessionExpired ? <LockIcon /> : <AlertIcon />}
-        title={historyError.sessionExpired ? 'Session expired' : 'Recent readings unavailable'}
+        title={historyError.sessionExpired ? t('common.sessionExpired') : t('recent.unavailable')}
         actions={
           <>
             <button
@@ -108,28 +112,28 @@ export function RecentReadingsCard({ className }: { readonly className?: string 
               disabled={loadingEntries}
               onClick={() => void retryHistory()}
             >
-              {loadingEntries ? 'Retrying…' : 'Retry recent readings'}
+              {loadingEntries ? t('recent.retrying') : t('recent.retry')}
             </button>
             {historyError.sessionExpired ? (
               <a className="button button-secondary" href="/login" target="_blank" rel="noreferrer">
-                Open sign in in a new tab
+                {t('common.openSignIn')}
               </a>
             ) : null}
           </>
         }
       >
-        <p>{historyError.message}</p>
-        <p>No readings are shown because loading failed; this does not mean your diary is empty.</p>
+        <p>{message(historyError.message)}</p>
+        <p>{t('recent.notLoaded')}</p>
       </StatePanel>
     );
   } else if (!directoryReady || (loadingEntries && entries.length === 0)) {
     body = (
       <p className={styles.placeholder} role="status">
-        Loading recent readings…
+        {t('recent.loading')}
       </p>
     );
   } else if (recent.length === 0) {
-    body = <p className={styles.placeholder}>Nothing recorded in this range yet.</p>;
+    body = <p className={styles.placeholder}>{t('recent.empty')}</p>;
   } else {
     body = (
       <ol className={styles.list}>
@@ -148,12 +152,12 @@ export function RecentReadingsCard({ className }: { readonly className?: string 
       aria-labelledby={titleId}
     >
       <h3 id={titleId} className={styles.title}>
-        Recent readings
+        {t('recent.title')}
       </h3>
-      <p className={styles.subtitle}>Newest first, in the selected range.</p>
+      <p className={styles.subtitle}>{t('recent.subtitle')}</p>
       <div className={styles.body}>{body}</div>
       <Link className={styles.link} href="/history">
-        View all readings
+        {t('recent.viewAll')}
         <ArrowRightIcon />
       </Link>
     </section>

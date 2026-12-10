@@ -2,10 +2,12 @@
 
 import { API_V1_PATHS } from '@ownhealth/contracts';
 import { useState } from 'react';
+import { useTranslations } from 'use-intl';
 
 import { SignOutIcon } from './ui/icons';
 
 export function LogoutButton() {
+  const t = useTranslations();
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -39,11 +41,11 @@ export function LogoutButton() {
         disabled={pending}
       >
         <SignOutIcon />
-        <span className="logout-label">Sign out</span>
+        <span className="logout-label">{t('shell.signOut')}</span>
       </button>
       {failed ? (
         <p className="error" role="alert">
-          Sign-out failed. You are still signed in.
+          {t('shell.signOutFailed')}
         </p>
       ) : null}
     </div>

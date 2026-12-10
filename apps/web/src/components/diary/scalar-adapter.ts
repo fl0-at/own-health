@@ -1,12 +1,14 @@
 import { EntryMutationSchema, type GenericEntry, type GenericTracker } from '@ownhealth/contracts';
 import {
+  formatExactDecimal,
   formatLocalDateTime,
   isOutsideInputBounds,
-  parseDecimal,
-  formatDurationSeconds,
+  parseLocalizedDecimal,
+  relocalizeDecimalInput,
 } from '@ownhealth/domain';
 
 import { BLOOD_PRESSURE_MESSAGES } from './blood-pressure-adapter';
+import type { MessageKey } from '../i18n/ui-message';
 import type { KindAdapter } from './kind-adapter';
 
 export type ScalarKind = 'numeric' | 'count' | 'duration';
@@ -21,15 +23,21 @@ export interface ScalarFormValues {
 }
 
 function integer(input: string, maximum = 2_147_483_647): number | null {
-  if (!/^\d+$/.test(input)) return null;
-  const value = Number(input);
+  const text = input.trim();
+  if (!/^\d+$/.test(text)) return null;
+  const value = Number(text);
   return Number.isSafeInteger(value) && value <= maximum ? value : null;
 }
 
-function dataFor(kind: ScalarKind, form: ScalarFormValues): GenericEntry['data'] | null {
+function dataFor(
+  kind: ScalarKind,
+  form: ScalarFormValues,
+  locale: string,
+): GenericEntry['data'] | null {
   switch (kind) {
     case 'numeric': {
-      const parsed = parseDecimal(form.value);
+      // Surrounding spaces are ignored; spaces inside the number are rejected.
+      const parsed = parseLocalizedDecimal(form.value, locale);
       return parsed.ok ? { kind, schemaVersion: 1, values: { value: parsed.value } } : null;
     }
     case 'count': {
@@ -47,22 +55,6 @@ function dataFor(kind: ScalarKind, form: ScalarFormValues): GenericEntry['data']
   }
 }
 
-export function scalarValuesText(entry: GenericEntry, unit: string | null = null): string {
-  const suffix = unit ? ` ${unit}` : '';
-  switch (entry.data.kind) {
-    case 'numeric':
-      return `${entry.data.values.value}${suffix}`;
-    case 'count':
-      return `${String(entry.data.values.count)}${suffix || ' count'}`;
-    case 'duration': {
-      const seconds = entry.data.values.seconds;
-      return formatDurationSeconds(seconds);
-    }
-    case 'blood_pressure':
-      throw new Error('Expected a scalar entry.');
-  }
-}
-
 export function createScalarAdapter(kind: ScalarKind): KindAdapter<ScalarFormValues> {
   const emptyForm = (): ScalarFormValues => ({
     measuredAtLocal: '',
@@ -72,7 +64,11 @@ export function createScalarAdapter(kind: ScalarKind): KindAdapter<ScalarFormVal
     seconds: '0',
     note: '',
   });
-  const formForEntry = (entry: GenericEntry, timeZone: string): ScalarFormValues => {
+  const formForEntry = (
+    entry: GenericEntry,
+    timeZone: string,
+    locale: string,
+  ): ScalarFormValues => {
     if (entry.data.kind !== kind) throw new Error('Mismatched entry kind.');
     const form = {
       ...emptyForm(),
@@ -81,7 +77,7 @@ export function createScalarAdapter(kind: ScalarKind): KindAdapter<ScalarFormVal
     };
     switch (entry.data.kind) {
       case 'numeric':
-        return { ...form, value: entry.data.values.value };
+        return { ...form, value: formatExactDecimal(entry.data.values.value, locale) };
       case 'count':
         return { ...form, value: String(entry.data.values.count) };
       case 'duration': {
@@ -96,8 +92,12 @@ export function createScalarAdapter(kind: ScalarKind): KindAdapter<ScalarFormVal
     }
     throw new Error('Expected a scalar entry.');
   };
-  const boundarySignature = (form: ScalarFormValues, tracker?: GenericTracker): string | null => {
-    const data = dataFor(kind, form);
+  const boundarySignature = (
+    form: ScalarFormValues,
+    locale: string,
+    tracker?: GenericTracker,
+  ): string | null => {
+    const data = dataFor(kind, form, locale);
     if (!data || !tracker) return null;
     const raw =
       data.kind === 'numeric'
@@ -111,24 +111,41 @@ export function createScalarAdapter(kind: ScalarKind): KindAdapter<ScalarFormVal
       ? raw
       : null;
   };
+  const invalidValues: MessageKey =
+    kind === 'numeric'
+      ? 'diary.validation.numeric'
+      : kind === 'count'
+        ? 'diary.validation.count'
+        : 'diary.validation.duration';
   return {
     kind,
     messages: {
       ...BLOOD_PRESSURE_MESSAGES,
-      notReady: 'Tracker setup is still in progress.',
-      trackerNotInitialized: 'The tracker is not ready yet. Retry setup.',
-      setupFailed: 'Tracker setup failed. Retry.',
-      setupUnreachable: 'The server could not be reached. Retry tracker setup.',
-      invalidValues:
-        kind === 'numeric'
-          ? 'Enter a plain decimal with at most six fractional digits and twelve integer digits.'
-          : kind === 'count'
-            ? 'Enter a whole-number count between 0 and 2147483647.'
-            : 'Enter whole hours, minutes from 0 to 59, and seconds from 0 to 59, totalling at most 2147483647 seconds.',
+      notReady: 'diary.tracker.notReady',
+      trackerNotInitialized: 'diary.tracker.notInitialized',
+      setupFailed: 'diary.tracker.setupFailed',
+      setupUnreachable: 'diary.tracker.setupUnreachable',
+      invalidValues,
+    },
+    // Text that is not a decimal in the UI language gets the generic separator hint.
+    invalidValues: (form, locale) => {
+      if (kind === 'numeric' && form.value.trim() !== '') {
+        const parsed = parseLocalizedDecimal(form.value, locale);
+        if (!parsed.ok && parsed.error === 'not_a_decimal') return 'common.decimalFormat';
+      }
+      return invalidValues;
     },
     emptyForm,
     formForEntry,
-    isDirty: (form, editing, editingTime, timeZone) => {
+    ...(kind === 'numeric'
+      ? {
+          relocalizeForm: (form: ScalarFormValues, from: string, to: string) => ({
+            ...form,
+            value: relocalizeDecimalInput(form.value, from, to),
+          }),
+        }
+      : {}),
+    isDirty: (form, editing, editingTime, timeZone, locale) => {
       if (!editing)
         return (
           form.value !== '' ||
@@ -138,15 +155,15 @@ export function createScalarAdapter(kind: ScalarKind): KindAdapter<ScalarFormVal
           form.note !== ''
         );
       if (!timeZone) return true;
-      const saved = formForEntry(editing, timeZone);
+      const saved = formForEntry(editing, timeZone, locale);
       return (Object.keys(saved) as (keyof ScalarFormValues)[]).some(
         (field) => (field !== 'measuredAtLocal' || editingTime) && form[field] !== saved[field],
       );
     },
     boundarySignature,
     resetsBoundaryConfirmation: (field) => ['value', 'hours', 'minutes', 'seconds'].includes(field),
-    createMutation: (form, entityId, mutationId, timeZone) => {
-      const data = dataFor(kind, form);
+    createMutation: (form, entityId, mutationId, timeZone, locale) => {
+      const data = dataFor(kind, form, locale);
       if (!data) return null;
       const parsed = EntryMutationSchema.safeParse({
         entityId,
@@ -162,8 +179,16 @@ export function createScalarAdapter(kind: ScalarKind): KindAdapter<ScalarFormVal
       });
       return parsed.success ? parsed.data : null;
     },
-    updateMutation: (form, editing, editingTime, timeZone, measurementSessionId, mutationId) => {
-      const data = dataFor(kind, form);
+    updateMutation: (
+      form,
+      editing,
+      editingTime,
+      timeZone,
+      measurementSessionId,
+      mutationId,
+      locale,
+    ) => {
+      const data = dataFor(kind, form, locale);
       if (!data) return null;
       const parsed = EntryMutationSchema.safeParse({
         entityId: editing.id,
@@ -181,7 +206,6 @@ export function createScalarAdapter(kind: ScalarKind): KindAdapter<ScalarFormVal
       });
       return parsed.success ? parsed.data : null;
     },
-    valuesText: scalarValuesText,
   };
 }
 

@@ -992,93 +992,176 @@
                     "type": "null"
                   },
                   "payload": {
-                    "type": "object",
-                    "properties": {
-                      "name": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 100
-                      },
-                      "unit": {
-                        "anyOf": [
-                          {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "name": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 32
+                            "maxLength": 100
                           },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "displayPrecision": {
-                        "anyOf": [
-                          {
-                            "type": "integer",
-                            "minimum": 0,
-                            "maximum": 6
+                          "unit": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 32
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "inputMin": {
-                        "anyOf": [
-                          {
+                          "displayPrecision": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 6
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "inputMin": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^(?!-0$)-?(?:0|[1-9]\\d{0,11})(?:\\.\\d{0,5}[1-9])?$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "inputMax": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^(?!-0$)-?(?:0|[1-9]\\d{0,11})(?:\\.\\d{0,5}[1-9])?$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "kind": {
                             "type": "string",
-                            "pattern": "^(?!-0$)-?(?:0|[1-9]\\d{0,11})(?:\\.\\d{0,5}[1-9])?$"
+                            "enum": [
+                              "numeric",
+                              "count",
+                              "duration"
+                            ]
                           },
-                          {
+                          "configSchemaVersion": {
+                            "type": "number",
+                            "const": 1
+                          },
+                          "builtinKey": {
                             "type": "null"
                           }
-                        ]
+                        },
+                        "required": [
+                          "name",
+                          "kind",
+                          "configSchemaVersion"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A custom tracker: the name is required."
                       },
-                      "inputMax": {
-                        "anyOf": [
-                          {
+                      {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "unit": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 32
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "displayPrecision": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 6
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "inputMin": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^(?!-0$)-?(?:0|[1-9]\\d{0,11})(?:\\.\\d{0,5}[1-9])?$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "inputMax": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^(?!-0$)-?(?:0|[1-9]\\d{0,11})(?:\\.\\d{0,5}[1-9])?$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "kind": {
                             "type": "string",
-                            "pattern": "^(?!-0$)-?(?:0|[1-9]\\d{0,11})(?:\\.\\d{0,5}[1-9])?$"
+                            "enum": [
+                              "numeric",
+                              "count",
+                              "duration"
+                            ]
                           },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "kind": {
-                        "type": "string",
-                        "enum": [
-                          "numeric",
-                          "count",
-                          "duration"
-                        ]
-                      },
-                      "builtinKey": {
-                        "anyOf": [
-                          {
+                          "configSchemaVersion": {
+                            "type": "number",
+                            "const": 1
+                          },
+                          "builtinKey": {
                             "type": "string",
                             "enum": [
                               "cigarettes",
                               "weight",
                               "coffee"
                             ]
-                          },
-                          {
-                            "type": "null"
                           }
-                        ]
-                      },
-                      "configSchemaVersion": {
-                        "type": "number",
-                        "const": 1
+                        },
+                        "required": [
+                          "kind",
+                          "configSchemaVersion",
+                          "builtinKey"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A built-in tracker: an omitted or null name is stored as null and shown in the UI language."
                       }
-                    },
-                    "required": [
-                      "name",
-                      "kind",
-                      "configSchemaVersion"
-                    ],
-                    "additionalProperties": false
+                    ]
                   }
                 },
                 "required": [
@@ -1307,9 +1390,16 @@
                     "type": "object",
                     "properties": {
                       "name": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 100
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       },
                       "unit": {
                         "anyOf": [
@@ -2666,54 +2756,154 @@
       "SettingsPatch": {
         "oneOf": [
           {
-            "type": "object",
-            "properties": {
-              "mode": {
-                "type": "string",
-                "const": "user"
-              },
-              "schemaVersion": {
-                "type": "number",
-                "const": 1
-              },
-              "baseVersion": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 2147483646
-              },
-              "changes": {
+            "oneOf": [
+              {
                 "type": "object",
                 "properties": {
-                  "timeZone": {
+                  "mode": {
                     "type": "string",
-                    "minLength": 1,
-                    "maxLength": 64
+                    "const": "user"
                   },
-                  "weightUnit": {
-                    "type": "string",
-                    "enum": [
-                      "kg",
-                      "lb"
-                    ]
+                  "schemaVersion": {
+                    "type": "number",
+                    "const": 1
                   },
-                  "heightUnit": {
+                  "baseVersion": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483646
+                  },
+                  "changes": {
+                    "type": "object",
+                    "properties": {
+                      "timeZone": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "weightUnit": {
+                        "type": "string",
+                        "enum": [
+                          "kg",
+                          "lb"
+                        ]
+                      },
+                      "heightUnit": {
+                        "type": "string",
+                        "enum": [
+                          "cm",
+                          "ft_in"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "Version 1 changes cannot change the language."
+                  }
+                },
+                "required": [
+                  "mode",
+                  "schemaVersion",
+                  "baseVersion",
+                  "changes"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "mode": {
                     "type": "string",
-                    "enum": [
-                      "cm",
-                      "ft_in"
+                    "const": "user"
+                  },
+                  "schemaVersion": {
+                    "type": "number",
+                    "const": 2
+                  },
+                  "baseVersion": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483646
+                  },
+                  "changes": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "timeZone": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "weightUnit": {
+                            "type": "string",
+                            "enum": [
+                              "kg",
+                              "lb"
+                            ]
+                          },
+                          "heightUnit": {
+                            "type": "string",
+                            "enum": [
+                              "cm",
+                              "ft_in"
+                            ]
+                          },
+                          "locale": {
+                            "type": "string",
+                            "minLength": 2,
+                            "maxLength": 35,
+                            "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$"
+                          }
+                        },
+                        "additionalProperties": false,
+                        "description": "Units, time zone and an optional chosen language."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "timeZone": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "weightUnit": {
+                            "type": "string",
+                            "enum": [
+                              "kg",
+                              "lb"
+                            ]
+                          },
+                          "heightUnit": {
+                            "type": "string",
+                            "enum": [
+                              "cm",
+                              "ft_in"
+                            ]
+                          },
+                          "localeSource": {
+                            "type": "string",
+                            "const": "default"
+                          }
+                        },
+                        "required": [
+                          "localeSource"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Forget the chosen language and follow the browser again."
+                      }
                     ]
                   }
                 },
+                "required": [
+                  "mode",
+                  "schemaVersion",
+                  "baseVersion",
+                  "changes"
+                ],
                 "additionalProperties": false
               }
-            },
-            "required": [
-              "mode",
-              "schemaVersion",
-              "baseVersion",
-              "changes"
             ],
-            "additionalProperties": false
+            "type": "object"
           },
           {
             "type": "object",
@@ -2723,8 +2913,16 @@
                 "const": "infer"
               },
               "schemaVersion": {
-                "type": "number",
-                "const": 1
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "const": 1
+                  },
+                  {
+                    "type": "number",
+                    "const": 2
+                  }
+                ]
               },
               "baseVersion": {
                 "type": "integer",
@@ -2849,7 +3047,7 @@
         "properties": {
           "schemaVersion": {
             "type": "number",
-            "const": 1
+            "const": 2
           },
           "version": {
             "type": "integer",
@@ -2882,6 +3080,21 @@
               "inferred",
               "user"
             ]
+          },
+          "locale": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 35,
+            "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$",
+            "description": "UI language. Meaningful only when localeSource is not default."
+          },
+          "localeSource": {
+            "type": "string",
+            "enum": [
+              "default",
+              "inferred",
+              "user"
+            ]
           }
         },
         "required": [
@@ -2890,7 +3103,9 @@
           "timeZone",
           "weightUnit",
           "heightUnit",
-          "unitsSource"
+          "unitsSource",
+          "locale",
+          "localeSource"
         ],
         "additionalProperties": false
       },
@@ -2917,6 +3132,7 @@
               "ambiguous_local_time",
               "nonexistent_local_time",
               "invalid_time_zone",
+              "unsupported_locale",
               "date_range_too_large",
               "internal_error",
               "service_unavailable"
@@ -3063,9 +3279,16 @@
             ]
           },
           "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "unit": {
             "anyOf": [

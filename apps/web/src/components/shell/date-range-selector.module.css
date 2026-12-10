@@ -1,13 +1,16 @@
 .root {
   position: relative;
-  min-width: 0;
+  flex: 1 1 auto;
+  max-inline-size: 100%;
+  min-inline-size: 0;
 }
 
 .trigger {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  max-width: 100%;
+  inline-size: 100%;
+  max-inline-size: 100%;
   min-height: var(--min-target);
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border-strong);
@@ -17,6 +20,7 @@
   font: inherit;
   font-size: var(--font-size-body-sm);
   font-weight: 600;
+  line-height: var(--line-height-body-sm);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -38,9 +42,10 @@
 }
 
 .label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
+  white-space: normal;
 }
 
 .chevron {
@@ -55,12 +60,32 @@
   transform: rotate(180deg);
 }
 
+@media (width < 40rem) {
+  .trigger {
+    gap: var(--space-1);
+    padding-block: var(--space-1);
+    padding-inline: var(--space-2);
+  }
+}
+
+@media (max-width: 22rem) {
+  .trigger {
+    font-size: var(--font-size-caption);
+    line-height: var(--line-height-caption);
+  }
+}
+
 .panel {
   position: absolute;
   top: calc(100% + var(--space-2));
   left: 0;
   z-index: 20;
   width: min(22rem, calc(100vw - 2 * var(--space-4)));
+  /* --range-panel-space: measured from the panel's top to the visible bottom navigation,
+     or to the viewport bottom where there is none (date-range-selector.tsx). */
+  max-block-size: calc(var(--range-panel-space, 50dvh) - var(--space-2));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: var(--space-4);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -116,4 +141,43 @@
 
 .custom :global(.error) {
   margin: 0 0 var(--space-3);
+}
+
+/* Phone landscape: little height under the two-row bar, so the panel uses the width
+   instead: presets in one row and Apply beside the dates. */
+@media (width < 40rem) and (height < 30rem) {
+  .panel {
+    width: calc(100vw - 2 * var(--space-4));
+    padding: var(--space-3);
+  }
+
+  .presets {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin-top: var(--space-3);
+  }
+
+  .custom {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    column-gap: var(--space-3);
+    margin-top: var(--space-3);
+    padding-top: var(--space-3);
+  }
+
+  .dates {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .custom > button {
+    grid-row: 1;
+    grid-column: 2;
+    margin-bottom: var(--space-4);
+  }
+
+  .custom :global(.error) {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
 }

@@ -1,12 +1,735 @@
 # Status
 
-Last updated: milestone 2c checkpoint 5 (verified).
+Last updated: PR #5 catalogue directory in the container (Copilot claim checked).
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
 specification do not imply that a feature exists.
 
 ## Implemented
+
+### PR #5 catalogue directory in the container (Copilot claim)
+
+- Claim checked: Copilot said the container cannot find the catalogues because
+  `process.cwd()` is `/app`. It is wrong. The generated standalone
+  `apps/web/server.js` calls `process.chdir(__dirname)` (line 12), so the relative path
+  resolves to `/app/packages/i18n/catalogues`. That directory holds `de.json` and
+  `en.json`. Shown on the `web` target built from the unchanged tree: `GET /login` with
+  `Accept-Language: de` returned 200 with `<html lang="de">`. The container logged only
+  the Next.js start lines and no `i18n.catalogue.*` event. The `chdir` behaviour is
+  unchanged.
+- Hardening: new optional `OWNHEALTH_CATALOGUE_DIR`
+  (`resolveCatalogueDir` in `apps/web/src/server/i18n/catalogues.ts`).
+  - Unset: falls back to the existing `../../packages/i18n/catalogues` relative to
+    `apps/web` (local development and tests).
+  - Set: must be an absolute path without surrounding spaces or NUL. Anything else,
+    including an empty value, logs `i18n.catalogue.fatal` with `reason:
+"invalid_directory"` and no value, and stops start-up.
+  - A missing absolute directory stops start-up as before (`reason: "unreadable"`).
+  - The Dockerfile `web` stage sets it to `/app/packages/i18n/catalogues`.
+  - ADR 0012 now describes this.
+  - Unit tests: fallback, absolute path, six refused values, a missing directory, and
+    `getCatalogueRegistry` reading the configured directory.
+- Compose smoke test (`scripts/compose-smoke.mjs`, Language step), three new checks:
+  - the web container's logs contain no `i18n.catalogue.fatal`;
+  - inside the container, `OWNHEALTH_CATALOGUE_DIR` is `/app/packages/i18n/catalogues`
+    and contains `en.json`;
+  - negative control: the built web image started with
+    `OWNHEALTH_CATALOGUE_DIR=/app/packages/i18n/missing` (no network, read-only) must
+    exit non-zero and log `i18n.catalogue.fatal`.
+
+  The existing German login check (`Accept-Language: de-AT`) also fails with a wrong
+  path, because the server exits at start-up.
+
+- Verification (2026-12-10, Windows, Docker Desktop; no commit):
+  - `pnpm check` passed. Unit tests: 22 root; design tokens 107, contracts 40, domain
+    173, i18n 48, web 166 (5 new).
+  - Rebuilt `web` image, probed by hand:
+    - default: German login page, no fatal event;
+    - `/app/packages/i18n/missing`: exit 1,
+      `{"event":"i18n.catalogue.fatal","reason":"unreadable","errorName":"Error"}`;
+    - relative `packages/i18n/catalogues`: exit 1, `reason: "invalid_directory"`;
+    - a directory holding only `en.json`: a German request rendered `lang="en"`, so
+      the configured path is the one read.
+  - `pnpm test:compose`: **54 of 54** checks passed, including the three new ones.
+    Stack, volumes and images were removed.
+  - Not run: `pnpm verify`, `pnpm test:integration`, `pnpm test:restore`.
+
+### PR #5 trackers.spec chooser race (CI failure)
+
+- CI failed `trackers.spec.ts` (scalar kinds add, edit, notes, backdating, bounds and
+  delete) at the "Choose a tracker" assertion. The error context showed the "Add a
+  blood-pressure reading" form open while the History filter already listed all four
+  trackers: "Add reading" was clicked before the client had applied the tracker
+  directory, so the diary machine knew only blood pressure and opened its form directly.
+- Test-side fix, no product change: new `trackerDirectoryReady(page, names, language)` in
+  `test/browser/support/trackers.ts`. It waits with web-first assertions until the
+  History "Tracker" filter (rendered from the same diary-machine tracker list that
+  `openSheet` uses) is enabled, has an option for each named active tracker, and has
+  exactly `names.length + 1` options. No timeouts, retries or sleeps were added and no
+  assertion was weakened.
+- Applied wherever trackers are seeded or created and the chooser is then expected:
+  `trackers.spec.ts` (the failing test), `tracker-screenshots.spec.ts`,
+  `settings.spec.ts` (API-created Weight and Custom kg, then the History chooser) and the
+  shared `walkTrackerViews` walk (accessibility and language walks). The other "Add
+  reading" clicks (diary, history, shell, time zones, screenshots, accessibility) are on
+  accounts with only blood pressure and expect its form directly. The second test in
+  `trackers.spec.ts` and the archived branch of `walkTrackerViews` already wait through
+  `selectOption` on a seeded tracker's option.
+- Open product question, not implemented: "Add reading" opens the blood-pressure form
+  while the directory is still loading.
+- Verification (2026-12-10, Windows, fresh production build; no commit):
+  - `pnpm check` passed: 22 root checks; unit tests: design tokens 107, domain 173,
+    contracts 40, i18n 48, web 161.
+  - `OWNHEALTH_BROWSER_GREP='(trackers|diary|history|settings)\.spec\.ts'` through
+    `pnpm test:integration`: **45 passed**; bootstrap 18, PostgreSQL 67, HTTP 122.
+  - Reproduction, using an uncommitted temporary route that delayed
+    `GET /api/v1/trackers` by 2 s (since removed): without the wait the failing test failed
+    3/3 at the same "Choose a tracker" assertion as CI. With the wait it passed 3/3.
+  - With uncommitted temporary CDP CPU throttling at 6x (since removed) and
+    `OWNHEALTH_BROWSER_REPEAT=10`, all of `trackers.spec.ts` passed **20/20** in 8.5
+    minutes. Throttling alone did not reproduce the race: 10/10 passed without the wait.
+    The race depends on when the directory response arrives, not on client CPU speed.
+
+### PR #5 review findings (Copilot review of fbb7671)
+
+- Bottom navigation: `BottomNav` measures its rendered height with a `ResizeObserver`
+  and writes it through the CSSOM (allowed by the CSP, unlike a `style` attribute) to
+  `--bottom-nav-space`. `.app-content` bottom padding and `html`
+  `scroll-padding-block-end` use it; the fixed `--bottom-nav-height` is only the minimum
+  and the fallback before the first measurement. New header regression test (en-XA with
+  the shell text stress at 320 px, German at 390 px, on Settings): the property matches
+  the bar, and neither the focused last control nor, at maximum scroll, any content in
+  `main` is covered by the bar.
+- Exact-decimal helpers (`packages/domain/src/locale-decimal.ts`) cache
+  `Intl.NumberFormat` per language and grouping, the decimal separator per language and
+  `Intl.PluralRules` per language and fraction digits. A unit test spies on both
+  constructors and checks that repeated formatting, parsing and plural selection do not
+  construct new ones.
+- Drafts across a language change. Chosen approach: rewrite on change, not "keep the
+  old language". The draft records its language (`formLocale` in the diary machine,
+  `locale` in the Settings height draft); a language change rewrites typed decimals to
+  the new format with the same digits (`relocalizeDecimalInput`), so what is shown, the
+  format hint and what is parsed always agree. Keeping the old language would reject a
+  correction typed in the new format. One-tap records outside the draft use the current
+  UI language. The diary machine now looks up a retained (uncertain) envelope before
+  any boundary check or parse and resends it unchanged. Tests: 72.5 typed in English,
+  switched to German, shows "72,5" and saves `72.5`; uncertain create and uncertain
+  correction retried after the switch send the identical envelope, and the adapter
+  builds a mutation only once; domain tests for the rewrite (sign, trailing zeros,
+  invalid text left unchanged).
+- Unit labels: `unitLabel(unit, origin, t)` translates only units the application
+  defines (`'application'`: Settings and blood-pressure units) and units of built-in
+  trackers; a custom tracker's unit is shown exactly as typed. Every caller passes its
+  origin. Tests in German: a custom tracker with unit `bpm` shows `bpm` (label, entry
+  summary and chart unit); the built-in blood-pressure pulse shows `S/min`.
+- Contracts: in the built-in tracker create branch `name` may be omitted and is
+  normalised to `null`. The OpenAPI document was regenerated; the contract test adds a
+  built-in create without a name (accepted, parsed as `null`) and a custom create
+  without name and key (rejected).
+- Verification (Windows, Docker Desktop, production build; no commit):
+  - `pnpm check` passed (unit tests: root 22; design tokens 107, contracts 40, domain
+    173, i18n 48, web 161).
+  - `pnpm build` and `pnpm check:bundle` passed (33 files, 1608 KiB, 22 markers).
+  - `pnpm test:integration` with `OWNHEALTH_BROWSER_GREP` =
+    `header-regression|german|settings|diary|trackers|accessibility`: bootstrap 18,
+    PostgreSQL 67, HTTP 122 passed; browser 76 passed, 1 skipped (screenshot capture),
+    2 failed: axe target-size on the dashboard Retry in the German 320 px walk. The
+    taller measured padding changed where the shorter failed page clamped its scroll,
+    leaving the first error under the sticky header. The walk now scrolls to the top
+    before that state (as the Settings walk does); the check itself is unchanged. Rerun
+    with grep `accessibility`: bootstrap 18, PostgreSQL 67, HTTP 122, browser 25 of 25
+    passed.
+  - Not run for this round: `pnpm verify`, `pnpm test:compose`, `pnpm test:restore`.
+
+### PR #5 review findings (Copilot review of fcf5b5b)
+
+- Catalogue loading (`apps/web/src/server/i18n/catalogues.ts`): each file is read on its
+  own. An unreadable non-English catalogue is skipped and logged as
+  `i18n.catalogue.skipped` with only its file name; an unreadable `en.json` still stops
+  startup. Two unit tests in `catalogues.test.ts` (reads made to fail with a directory)
+  also check that the log line contains no directory path.
+- Date-range panel: its maximum height is the measured space from the panel's top to
+  the visible bottom navigation (or the viewport bottom), set as `--range-panel-space`
+  while it is open. The old limit subtracted both bars twice and left about 16 px at
+  568 × 320 (computed, not rerun). On short phone screens the panel uses the width:
+  presets in one row, Apply beside the dates. New header regression test at 568 × 320
+  landscape in English and German: the panel lies between trigger and navigation, and
+  every preset, both dates and Apply can be scrolled into view, are hit-testable and do
+  not overflow.
+- Sign-in inference records the first negotiated language while the language source is
+  `default`, English included; units are still inferred only from an explicit region.
+  New PostgreSQL tests: no write without a matching catalogue (`*`, an invalid tag,
+  `fr`); a first inferred English is kept when a later sign-in negotiates German.
+- OpenAPI: tracker creation is a union of a named custom tracker and a built-in tracker
+  (nullable name); the settings PATCH is a union on `mode` and `schemaVersion` (v1:
+  units and zone; v2: `locale` or `localeSource: 'default'`). The document was
+  regenerated; a contract test checks that Zod and the document accept and reject the
+  same 11 cases. A non-empty `changes` object is still enforced only at run time.
+- ICU parity (`packages/i18n/src/icu.ts`): signatures distinguish plain, number, date and
+  time arguments, and select case keys must match English, including nested selects.
+  Plural categories stay per language. New tests include `{value}` → `{value, number}`
+  and `yes` → `ja`.
+- Locale resolution: a stored account or cookie tag must match an installed catalogue
+  exactly; only `Accept-Language` is truncated. New test: an `en-XA` cookie with only
+  `en` and `de` installed is ignored.
+- Decision: `/api/v1` is not released, and v1 may change until the first release
+  (ADR 0011, ADR 0022). Nullable tracker names and settings schema 2 stay without a
+  compatibility layer.
+- Verification (Windows, Docker Desktop, production build; no commit):
+  - `pnpm check` passed (generation, lint, formatting, typecheck, boundaries, unit
+    tests: 22 root; design tokens 107, contracts 40, domain 162, i18n 48, web 156).
+    ESLint now ignores `apps/web/screenshots/**` (git-ignored local screenshot and review
+    output); Prettier already skipped it through `.gitignore`.
+  - `pnpm build` and `pnpm check:bundle` passed.
+  - `pnpm test:integration` with
+    `OWNHEALTH_BROWSER_GREP='header-regression|german|catalogues|accessibility|settings'`:
+    bootstrap 18, PostgreSQL 67, HTTP 122 and 65 browser tests passed (one screenshot
+    capture skipped). This is not full browser verification; `pnpm verify`,
+    `pnpm test:compose` and `pnpm test:restore` were not run.
+
+### Source Sans 3 as the UI font and layout-test baseline
+
+- **Font.** The interface uses Source Sans 3 (Adobe, OFL-1.1), self-hosted from
+  `@fontsource-variable/source-sans-3` 5.3.2. The version is pinned in the catalog. It was
+  published 2026-12-06T13:27Z, about 82 h before adoption, so it clears the 72 h
+  `minimumReleaseAge`. `apps/web/src/app/styles/base.css` declares one upright
+  variable `@font-face` (weights 200–900, `font-display: swap`) per subset, with the
+  package's `unicode-range` copied verbatim. The bundler copies the files to
+  `/_next/static/media/`. They are same-origin, so the existing CSP `font-src 'self'`
+  covers them and no CDN or remote request is involved. `next/font` was not used because
+  it renames the family, and the shared token must say `Source Sans 3`.
+- **Subsets.** latin (28 KB), latin-ext (60 KB), cyrillic (18 KB), cyrillic-ext (11 KB)
+  and greek (14 KB). Browsers download a subset only for pages containing its
+  characters: English and German load latin only, and en-XA adds latin-ext. Cyrillic
+  covers the planned Serbian and Ukrainian. Greek was added as another European
+  language. Vietnamese, greek-ext and the italic files are not bundled.
+- **Glyph coverage** was checked with fontkit against the woff2 files, character by
+  character, for English, German (including ẞ), French, Dutch, Spanish, Italian,
+  Portuguese, Danish, Norwegian, Swedish, Icelandic, Faroese, Polish, Czech, Slovak,
+  Hungarian, Romanian, Croatian, Slovenian, Lithuanian, Latvian, Estonian, Maltese,
+  Turkish, Welsh, Russian, Ukrainian, Serbian, Bulgarian, Belarusian, Macedonian and
+  Greek. All passed. Not in the font: `⟦ ⟧` (en-XA brackets), `≤ ≥` and `← →`. These
+  fall back to a system font; the catalogues do not use the symbols.
+- **Tokens.** `font.sans` starts with `'Source Sans 3'`, followed by the previous system
+  stack as fallback. `font.numericVariant` is now `['lining-nums', 'tabular-nums']`
+  (`--font-numeric: lining-nums tabular-nums`). Source Sans 3 already defaults to
+  lining, tabular digits (all ten digits 472 units wide); the token pins them for
+  fallbacks and Android. The diary row's literal `tabular-nums` now uses the token.
+- **Base size.** The x-height is 0.478 em, versus Segoe UI 0.500 and Arial 0.519. At
+  16/14 px the lowercase letters were 7.6/6.7 px, noticeably smaller than before on
+  phones. `body` went from 16/24 to 17/24 and `bodySm` from 14/20 to 15/20, giving
+  8.1/7.2 px x-heights, about what Segoe UI gave at 16/14 px. Line heights, caption,
+  headings and the 16 px root size are unchanged. Over the catalogue text the font is
+  11–13 % narrower than Segoe UI or Arial: 0.397/0.406 em per character (en/de), against
+  0.441/0.451 for Segoe UI and 0.4465/0.457 for Arial. The larger body text therefore
+  still needs less width than before.
+- **Layout tests.** `fontsReady()` (`test/browser/support/ui.ts`) loads the Source Sans 3
+  subsets for the page text, awaits `document.fonts.ready`, and fails if the font did not
+  load. It runs before every measurement in header-regression (after sign-in and after
+  setting the custom range), before the shell phone-banner measurement, and in
+  `layoutFaults` (the en, de and en-XA reflow walks). The letter-spacing stress moved
+  into `stressShellText()` / `SHELL_TEXT_STRESS`.
+- **Calibration** was done once on Source Sans 3 with the final type scale, using Windows
+  Chromium and a temporary probe (since removed). Banner heights in px:
+
+  | Stress | Range   | en 390 | en 320 | de 390 | de 320 | en-XA 390 | en-XA 320 |
+  | ------ | ------- | -----: | -----: | -----: | -----: | --------: | --------: |
+  | 0.20em | default |    107 |    101 |    107 |    101 |       107 |       101 |
+  | 0.20em | custom  |    107 |    101 |    107 |    101 |       107 |       101 |
+  | 0.25em | custom  |    107 |    101 |    107 |    101 |       107 |       101 |
+  | 0.30em | custom  |    107 |      — |    107 |      — |       127 |       115 |
+
+  The first stress with less than 10 px of headroom under 120 px (above 110 px) was
+  0.29em for en-XA custom at 390 px and 0.28em at 320 px. For de custom it was 0.36em; en
+  stayed at or below 110 px up to 0.45em.
+  - `base` is 0.15em → **0.20em**. The narrower font needs about 0.05em more spacing to
+    reach the same widths as the old 0.15em on Arial-class metrics.
+  - `wide` (390 px custom range) stays at **0.25em**. That is the strongest round value
+    with at least 10 px of headroom everywhere: 107 px at 390 and 101 px at 320 in en, de
+    and en-XA, so 13 and 19 px of headroom.
+  - Every 120 px limit is unchanged.
+
+- **Licence.** `THIRD_PARTY_NOTICES.md` (new, linked from the README) records the font,
+  its embedded copyright (“© 2023 Adobe, with Reserved Font Name ‘Source’”), the package
+  and shipped files, and the full OFL-1.1 text. The web image copies it next to the
+  server (`infra/docker/Dockerfile`), because the image redistributes the font files.
+- **Docs.** `docs/design-system.md` has a new "Font" section: the decision, delivery,
+  subsets, how to add a subset, the size note, the test calibration, and Source Serif 4
+  as a possible future report font (not added). Principle 5, the token table and the
+  Android notes were updated. `docs/i18n/adding-a-language.md` gained a font-coverage
+  step.
+- Verification (2026-12-10, Windows, Docker Desktop, production build):
+  - `pnpm build && pnpm check:bundle`: clean, 33 files and 22 markers checked. Exactly
+    the five subset files were emitted to `.next/static/media`.
+  - `pnpm test:integration` with
+    `OWNHEALTH_BROWSER_GREP='header-regression|shell\.spec|accessibility\.spec|german\.spec'`
+    passed bootstrap 18, PostgreSQL 67 and HTTP 120. All 37 browser tests passed:
+    accessibility 17, german 4, header-regression 9, shell 7.
+  - `pnpm check` passed: generation, lint, formatting, type checking, boundaries, 22
+    root tests and 500 package/web unit tests (contracts 39, domain 162,
+    design-tokens 107, i18n 38, web 154).
+  - Not run: the full browser suite, `pnpm verify`, `pnpm test:compose` (including the
+    Dockerfile `COPY` of the notices) and `pnpm test:restore`. There was no Linux run.
+
+### PR #5 custom-range phone trigger follow-up
+
+- At 390 px, after applying `2025-09-10` through `2026-09-09`, Windows Chromium with
+  the existing 0.15em letter-spacing stress measured a 115 px banner in English, German
+  and en-XA. Each date label used two 20 px lines in a 58 px trigger.
+- Increasing the diagnostic spacing to 0.25em reproduced the reported 135 px en-XA
+  banner locally: the date label wrapped to three lines (60 px), making the trigger
+  78 px high. English and German stayed at 115 px. This is a local width-stress
+  reproduction, not a Linux measurement.
+- The range prefix was already visually hidden. Instead of hiding any more text or
+  reducing readability, extend the compact trigger padding and gaps from the narrowest
+  phones to all phone widths below 640 px. Font sizes and the minimum touch target
+  are unchanged. No pseudo-locale-specific height exception is needed.
+- After this change, the custom-range banner measured 107 px at 390 px in all three
+  languages under both 0.15em and 0.25em spacing. At 320 px it remains 101 px and at
+  1280 px it remains 64 px under the original stress.
+- The existing regression test retains every 120 px assertion and now also checks the
+  stronger stress at 390 px, including that the full visible date text remains in the
+  accessible name located by its localised range prefix.
+- Verification (2026-12-09, Windows, Node 26.14.0, Docker Desktop, production build):
+  the complete header-regression, shell and accessibility specs passed (33 browser tests).
+  The same filtered integration run passed bootstrap 18, PostgreSQL 67 and HTTP 120.
+  This is not full browser verification or a Linux verification.
+- `pnpm check` passed: generation, lint, formatting, type checking, boundaries, 22 root
+  tests and 500 package/web unit tests.
+
+### PR #5 sticky header and date-panel follow-up
+
+- CI run 48202370549 recorded a 155 px phone banner in the shell assertion.
+  The en-XA 320 px walk's pending Apply range click was intercepted 331 times by the
+  bottom navigation. The German catalogue and cookie tests' overview-link clicks were
+  intercepted 59 and 60 times respectively by the sticky top bar. The desktop failure
+  screenshots show the bar filling the visible 720 px viewport; the trace did not record
+  its exact total height. The en-XA trace did not record an exact banner height either.
+- Move the account identity out of the sticky header: on desktop it wraps in normal flow,
+  while on smaller screens it remains available to assistive technology. On phones the
+  date range and zone chip share a row, with the zone name as the only shortened text.
+  The narrowest phones visually hide the brand and use compact controls to keep the bar
+  small without cutting off control labels.
+- The date panel has a scrollable viewport limit, and document scroll padding reserves
+  space for the sticky header and bottom navigation. Header regression tests exercise
+  long synthetic account text, wide-text stress, a custom range and ordinary link clicks
+  after scroll positioning at phone, 320 px and 1280 px in English, German and en-XA.
+- Windows/Node 26.14.0, Chromium, long synthetic account and 0.15em shell letter spacing:
+
+  | Viewport   | English before / after | German before / after |
+  | ---------- | ---------------------- | --------------------- |
+  | 390 × 844  | 155 / 115 px           | 155 / 115 px          |
+  | 320 × 720  | 155 / 101 px           | 183 / 101 px          |
+  | 1280 × 720 | 425 / 64 px            | 3905 / 64 px          |
+
+  With the same stress en-XA measured 115, 101 and 64 px after the fix. The custom
+  range in the regression test gave the same heights.
+
+- Verification (2026-12-09, Windows, Docker Desktop, production build): the complete
+  shell, accessibility, catalogue and German specs plus the header regression spec passed
+  (40 browser tests). The same filtered integration run passed bootstrap 18, PostgreSQL
+  67 and HTTP 120. It is not full browser verification.
+- `pnpm check` passed: generation, lint, formatting, type checking, boundaries and unit tests.
+- Updated stressed 320 px empty-dashboard screenshots are under
+  `apps/web/screenshots/header-20261209/en-xa-stress-320/` (git-ignored):
+  `top-bar.png` and `bottom-nav.png`.
+
+### PR #5 German browser timeout investigation
+
+- The two failed CI traces from run 48193420297 show the same cause: the German
+  overview link "Blutdruck anzeigen" resolved and was visible, enabled and stable, but
+  the sticky top bar intercepted its click point. Playwright attempted it 59 times
+  until the 30-second test timeout; no click or tracker navigation completed.
+- The recorded aborted requests had already ended before the click attempts; the only
+  console messages in these page traces were warnings about the unrecognized
+  `browsing-topics` Permissions-Policy feature.
+- With the tests unchanged, Windows/Node 26.14.0, the production build and Chromium
+  CDP CPU throttling at 4x, 20 repetitions of each test passed (40/40). Bootstrap 18,
+  PostgreSQL 67 and HTTP 120 also passed. This did not reproduce the Linux failure.
+- The proposed test-side geometry workaround was not implemented; the product layout
+  and scroll-padding fix above addresses the obstruction without forcing clicks.
+
+### PR #5 320 px reflow follow-up
+
+- The en-XA reflow walk applies 0.15em of extra letter spacing to the top-bar context
+  and bottom-nav labels at each state. Against the previous CSS, the 320 px walk failed
+  on Windows with the chip/icon and a navigation label outside the viewport and
+  document scrolling. It also checks that the icon does not shrink or leave the chip
+  and that navigation labels stay inside their items.
+- The range text wraps rather than being clipped, while the zone name remains the only
+  truncation exemption. Navigation labels wrap within their items and the bar grows to
+  fit them. The subsequent sticky-header fix keeps the range and zone on the same row.
+- Verification (2026-12-09, Windows, Node 26.14.0, Docker Desktop, production build):
+  - The stressed en-XA phone and 320 px walks passed, after an intermediate run exposed
+    and led to fixes for a clipped date range and vertically overflowing labels.
+  - The English and German 320 px axe/reflow walks passed in both themes (4 tests).
+  - Each focused integration run also passed bootstrap 18, PostgreSQL 67 and HTTP 120.
+    These focused runs are not full browser verification.
+  - A Chromium probe using the actual CSS at a constrained chip width confirmed a full
+    16 px icon inside the chip and an ellipsized, shortened long zone name.
+  - `pnpm check` passed: all six fast checks, including 22 root tests and 500
+    package/web unit tests.
+  - Stressed 320 px empty-dashboard screenshots are under
+    `apps/web/screenshots/ci-reflow-20261209/en-xa-stress-320/` (git-ignored):
+    `top-bar.png` and `bottom-nav.png`.
+
+### Milestone 2d checkpoint 2d.8: German review, language walks and final gates (ADR 0012)
+
+Milestone 2d is finished: every web UI string is in the catalogues, and English and
+German are shipped.
+
+- German catalogue reviewed against `packages/i18n/glossary/de.md`, which was extended:
+  - "du" only where the user is addressed;
+  - otherwise neutral wording ("Bitte … eingeben", "Die Eingaben bleiben erhalten");
+  - "Messwert" replaces "Messung";
+  - "Eintrag/Einträge" counts scalar entries;
+  - "Übersicht" names the dashboard;
+  - "das bedeutet nicht, dass … leer ist" for failed loads;
+  - one "Wird wiederholt…" for retries.
+- The row actions read "Bearbeiten (Messwert …)" and "Löschen (Messwert …)". The
+  visually hidden part is positioned, so Chromium inserted a space before it, and the
+  accessible name was "Löschen : Messwert …". Parentheses read correctly with that
+  space.
+- Items open for review:
+  - `common.decimalFormat` ("deiner Sprache");
+  - the first person in `settings.conflict.apply`/`yours` next to "du";
+  - `sexPreferNotToSay`;
+  - literal numbers inside messages.
+- Numeric input ignores leading and trailing whitespace (decimals, counts, durations,
+  blood pressure and the Settings height fields). A space inside a number ("72 ,5",
+  "1 0") is still rejected. Unit tests in `locale-decimal.test.ts`,
+  `scalar-adapter.test.ts` and `diary-machine.test.ts` cover both.
+- Bug fixed: Settings rewrote or deleted the locale cookie after every successful
+  save. A default-language account that picked German on the login page therefore
+  lost German after saving units or the zone. The cookie is now written only when the
+  saved language choice changes (as ADR 0012 already said). New German browser test:
+  "saving units or the zone keeps German picked on the login page of an English
+  browser".
+- Bug fixed at this checkpoint: in long languages the phone header could shrink the
+  date range together with the zone name. The later sticky-header fix lets the range
+  wrap while continuing to shorten only the zone name.
+- Browser tests (Playwright runs with `OWNHEALTH_TEST_LOCALES=1` for `en-XA`):
+  - The full state walk (`test/browser/support/walk.ts`) runs in English and German in
+    both themes at desktop, phone and 320 px, with axe on every state. Expected texts
+    come from the catalogue of the language under test (`support/i18n.ts`).
+  - `en-XA` runs the walk at phone width and 320 px in the light theme. It checks
+    reflow, no horizontal scroll and no truncated text. The zone name is exempt,
+    because the shell design shortens it with an ellipsis.
+  - `catalogues.spec.ts` renders the login page and the empty dashboard in every
+    catalogue in `packages/i18n/catalogues`. A new language is covered without
+    editing a test.
+  - `language-screenshots.spec.ts` (only with `OWNHEALTH_SCREENSHOTS`) saves the walk
+    as PNGs for manual review, not as pixel baselines:
+    - German at desktop and phone in both themes;
+    - `en-XA` at phone width and 320 px.
+
+    Captured under `apps/web/screenshots/milestone-2d/languages/` (git-ignored): six
+    runs of 81 pages.
+- Observations for review in the `en-XA` screenshots, not failures:
+  - at 320 px the zone chip shortens to its first characters;
+  - "Add reading" wraps to two lines in the bottom navigation.
+- Known intermittent: the forced-colours focus check at phone width (the Tracker
+  select was not focused after Shift+Tab, Tab). It was seen once in 2d.7 and passed on
+  rerun. The German weight test race (a late wait after a reload) was fixed in the
+  PR #5 follow-up below.
+- Verification for 2d.8 (2026-12-08, Windows, Docker Desktop; run one after another
+  with `OWNHEALTH_BROWSER_GREP`, `OWNHEALTH_BROWSER_REPEAT` and `OWNHEALTH_SCREENSHOTS`
+  unset; no commit):
+  - `pnpm check` passed: 22 root checks; unit tests: design tokens 107, contracts 39,
+    domain 162, i18n 38, web 154.
+  - `pnpm verify` passed:
+    - the same checks and unit tests;
+    - the build;
+    - the bundle check (28 files, 22 markers);
+    - no schema drift;
+    - bootstrap 18, PostgreSQL 67, HTTP 120;
+    - browser 105 passed and 11 skipped (screenshot captures without
+      `OWNHEALTH_SCREENSHOTS`), with no retries needed, in 20.3 minutes.
+  - `pnpm test:compose`: 51 of 51 checks passed. These include the German login page
+    from the built image and the web container not enabling the test locales.
+  - `pnpm test:restore`: the drill passed all 12 stages, including its intentional
+    negative probes. No smoke or drill containers, volumes, networks or images were
+    left behind.
+
+### PR #5 browser timeout follow-up
+
+- After the next CI run reached the 30-minute job limit, the verification job timeout
+  was raised to 60 minutes and the SHA-pinned browser artifact upload changed to
+  `always()`. Upload after cancellation is best-effort: a hard job timeout can still
+  prevent a later step from running. CI also uses Playwright's GitHub reporter alongside
+  the list reporter, so failure details are emitted as annotations when a test ends.
+- Environment comparison for the three failures in that run:
+  - Local Windows used Node 26.12.0 (ICU 78.3); CI used Ubuntu 24.04 and Node 24.22.3.
+    Runtime/ICU differences and runner speed or scheduling could affect locale-dependent
+    output or timing. The two 30.0-second failures match Playwright's default test
+    timeout, but the log does not identify what was waiting.
+  - The UI uses system fonts. Windows has Segoe UI and Arial; CI had Liberation and
+    additional fonts installed by Playwright. Different font metrics and rendering could
+    affect 320 px reflow, though the log does not establish that the 34.6-second failure
+    was an overflow or identify its cause.
+  - Both environments used Playwright 1.65.1 and Chromium/headless shell revision 1255,
+    version 159.0.8154.6; the binaries were Windows and Linux builds, respectively.
+    Thus no browser revision mismatch was found.
+- A synthetic failing Playwright test confirmed that the CI configuration emits an
+  annotation containing assertion details before a subsequent test runs. The three
+  affected tests were not changed or rerun for this follow-up.
+- `pnpm check` passed on Windows with Node 26.12.0: all six fast checks, including 22
+  root tests and 500 package/web unit tests. The updated workflow has not yet run in CI.
+- Audited the German weight test and its called helpers (`signInGerman`,
+  `newIsolatedContext`, `applySettingsTimeZone`, the account helpers and console
+  fixture). The only `waitForResponse`/`waitForRequest`/`waitForURL`/`waitForFunction`
+  was `german.spec.ts:182` (before this change): it was registered **before** the
+  reload at line 185, not after. No late-registered wait was found. The CI log only
+  identifies the 120-second timeout and context cleanup, so the exact stalled
+  operation cannot be established without the missing trace.
+- Replaced that response-header event with an assertion that the German weight
+  overview link is visible. The overview loads only after the diary has applied its
+  tracker directory; receiving response headers alone does not establish that the
+  chooser is ready.
+- `OWNHEALTH_BROWSER_REPEAT` passes a positive safe integer to Playwright's
+  `--repeat-each` through the integration runner. Like `OWNHEALTH_BROWSER_GREP`, a set
+  value (including empty) prints a partial-verification warning and is refused by
+  `pnpm verify`. Invalid repeat counts fail before any resources start.
+- The earlier follow-up added a CI upload of `apps/web/test-results`, including retained
+  Playwright traces, with seven-day retention and a release-labelled commit-SHA pin.
+- Verification (2026-12-08, Windows, existing current production build):
+  - `OWNHEALTH_BROWSER_GREP='German weight entry, strict decimal comma, settings and exact unit conversion$'`
+    and `OWNHEALTH_BROWSER_REPEAT=20`, through `pnpm test:integration`: **20/20 browser
+    repetitions passed**, no retries (2.5 minutes; individual tests 5.1–5.9 seconds).
+    Bootstrap 18, PostgreSQL 67 and HTTP 120 also passed; throwaway resources were removed.
+    An initial grep with a leading `^` selected no tests because Playwright matches
+    the file-qualified title; that run failed and is not counted as verification.
+  - `pnpm check` passed: lint, formatting, typecheck, boundaries, 22 root checks and
+    unit suites (design tokens 107, contracts 39, domain 158, i18n 38, web 152).
+  - Full browser, Compose and restore gates were not run for this follow-up.
+    No commit was made.
+
+### Milestone 2d checkpoints 6–7: diary, settings and error messages (ADR 0012)
+
+- 2d.6: the diary reads from the catalogues: entry forms and the reconciliation
+  details, the scalar and blood-pressure adapters, entry summaries, history and its
+  rows, recent readings, the tracker-status and diary notices, validation and the
+  bounds confirmations. `diary-messages.ts` is deleted.
+  - Numeric inputs (weight and custom numeric trackers) parse with
+    `parseLocalizedDecimal` and the language's decimal separator; edit forms prefill
+    in the language's format; the API always receives the canonical dot. Every
+    separator failure shows the generic `common.decimalFormat` message.
+  - Numeric input with surrounding spaces was rejected here, like counts and
+    durations; 2d.8 replaces this by trimming (see the 2d.8 entry).
+- 2d.7: the Settings page reads from the catalogues: the units, language, time-zone
+  and profile forms, the conflict panel, the clear and unusual-height confirmations,
+  and the failure states. The profile height (cm, and inches) uses the same strict
+  localised parsing and prefill; displayed heights use the exact decimal formatter.
+  Invalid feet or inches now show a catalogue message instead of the domain's English
+  `TypeError` text.
+- API problems map to `errors.<code>` through one mapper (`problemKey`, `ui-message.ts`);
+  a code the client does not know maps to `errors.unknown`. The raw-message fallbacks
+  and `isSessionExpiredMessage` are removed; client state keeps message descriptors
+  (key, values, session-expired flag) and components translate them when rendering.
+  `server/i18n/problem-messages.test.ts` renders every `ProblemCode` in English and
+  German without the server's text.
+- Behaviour changes, all deliberate:
+  - the blood-pressure summary in the edit conflict text now includes the pulse;
+  - a failed initial Settings load shows the Settings load-failed message;
+  - a Settings save failing with any other problem code shows that code's message
+    (previously the generic request-failed text).
+- The literal-text baseline is empty and deleted (`literal-ui-string-baseline.json`,
+  `scripts/literal-ui-baseline.mjs`, `pnpm lint:literal-baseline`). The rule has no
+  baseline option and is an error for every file ESLint lints (all `.ts`, `.tsx`,
+  `.js` and `.mjs` files in the repository, tests included), with no exemptions.
+- Browser tests fail on any console error, uncaught page error or hydration warning
+  (`test/browser/support/fixtures.ts`, applied to every context a test opens). The
+  allow-list has one entry: Chromium's "Failed to load resource" lines for the non-2xx
+  and aborted requests that tests provoke on purpose.
+- `german.spec.ts` adds a German weight flow: "72.5" is rejected with the German
+  separator message and nothing is stored; "72,5" is stored as `72.5`; History is
+  German and the edit form prefills "72,5"; Settings (German, axe) switches to lb
+  (159,8 lb on the overview and in the entry hint) and back to kg (72,5) with the
+  stored value unchanged; the profile height rejects "180.5" and stores "180,5" as
+  `180.5`, prefilled as "180,5" after a reload.
+- The non-blocking duplicate tracker-name warning (decision 8) moves to milestone 3:
+  no web screen names or renames trackers yet.
+- `htmlLimitedBots` is recorded in ADR 0012.
+- Catalogue payload: every page serialises the complete catalogue of its language
+  (464 keys). Minified JSON: English 27,676 bytes (8,496 gzip, 7,343 brotli), German
+  31,786 bytes (9,536 gzip, 8,747 brotli).
+- The console guard found one real bug, fixed: the Settings height prefill formatted
+  the converted inches ("7.0") with the canonical-decimal formatter, which throws, so
+  the page failed to render; inches now use the fixed-point formatter. Two tests were
+  updated to the new design without weakening them: the lost-create retry asserts the
+  catalogue text for `forbidden_origin` and that the server's text is absent; the
+  profile-privacy test checks that `/history` does not serialise the `initialProfile`
+  prop (with `/settings` as the positive control), because every page now carries the
+  catalogue, including the profile messages.
+- Verification (not the full gates): `pnpm check` passed (root 20, design tokens 107,
+  contracts 39, domain 158, i18n 38, web 152); `pnpm build` passed;
+  `pnpm test:integration` with `OWNHEALTH_BROWSER_GREP` unset passed: bootstrap 18,
+  database 67, HTTP 120, browser 92 passed and 5 skipped. One earlier full run had an
+  intermittent failure in the forced-colours focus check at phone width (the Tracker
+  select was not focused after Shift+Tab, Tab); it passed when rerun alone and in the
+  following full run.
+
+### Milestone 2d checkpoints 4–5: shell, dashboard and built-in names (ADR 0012)
+
+- 2d.4: the shell, navigation, skip link, theme select, login page and form, not-found
+  page, date-range selector, `StatePanel` uses, `ConfirmDialog` texts (boundary,
+  discard, delete), setup, settings-unavailable and expired-session states read from
+  the catalogues. German uses du and neutral wording (glossary).
+- 2d.5: the tracker overview and detail, the blood-pressure dashboard, KPI cards,
+  charts, legends, tooltips, the accessible data tables and recent readings read from
+  the catalogues. Hand-made plurals and string concatenation in these files are
+  replaced by ICU messages; all date, number and duration formatting takes the
+  explicit UI locale and the Settings time zone (`useFormatters`, `create-formatters.ts`).
+  Values stay exact: decimals are formatted from strings with the locale separator.
+- Built-in tracker names come from `trackers.<registry key>.name`. Migration
+  `20261215000000_builtin_tracker_names` makes `trackers.name` nullable with a check
+  that keeps it required for custom trackers, resets built-in trackers still named with
+  their English default to `NULL` (version bumped), and provisions new blood-pressure
+  trackers without a name. Contracts and OpenAPI return `name: null`; the UI resolves
+  the display name with `trackerDisplayName`. No hard-coded built-in names remain.
+- Migration review (`20261215000000_builtin_tracker_names`):
+  - `CREATE OR REPLACE` keeps the function's signature, owner and grants.
+  - The length check passes for `NULL`.
+  - Mutation receipts hold no names, so a replay cannot restore an English name.
+  - No index or uniqueness constraint depends on the name.
+  - A rename to exactly the English default is indistinguishable and is reset (this is
+    documented in the migration).
+  - Fixed: the overflow guard was off by one (`version < 2147483646`). It is now
+    `< 2147483647`, so a tracker at version 2147483646 is reset to 2147483647 and only
+    a tracker already at the INTEGER maximum keeps its name. Both boundaries are tested
+    in `schema.test.ts`.
+  - Added: an HTTP test that a custom tracker with `name: null` is refused on create and
+    on update and is left unchanged.
+- The entry chooser, entry sheet titles, reading and entry rows, and the scalar form
+  labels and bounds were extracted where they show tracker names, units or dates.
+- Interim English at 2d.5 (extracted since, see 2d.6–2d.7): `DIARY_MESSAGES` and the kind-adapter
+  messages, `entrySummary`, the history and recent-readings error messages, the rest
+  of `history-view.tsx`, the entry-form reconciliation details, the scalar-form
+  precision and weight hints, the tracker-status error and `diary-notice` messages,
+  and the Settings page.
+- Literal-text baseline at 2d.5: 145 texts in 5 files (was 387 in 33; empty and deleted at 2d.7). Every touched file went
+  down; the remaining files are `entry-form.tsx` (50, was 54), `history-view.tsx`
+  (20, was 21), `scalar-form.tsx` (5, was 12), `settings-page.tsx` (68) and
+  `settings/page.tsx` (2).
+- Playwright contexts are pinned to `en-US` (config and `newIsolatedContext`), so the
+  existing tests keep asserting English. `test/browser/german.spec.ts` covers the German
+  login page (with the mapped `invalid_credentials` error, axe and 320 px reflow) and
+  the German shell, overview and blood-pressure dashboard (built-in name, decimal
+  comma, KPI plurals, legend, data table, axe) and the German delete confirmation in
+  History.
+- Page titles are localised in `generateMetadata`; `next.config.ts` sets
+  `htmlLimitedBots: /.*/` so the title is blocking metadata in `<head>` instead of
+  being streamed into `<body>`, where axe saw it missing during a client range change.
+- `formatLocalDateSpan` replaces U+2009 with a plain space: Node 26 (ICU 78.3) puts
+  thin spaces around the range dash and Chromium does not, which caused a hydration
+  text mismatch (React #418) on every page with the range. This predates 2d; it was
+  found by the German browser test.
+- Test changes: `pages.test.ts` checks rendered markup markers (`signed-in-email`,
+  `current-password`) with positive controls instead of English strings, because
+  every page now serialises the catalogue. `diary.spec.ts` expects the grouped count
+  `1,001` and the localised table date `Oct 25, 2026` (was `1001` and `2026-10-25`).
+- Verification (affected selection, not the full gates):
+  `pnpm check` passed (root 23, design tokens 107, contracts 39, domain 158, i18n 38,
+  web 128). `pnpm test:integration` with `OWNHEALTH_BROWSER_GREP` set to
+  the german, dashboard, aggregation, diary, trackers, shell, auth, history,
+  time-zones, settings and accessibility specs: bootstrap 18, database 67, HTTP 119,
+  browser 90 passed, 1 skipped, 1 failed (the German History delete locator, a test
+  fix); the German spec then passed alone (2 of 2). After the migration review,
+  `pnpm check` passed again with the same counts, and the same selection was rerun after
+  `pnpm build`: seeded upgrade verified, bootstrap 18, database 67, HTTP 120,
+  browser 91 passed and 3 skipped (the opt-in screenshot captures), 0 failed.
+  Full gates follow at 2d.8.
+
+### Milestone 2d checkpoints 1–3: localisation foundation (ADR 0012)
+
+Implemented without string extraction. Most UI text is still English literals.
+
+- `packages/i18n` (platform-neutral) holds the English and German ICU catalogues
+  (`catalogues/<tag>.json`) and the German glossary (du, neutral wording). The package
+  provides:
+  - validation, with a registry built only from the catalogue files;
+  - `Accept-Language` parsing and negotiation;
+  - the resolution chain;
+  - the pseudo-locale `en-XA` and the plural test locale `ru-x-test`;
+  - generated key types used by use-intl.
+- Catalogue keys exist for the language controls, every problem code, the five built-in
+  trackers and the units.
+- At start-up, an invalid non-English catalogue is skipped and logged
+  (`i18n.catalogue.skipped`). An invalid English catalogue stops the server
+  (`i18n.catalogue.fatal`, `instrumentation.ts`).
+  - The test locales are enabled only by `OWNHEALTH_TEST_LOCALES=1`.
+  - Any other value, or the flag in the container image build, is refused by
+    `next.config.ts` and again at start-up.
+- `packages/domain` adds strict localised decimal parsing (only the language's decimal
+  separator, no grouping) and exact localised display. It also adds `durationParts`,
+  and `decimalPluralCategory` for exact plural selection. Forms do not use them yet
+  (2d.5).
+- Settings schema version 2 (migration `20261208000000_settings_locale`) adds `locale`
+  and `localeSource` (`default`, `inferred`, `user`).
+  - Sign-in infers the language once, while the source is `default`, in the same
+    atomic update as the units.
+  - `PATCH /api/v1/settings` with `schemaVersion: 2` accepts `changes.locale` (must have
+    a catalogue, otherwise `400 unsupported_locale`) or `changes.localeSource: 'default'`
+    for "browser language".
+  - The OpenAPI document is regenerated.
+- The locale is resolved per request: the account choice, then the `ownhealth-locale`
+  cookie, then the inferred account language, then `Accept-Language`, then English. The
+  root layout renders `<html lang dir="ltr">` and provides the messages and the Settings
+  time zone to use-intl.
+- The language controls:
+  - The login page has a language picker below the sign-in card. It writes the
+    cookie.
+  - Settings ("Display and units") has a language field with its source hint. Saving
+    writes or deletes the cookie and refreshes the page.
+  - The login response sets the cookie when the account language was chosen by the
+    user.
+- Checks:
+  - every key in every locale, with no extra or unused keys;
+  - placeholder, selector and tag parity;
+  - ICU syntax;
+  - the exact CLDR plural categories per language, including `ru` and `pl`;
+  - no shipped tag in source;
+  - a catalogue-only language added from a temporary directory;
+  - the plural test locale through use-intl, with counts 0, 1, 2, 5, 11, 21, 22, 25,
+    111 and fractions;
+  - ESLint `ownhealth/no-literal-ui-string`, with a shrinking per-file baseline
+    (33 files, 387 texts);
+  - a test that no Compose file or Dockerfile sets `OWNHEALTH_TEST_LOCALES`.
+  - The Compose smoke suite renders the login page from the built image in German
+    (`lang="de"`, "Sprache") and in English with the cookie.
+- Docs:
+  - [ADR 0012](adr/0012-localisation.md), with use-intl and the trigger for switching to
+    next-intl;
+  - amendments to ADRs 0009, 0011 and 0022;
+  - SPEC §17.3, §17.4 and §17.7;
+  - design-system copy guidelines;
+  - [adding a language](i18n/adding-a-language.md).
+- 2d.4–2d.8 are described above; milestone 2d is finished.
+- Verification (2026-12-08, Windows, Node 26.12, Docker Desktop; no commit):
+  - `pnpm check` passed. It ran lint, formatting, typecheck and boundaries, then 23 root
+    `node --test` checks and 461 unit tests: 107 design tokens, 39 contracts,
+    150 domain, 38 i18n and 127 web.
+  - `pnpm build` passed without warnings. `pnpm check:bundle` passed (26 files, 22 markers).
+  - `pnpm test:integration` passed:
+    - the seeded upgrade with the new migration, a no-op redeploy and no drift;
+    - 18 bootstrap, 64 PostgreSQL database and 119 HTTP tests;
+    - 89 browser tests, with 5 screenshot captures skipped because no
+      `OWNHEALTH_SCREENSHOTS` was set.
+      The first run failed one database test: the list of applied migrations lacked the
+      new migration. The list was updated.
+  - Manual check: `next start` exits with code 1 on an invalid English catalogue
+    (`i18n.catalogue.fatal`) and on `OWNHEALTH_TEST_LOCALES=2`.
+  - `pnpm test:compose` (2026-12-08, `OWNHEALTH_BROWSER_GREP` unset): 51 of 51 checks
+    passed. These include the German login page from the built image (`lang="de"`,
+    "Sprache"), the device cookie overriding the browser language, and the web
+    container not enabling the test locales.
+  - `pnpm test:restore`, run after it: the restore drill passed all 12 stages,
+    including its intentional negative probes. The runner reports no numerical test
+    count. No Compose or restore-drill containers, volumes, networks or images were
+    left behind.
+  - Not run: `pnpm verify` with screenshots. No German browser flows or axe runs in
+    German exist yet (2d.8).
 
 ### Milestone 2c checkpoint 5: time-zone semantics (ADR 0011 option B)
 
@@ -686,6 +1409,10 @@ the new milestone folder.
 For focused browser runs through `pnpm test:integration`, the optional
 `OWNHEALTH_BROWSER_GREP` regular expression selects browser test titles; database and
 HTTP suites still run in full. Leaving it unset runs every browser test.
+`OWNHEALTH_BROWSER_REPEAT` is an optional positive safe integer mapped to Playwright's
+`--repeat-each` (for example, `20` with a focused grep to check a race).
+Unset both overrides before final verification; `pnpm verify` refuses either one,
+including an empty value.
 Compose and restore remain scheduled after checkpoint 4 and were not run here.
 No commit or deployment was performed.
 
@@ -780,7 +1507,7 @@ verification gates.
 
 ### Open decisions (SPEC §17.7)
 
-- German form of address: du or Sie.
+- German form of address: decided as du, with neutral wording (ADR 0012).
 - Mood scale labels and aggregation.
 - Allocation of cigarette period counts to days.
 - Lab files in the database or on a volume, the OCR engine, and whether lab data syncs to
@@ -789,6 +1516,8 @@ verification gates.
 
 ## Follow-ups
 
+- Localisation: a regional or 24-hour format setting (dates, times and numbers follow the language only; tags are language-only).
+- Localisation: Android catalogue conversion is left to the Android ADR; right-to-left languages are out of scope (new CSS uses logical properties).
 - Overview sparklines: decide whether to use bounded buckets over the selected range.
 - Exercise the 1,001-entry daily chart in one browser test with real entries instead of the response fixture.
 - The accessible-table disclosure closes when the range changes; revisit that behavior.
@@ -799,6 +1528,7 @@ verification gates.
 
 ## Known limitations of what is implemented
 
+- Measurements, time-zone names and user-entered tracker names are shown as stored and are not translated. Date and number formats follow the language only (no regional or 24-hour setting).
 - A page request with an invalid session cookie is answered with status `200` and an
   in-response redirect, not an HTTP redirect (ADR 0004). No protected content is sent.
 - Session tokens are stored unhashed in the database (ADR 0003).
