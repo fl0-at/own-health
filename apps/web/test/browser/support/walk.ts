@@ -201,6 +201,9 @@ export async function walkEveryState(
   await choosePreset(page, 7, language);
   await expect(page.getByTestId('dashboard-error')).toBeVisible();
   await expect(page.getByTestId('recent-readings-error')).toBeVisible();
+  // The earlier states leave the page scrolled; the shorter failed page would otherwise
+  // keep the first error under the sticky header, where no reader would leave it.
+  await page.evaluate(() => window.scrollTo(0, 0));
   await visit('dashboard and recent readings failed');
   await goTo(page, 'history', language);
   await expect(page.getByTestId('history-error')).toContainText(text('history.unavailable'));

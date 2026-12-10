@@ -14,13 +14,13 @@ function ScalarFields() {
   const t = useTranslations();
   const fmt = useFormatters();
   const { settings } = useSettings();
-  const { form, draftTracker: tracker, formLocked, updateForm } = useDiary();
+  const { form, formLocale, draftTracker: tracker, formLocked, updateForm } = useDiary();
   if (!tracker || !('value' in form))
     throw new Error('Scalar form requires a scalar tracker draft.');
   const weight = tracker.builtinKey === 'weight';
   const name = trackerDisplayName(tracker, t);
-  const unit = tracker.unit ? unitLabel(tracker.unit, t) : null;
-  const parsed = parseLocalizedDecimal(form.value, fmt.locale);
+  const unit = tracker.unit ? unitLabel(tracker.unit, tracker, t) : null;
+  const parsed = parseLocalizedDecimal(form.value, formLocale);
   const field = (
     name: 'value' | 'hours' | 'minutes' | 'seconds',
     label: string,

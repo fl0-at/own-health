@@ -41,14 +41,17 @@ export interface KindMessages {
 
 /**
  * Kind conversion and validation, independent of React and transport. `locale` is the
- * UI language: decimals are typed and prefilled in its format, and the mutations
- * always carry canonical values.
+ * language the draft is written in (the UI language when it was typed or prefilled):
+ * decimals are typed and prefilled in its format, and the mutations always carry
+ * canonical values.
  */
 export interface KindAdapter<F extends DraftForm = DraftForm> {
   readonly kind: TrackerKind;
   readonly messages: KindMessages;
   emptyForm(): F;
   formForEntry(entry: GenericEntry, timeZone: string, locale: string): F;
+  /** Rewrites locale-formatted fields from `from` to `to`; omit when there are none. */
+  relocalizeForm?(form: F, from: string, to: string): F;
   isDirty(
     form: F,
     editing: GenericEntry | null,

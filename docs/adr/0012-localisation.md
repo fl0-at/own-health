@@ -139,11 +139,21 @@ The messages stay in the same ICU format, so a switch changes only the wiring.
   language's format. Leading and trailing whitespace is ignored in every numeric field
   (decimals, counts, durations and the height fields); a space inside a number
   ("72 ,5", "1 0") is still rejected.
+- A draft records the language it is written in. When the UI language changes, typed
+  decimals are rewritten into the new language's format with the same digits
+  (`relocalizeDecimalInput`: "72.5" becomes "72,5"), so the text shown, the format hint
+  and what is parsed always agree. Keeping the old language instead would reject a
+  correction typed in the new format and contradict the hint. Text that is not a
+  decimal in the old language is left as typed. An uncertain save is retried with its
+  retained envelope and never reparsed from the draft.
 - Display uses `formatExactDecimal`, which formats the integer part through
   `Intl.NumberFormat` on a `BigInt`. Stored values never pass through floats.
-  `decimalPluralCategory` selects plural forms from the exact displayed value.
+  `decimalPluralCategory` selects plural forms from the exact displayed value. The
+  `Intl` formatters and plural rules are cached per language and options.
 - Dates and times use `Intl` with the Settings time zone. Durations use
-  `durationParts` and catalogue messages. Unit labels come from `units.*`.
+  `durationParts` and catalogue messages. Unit labels come from `units.*` for units the
+  application defines (Settings units, blood pressure, built-in trackers); a custom
+  tracker's unit is shown exactly as the user typed it.
 
 ### API errors, tracker names, reports and exports
 

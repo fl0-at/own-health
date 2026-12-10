@@ -226,7 +226,11 @@ Focus is always visible: a 2 px `--color-focus-ring` outline with an offset, nev
   the trigger and the visible bottom navigation (or the viewport bottom), measured
   while it is open. On short phone screens (landscape) it uses the width instead:
   presets in one row and Apply beside the dates. Scroll padding leaves room for the
-  sticky bar and bottom bar.
+  sticky bar and bottom bar. The bottom bar's rendered height (it grows with long
+  labels, text spacing and the safe area) is measured by `BottomNav` with a
+  `ResizeObserver` and written through the CSSOM to `--bottom-nav-space`, which sets
+  the content's bottom padding and `scroll-padding-block-end`; `--bottom-nav-height`
+  is only its minimum and the fallback before the first measurement.
   The phone date-range trigger uses compact padding and gaps, without reducing its
   font size or touch target. Its prefix is visually hidden in every language; the
   full date text remains visible and part of the accessible name.

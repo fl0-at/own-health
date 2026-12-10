@@ -4,6 +4,7 @@ import {
   formatLocalDateTime,
   isOutsideInputBounds,
   parseLocalizedDecimal,
+  relocalizeDecimalInput,
 } from '@ownhealth/domain';
 
 import { BLOOD_PRESSURE_MESSAGES } from './blood-pressure-adapter';
@@ -136,6 +137,14 @@ export function createScalarAdapter(kind: ScalarKind): KindAdapter<ScalarFormVal
     },
     emptyForm,
     formForEntry,
+    ...(kind === 'numeric'
+      ? {
+          relocalizeForm: (form: ScalarFormValues, from: string, to: string) => ({
+            ...form,
+            value: relocalizeDecimalInput(form.value, from, to),
+          }),
+        }
+      : {}),
     isDirty: (form, editing, editingTime, timeZone, locale) => {
       if (!editing)
         return (

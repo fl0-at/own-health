@@ -157,8 +157,12 @@
   width: 100%;
   max-width: var(--content-max-width);
   margin: 0 auto;
+  /* --bottom-nav-space is the measured bar height, set by BottomNav. */
   padding: var(--space-4) var(--space-4)
-    calc(var(--bottom-nav-height) + var(--space-6) + env(safe-area-inset-bottom));
+    calc(
+      var(--bottom-nav-space, calc(var(--bottom-nav-height) + env(safe-area-inset-bottom))) +
+        var(--space-6)
+    );
 }
 
 .page-header {

@@ -108,6 +108,11 @@ export interface DiaryState {
   readonly dashboardRefreshVersion: number;
 
   readonly form: DraftForm;
+  /**
+   * The language the draft's text is written in. Every parse and prefill of the draft
+   * uses it; `relocalize` rewrites the text and moves it to a new UI language.
+   */
+  readonly formLocale: string;
   readonly editing: GenericEntry | null;
   readonly editingTime: boolean;
   readonly conflictCurrent: GenericEntry | null;
@@ -194,6 +199,7 @@ export class DiaryMachine {
       initializing: true,
       dashboardRefreshVersion: 0,
       form: defaultAdapter.emptyForm(),
+      formLocale: ports.locale(),
       editing: null,
       editingTime: false,
       conflictCurrent: null,
@@ -264,12 +270,18 @@ export class DiaryMachine {
     return uiMessages(this.adapter.messages);
   }
 
-  private get locale(): string {
+  /** The UI language now; only drafts created outside the single draft use it directly. */
+  private get uiLocale(): string {
     return this.ports.locale();
   }
 
-  private invalidValues(adapter: KindAdapter, form: DraftForm): UiMessage {
-    return uiMessage(adapter.invalidValues?.(form, this.locale) ?? adapter.messages.invalidValues);
+  /** The language of the single draft's text. */
+  private get locale(): string {
+    return this.state.formLocale;
+  }
+
+  private invalidValues(adapter: KindAdapter, form: DraftForm, locale = this.locale): UiMessage {
+    return uiMessage(adapter.invalidValues?.(form, locale) ?? adapter.messages.invalidValues);
   }
 
   /** "Now" on this device's clock, empty until the device zone is known. */
@@ -466,6 +478,20 @@ export class DiaryMachine {
     });
   }
 
+  /**
+   * Moves the draft to a new UI language: typed decimals are rewritten to its format
+   * with the same digits, so the text shown, the format hints and what is parsed agree.
+   * A retained envelope is unaffected; it is never rebuilt from the draft.
+   */
+  relocalize(locale: string): void {
+    const { form, formLocale } = this.state;
+    if (locale === formLocale) return;
+    this.set({
+      form: this.adapter.relocalizeForm?.(form, formLocale, locale) ?? form,
+      formLocale: locale,
+    });
+  }
+
   setEditingTime(value: boolean): void {
     this.set({ editingTime: value });
   }
@@ -522,6 +548,22 @@ export class DiaryMachine {
       return;
     }
 
+    // A retained envelope is resent unchanged: the draft is not parsed again, so neither a
+    // language change nor an edit to a locked form can alter what is retried.
+    const retained = editingAtStart
+      ? this.pending.get(trackerId, editingAtStart.id, 'update')
+      : this.state.operationId
+        ? this.pending.get(trackerId, this.state.operationId, 'create')
+        : undefined;
+    if (retained) {
+      if (editingAtStart) {
+        await this.submitUpdate(trackerId, editingAtStart, retained);
+      } else if (deviceTimeZone) {
+        await this.submitCreate(trackerId, deviceTimeZone, retained);
+      }
+      return;
+    }
+
     const tracker = this.state.trackers.find((item) => item.id === trackerId);
     const boundarySignature = this.adapter.boundarySignature(this.state.form, this.locale, tracker);
     if (boundarySignature !== null && this.state.confirmedBoundary !== boundarySignature) {
@@ -563,22 +605,28 @@ export class DiaryMachine {
     });
   }
 
-  private async submitUpdate(trackerId: string, editing: GenericEntry): Promise<void> {
-    const proposed = this.adapter.updateMutation(
-      this.state.form,
-      editing,
-      this.state.editingTime,
-      editing.originalTimezone,
-      this.sessionIds.get(editing.id) ?? editing.measurementSessionId,
-      this.ports.randomUUID(),
-      this.locale,
-    );
-    if (!proposed) {
-      this.set({ error: this.invalidValues(this.adapter, this.state.form) });
-      return;
+  private async submitUpdate(
+    trackerId: string,
+    editing: GenericEntry,
+    retained = this.pending.get(trackerId, editing.id, 'update'),
+  ): Promise<void> {
+    let mutation = retained;
+    if (!mutation) {
+      const proposed = this.adapter.updateMutation(
+        this.state.form,
+        editing,
+        this.state.editingTime,
+        editing.originalTimezone,
+        this.sessionIds.get(editing.id) ?? editing.measurementSessionId,
+        this.ports.randomUUID(),
+        this.locale,
+      );
+      if (!proposed) {
+        this.set({ error: this.invalidValues(this.adapter, this.state.form) });
+        return;
+      }
+      mutation = this.confirmedMutation(proposed);
     }
-    const mutation =
-      this.pending.get(trackerId, editing.id, 'update') ?? this.confirmedMutation(proposed);
     this.set({ draftSaving: true });
     const release = this.acquire(trackerId, mutation);
     if (!release) {
@@ -648,21 +696,28 @@ export class DiaryMachine {
     }
   }
 
-  private async submitCreate(trackerId: string, timeZone: string): Promise<void> {
+  private async submitCreate(
+    trackerId: string,
+    timeZone: string,
+    retained?: EntryMutation,
+  ): Promise<void> {
     const { operationId } = this.state;
     const id = operationId ?? this.ports.randomUUID();
-    const proposed = this.adapter.createMutation(
-      this.state.form,
-      id,
-      this.ports.randomUUID(),
-      timeZone,
-      this.locale,
-    );
-    if (!proposed) {
-      this.set({ error: this.invalidValues(this.adapter, this.state.form) });
-      return;
+    let mutation = retained ?? this.pending.get(trackerId, id, 'create');
+    if (!mutation) {
+      const proposed = this.adapter.createMutation(
+        this.state.form,
+        id,
+        this.ports.randomUUID(),
+        timeZone,
+        this.locale,
+      );
+      if (!proposed) {
+        this.set({ error: this.invalidValues(this.adapter, this.state.form) });
+        return;
+      }
+      mutation = this.confirmedMutation(proposed);
     }
-    const mutation = this.pending.get(trackerId, id, 'create') ?? this.confirmedMutation(proposed);
     this.set({ draftSaving: true });
     const release = this.acquire(trackerId, mutation);
     if (!release) {
@@ -1064,9 +1119,13 @@ export class DiaryMachine {
     const id = entityId ?? this.ports.randomUUID();
     const mutation =
       this.pending.get(trackerId, id, 'create') ??
-      adapter.createMutation(form, id, this.ports.randomUUID(), deviceTimeZone, this.locale);
+      adapter.createMutation(form, id, this.ports.randomUUID(), deviceTimeZone, this.uiLocale);
     if (!mutation) {
-      return { outcome: 'invalid', entityId: null, message: this.invalidValues(adapter, form) };
+      return {
+        outcome: 'invalid',
+        entityId: null,
+        message: this.invalidValues(adapter, form, this.uiLocale),
+      };
     }
     const release = this.acquire(trackerId, mutation);
     if (!release) {

@@ -67,7 +67,7 @@ function legendEntries(dashboard: DashboardResponse, keys: readonly SeriesKey[])
 function KpiRow({ dashboard }: { readonly dashboard: DashboardResponse }) {
   const t = useTranslations();
   const fmt = useFormatters();
-  const mmHg = unitLabel('mmHg', t);
+  const mmHg = unitLabel('mmHg', 'application', t);
   const { summary, timeZone } = dashboard;
   const perDay = readingsPerDay(dashboard);
   const totalDays = perDay.length;

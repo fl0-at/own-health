@@ -119,7 +119,7 @@ export function MeasurementChart({
 }: MeasurementChartProps) {
   const t = useTranslations();
   const fmt = useFormatters();
-  const unitText = unitLabel(unit, t);
+  const unitText = unitLabel(unit, 'application', t);
   const values = series.flatMap((key) => {
     const mean = means[key];
     return [

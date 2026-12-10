@@ -5,10 +5,10 @@ import {
   type GenericTracker,
 } from '@ownhealth/contracts';
 import { formatLocalDateTime } from '@ownhealth/domain';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { BLOOD_PRESSURE_MESSAGES, bloodPressureAdapter } from './blood-pressure-adapter';
-import { countAdapter as realCountAdapter } from './scalar-adapter';
+import { numericAdapter, countAdapter as realCountAdapter } from './scalar-adapter';
 import {
   DiaryMachine,
   type DiaryConfirmRequest,
@@ -97,7 +97,7 @@ function harness(trackers: readonly GenericTracker[] = [bpTracker], options = BP
   const confirms: DiaryConfirmRequest[] = [];
   const answers: boolean[] = [];
   const listed: GenericEntry[] = [];
-  const control = { failList: false };
+  const control = { failList: false, locale: 'en' };
   let uuid = 0;
   const machine = new DiaryMachine(
     {
@@ -125,7 +125,7 @@ function harness(trackers: readonly GenericTracker[] = [bpTracker], options = BP
         confirms.push(request);
         return Promise.resolve(answers.shift() ?? true);
       },
-      locale: () => 'en',
+      locale: () => control.locale,
       randomUUID: () => `90000000-0000-4000-8000-${String(++uuid).padStart(12, '0')}`,
       now: () => '2026-03-01T09:30:00.000Z',
     },
@@ -907,5 +907,97 @@ describe('diary machine: per-envelope locks and the single draft', () => {
       body: { baseVersion: 1, payload: { data: { kind: 'count', values: { count: 5 } } } },
     });
     expect(h.machine.getSnapshot().notice?.message.key).toBe('fake updated');
+  });
+});
+
+describe('diary machine: a language change with a draft', () => {
+  const WEIGHT_TRACKER = '10000000-0000-4000-8000-000000000004';
+  const WEIGHT_ENTRY = '30000000-0000-4000-8000-000000000004';
+  const weightTracker: GenericTracker = {
+    ...bpTracker,
+    id: WEIGHT_TRACKER,
+    kind: 'numeric',
+    builtinKey: 'weight',
+    name: null,
+    unit: 'kg',
+  };
+
+  async function weightHarness() {
+    const adapter = {
+      ...numericAdapter,
+      createMutation: vi.fn((...args: Parameters<typeof numericAdapter.createMutation>) =>
+        numericAdapter.createMutation(...args),
+      ),
+      updateMutation: vi.fn((...args: Parameters<typeof numericAdapter.updateMutation>) =>
+        numericAdapter.updateMutation(...args),
+      ),
+    };
+    const options: DiaryOptions = {
+      adapters: { numeric: adapter },
+      defaultTracker: { kind: 'numeric', builtinKey: 'weight' },
+    };
+    return { adapter, h: await ready([weightTracker], options) };
+  }
+
+  it('rewrites the draft in the new language and saves what was typed', async () => {
+    const { h } = await weightHarness();
+    h.machine.updateForm('value', '72.5');
+    h.control.locale = 'de';
+    h.machine.relocalize('de');
+    expect(h.machine.getSnapshot()).toMatchObject({ formLocale: 'de', form: { value: '72,5' } });
+
+    h.queue.push(() => result(h.mutations()[0]?.body?.entityId ?? '', 'created'));
+    await h.machine.submit();
+    expect(h.mutations()).toHaveLength(1);
+    expect(h.mutations()[0]?.body?.payload).toMatchObject({
+      data: { kind: 'numeric', values: { value: '72.5' } },
+    });
+    expect(h.machine.getSnapshot().notice?.tone).toBe('success');
+  });
+
+  it('retries an uncertain create after the switch with the identical envelope', async () => {
+    const { adapter, h } = await weightHarness();
+    h.machine.updateForm('value', '72.5');
+    h.queue.push(networkDown);
+    await h.machine.submit();
+    expect(h.machine.getSnapshot().formLocked).toBe(true);
+    expect(adapter.createMutation).toHaveBeenCalledTimes(1);
+
+    h.control.locale = 'de';
+    h.machine.relocalize('de');
+    h.queue.push(() => result(h.mutations()[0]?.body?.entityId ?? '', 'created'));
+    await h.machine.submit();
+    const [first, retry] = h.mutations();
+    expect(retry?.body).toEqual(first?.body);
+    expect(first?.body?.payload).toMatchObject({ data: { values: { value: '72.5' } } });
+    // The retained envelope is resent; the draft is not parsed again.
+    expect(adapter.createMutation).toHaveBeenCalledTimes(1);
+    expect(h.machine.getSnapshot().operationId).toBeNull();
+  });
+
+  it('retries an uncertain correction after the switch with the identical envelope', async () => {
+    const { adapter, h } = await weightHarness();
+    const entry: GenericEntry = {
+      ...bpEntry(WEIGHT_ENTRY),
+      trackerId: WEIGHT_TRACKER,
+      data: { kind: 'numeric', schemaVersion: 1, values: { value: '72.5' } },
+    };
+    await h.machine.beginEdit(entry);
+    expect(h.machine.getSnapshot().form).toMatchObject({ value: '72.5' });
+    h.machine.updateForm('value', '72.60');
+    h.queue.push(networkDown);
+    await h.machine.submit();
+    expect(h.machine.getSnapshot().updatePending).toBe(true);
+
+    h.control.locale = 'de';
+    h.machine.relocalize('de');
+    expect(h.machine.getSnapshot().form).toMatchObject({ value: '72,60' });
+    h.queue.push(() => result(WEIGHT_ENTRY, 'updated', 2));
+    await h.machine.submit();
+    const [first, retry] = h.mutations();
+    expect(retry?.body).toEqual(first?.body);
+    expect(first?.body?.payload).toMatchObject({ data: { values: { value: '72.6' } } });
+    expect(adapter.updateMutation).toHaveBeenCalledTimes(1);
+    expect(h.machine.getSnapshot().updatePending).toBe(false);
   });
 });

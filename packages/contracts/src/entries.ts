@@ -253,9 +253,17 @@ const TrackerCreatePayloadSchema = z.union([
   }).meta({ description: 'A custom tracker: the name is required.' }),
   TrackerConfigurationSchema.extend({
     ...TrackerCreateFields,
+    name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .nullish()
+      .transform((value) => value ?? null),
     builtinKey: z.enum(['cigarettes', 'weight', 'coffee']),
   }).meta({
-    description: 'A built-in tracker: a null name is shown in the UI language.',
+    description:
+      'A built-in tracker: an omitted or null name is stored as null and shown in the UI language.',
   }),
 ]);
 

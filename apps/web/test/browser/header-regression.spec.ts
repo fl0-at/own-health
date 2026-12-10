@@ -99,6 +99,74 @@ for (const tag of ['en', 'de']) {
   });
 }
 
+for (const { tag, viewport, stress } of [
+  { tag: 'en-XA', viewport: { width: 320, height: 720 }, stress: true },
+  { tag: 'de', viewport: { width: 390, height: 844 }, stress: false },
+]) {
+  test(`bottom navigation never covers the end of the page (${tag}, ${viewport.width} px)`, async ({
+    browser,
+  }) => {
+    const language = uiLanguage(tag);
+    const context = await newIsolatedContext(browser, { viewport, timeZone: 'UTC', language });
+    const page = await context.newPage();
+    try {
+      await page.goto('/login', { waitUntil: 'domcontentloaded' });
+      await page.getByLabel(language.text('auth.email')).fill(account.email);
+      await page.getByLabel(language.text('auth.password')).fill(account.password);
+      await page.getByRole('button', { name: language.text('auth.submit') }).click();
+      await expect(page.getByTestId('signed-in-email')).toHaveText(account.email);
+      await page.goto('/settings', { waitUntil: 'domcontentloaded' });
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await fontsReady(page);
+      if (stress) await stressShellText(page);
+      const nav = page
+        .getByRole('navigation', { name: language.text('nav.main') })
+        .filter({ visible: true });
+      await expect(nav).toBeVisible();
+
+      // The reserved space follows the rendered bar, including growth after the stress.
+      await expect
+        .poll(() =>
+          nav.evaluate((element) => {
+            const measured = getComputedStyle(document.documentElement)
+              .getPropertyValue('--bottom-nav-space')
+              .trim();
+            return measured === `${Math.ceil(element.getBoundingClientRect().height)}px`;
+          }),
+        )
+        .toBe(true);
+
+      const navTop = async () => (await nav.boundingBox())!.y;
+      const lastControl = page
+        .locator('main')
+        .locator('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled])')
+        .filter({ visible: true })
+        .last();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await lastControl.focus();
+      await expect(lastControl).toBeFocused();
+      const focused = (await lastControl.boundingBox())!;
+      expect(focused.y + focused.height).toBeLessThanOrEqual(await navTop());
+
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const contentBottom = await page.evaluate(() =>
+        Math.max(
+          ...[...document.querySelectorAll('main *')]
+            .filter((element) => element.checkVisibility())
+            .map((element) => element.getBoundingClientRect())
+            .filter((rect) => rect.height > 0)
+            .map((rect) => rect.bottom),
+        ),
+      );
+      expect(contentBottom).toBeLessThanOrEqual(await navTop());
+      const lastBox = (await lastControl.boundingBox())!;
+      expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(await navTop());
+    } finally {
+      await context.close();
+    }
+  });
+}
+
 for (const tag of ['en', 'de', 'en-XA']) {
   for (const viewport of [
     { width: 390, height: 844 },

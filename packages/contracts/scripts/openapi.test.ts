@@ -179,11 +179,21 @@ describe('OpenAPI document', () => {
         create({ name: null, builtinKey: 'coffee' }),
         true,
       ],
+      [
+        'built-in, name omitted',
+        createTracker,
+        TrackerMutationSchema,
+        create({ builtinKey: 'coffee' }),
+        true,
+      ],
+      ['custom, name and key omitted', createTracker, TrackerMutationSchema, create({}), false],
     ];
     for (const [label, schema, zod, value, valid] of cases) {
       expect(zod.safeParse(value).success, `${label} (zod)`).toBe(valid);
       expect(accepts(schema, value, document), `${label} (OpenAPI)`).toBe(valid);
     }
+    const omitted = TrackerMutationSchema.parse(create({ builtinKey: 'coffee' }));
+    expect(omitted.operation === 'create' && omitted.payload.name).toBeNull();
   });
 
   it('declares 405 for every route that has method-not-allowed handlers', () => {

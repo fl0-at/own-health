@@ -57,7 +57,7 @@ function LoadState({ state }: { readonly state: ReturnType<typeof useTrackerDash
 
 function unitFor(tracker: GenericTracker, weightUnit: WeightUnit, t: Translator) {
   const unit = displayUnit(tracker, weightUnit);
-  return unit ? unitLabel(unit, t) : undefined;
+  return unit ? unitLabel(unit, tracker, t) : undefined;
 }
 
 /** The headline value of a tracker summary, localised; exact digits are kept. */

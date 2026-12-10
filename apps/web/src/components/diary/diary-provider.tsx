@@ -5,6 +5,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -92,6 +93,8 @@ interface DiaryContextValue {
   readonly dashboardRefreshVersion: number;
 
   readonly form: EntryFormValues | ScalarFormValues;
+  /** The language the draft's text is written in and parsed in. */
+  readonly formLocale: string;
   readonly editing: BloodPressureEntry | null;
   readonly editingTime: boolean;
   readonly conflictCurrent: BloodPressureEntry | null;
@@ -190,7 +193,7 @@ function confirmOptions(
                         : fmt.decimal(tracker.inputMax),
                     unitKind:
                       tracker.kind === 'duration' ? 'seconds' : tracker.unit ? 'unit' : 'none',
-                    unit: tracker.unit ? unitLabel(tracker.unit, t) : '',
+                    unit: tracker.unit ? unitLabel(tracker.unit, tracker, t) : '',
                   })
                 : t('confirm.boundary.storage')}
             </p>
@@ -317,6 +320,10 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
   useEffect(() => {
     text.update(t, fmt);
   }, [text, t, fmt]);
+  // Before paint, so a draft is never shown in one language and hinted in another.
+  useLayoutEffect(() => {
+    machine.relocalize(fmt.locale);
+  }, [machine, fmt.locale]);
   const state = useSyncExternalStore(machine.subscribe, machine.getSnapshot, machine.getSnapshot);
 
   useEffect(() => {
@@ -391,6 +398,7 @@ export function DiaryProvider({ children }: { readonly children: ReactNode }) {
     dashboardRefreshVersion: state.dashboardRefreshVersion,
     // The kind-adapter seam owns the concrete form shape.
     form: state.form as EntryFormValues | ScalarFormValues,
+    formLocale: state.formLocale,
     editing: asBloodPressure(state.editing),
     editingTime: state.editingTime,
     conflictCurrent: asBloodPressure(state.conflictCurrent),

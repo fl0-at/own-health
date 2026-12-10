@@ -6,25 +6,45 @@ import { isCanonicalDecimal, parseDecimal, type DecimalParseResult } from './dec
  * localised. Values never pass through a JavaScript number.
  */
 
+const formats = new Map<string, Intl.NumberFormat>();
+const separators = new Map<string, string>();
+const pluralRules = new Map<string, Intl.PluralRules>();
+
+/** One formatter per locale and grouping: constructing `Intl` objects is expensive. */
 function latnFormat(locale: string, useGrouping: boolean): Intl.NumberFormat {
-  return new Intl.NumberFormat(locale, {
-    numberingSystem: 'latn',
-    useGrouping: useGrouping ? 'auto' : false,
-    maximumFractionDigits: 1,
-  });
+  const key = `${locale}\u0000${useGrouping}`;
+  let format = formats.get(key);
+  if (!format) {
+    format = new Intl.NumberFormat(locale, {
+      numberingSystem: 'latn',
+      useGrouping: useGrouping ? 'auto' : false,
+      maximumFractionDigits: 1,
+    });
+    formats.set(key, format);
+  }
+  return format;
 }
 
 /** The decimal separator of `locale` with Latin digits, for example "," for `de`. */
 export function decimalSeparator(locale: string): string {
-  return (
-    latnFormat(locale, false)
-      .formatToParts(1.5)
-      .find((part) => part.type === 'decimal')?.value ?? '.'
-  );
+  let separator = separators.get(locale);
+  if (separator === undefined) {
+    separator =
+      latnFormat(locale, false)
+        .formatToParts(1.5)
+        .find((part) => part.type === 'decimal')?.value ?? '.';
+    separators.set(locale, separator);
+  }
+  return separator;
 }
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function matchLocalizedDecimal(input: string, locale: string) {
+  const separator = escapeRegExp(decimalSeparator(locale));
+  return new RegExp(`^([-\\u2212]?)(\\d+)(?:${separator}(\\d+))?$`).exec(input.trim());
 }
 
 /**
@@ -35,11 +55,24 @@ function escapeRegExp(text: string): string {
  * with the same errors as {@link parseDecimal}.
  */
 export function parseLocalizedDecimal(input: string, locale: string): DecimalParseResult {
-  const separator = escapeRegExp(decimalSeparator(locale));
-  const match = new RegExp(`^([-\\u2212]?)(\\d+)(?:${separator}(\\d+))?$`).exec(input.trim());
+  const match = matchLocalizedDecimal(input, locale);
   if (!match) return { ok: false, error: 'not_a_decimal' };
   const [, sign = '', whole = '', fraction] = match;
   return parseDecimal(`${sign === '' ? '' : '-'}${whole}${fraction ? `.${fraction}` : ''}`);
+}
+
+/**
+ * Rewrites typed decimal text from the format of `from` to that of `to` after a language
+ * change, keeping every typed digit (including trailing zeros) and the sign. Text that is
+ * not a decimal in `from` is returned unchanged; it is then read in `to`, the format the
+ * UI now shows.
+ */
+export function relocalizeDecimalInput(input: string, from: string, to: string): string {
+  if (decimalSeparator(from) === decimalSeparator(to)) return input;
+  const match = matchLocalizedDecimal(input, from);
+  if (!match) return input;
+  const [, sign = '', whole = '', fraction] = match;
+  return `${sign}${whole}${fraction === undefined ? '' : `${decimalSeparator(to)}${fraction}`}`;
 }
 
 export interface ExactDecimalFormatOptions {
@@ -125,8 +158,14 @@ export function decimalPluralCategory(
   const integer = BigInt(whole);
   const reduced = integer >= 1_000_000n ? 1_000_000n + (integer % 1_000_000n) : integer;
   const operand = `${reduced}${fraction ? `.${fraction}` : ''}`;
-  return new Intl.PluralRules(locale, {
-    minimumFractionDigits: fractionDigits,
-    maximumFractionDigits: fractionDigits,
-  }).select(Number(operand));
+  const key = `${locale}\u0000${fractionDigits}`;
+  let rules = pluralRules.get(key);
+  if (!rules) {
+    rules = new Intl.PluralRules(locale, {
+      minimumFractionDigits: fractionDigits,
+      maximumFractionDigits: fractionDigits,
+    });
+    pluralRules.set(key, rules);
+  }
+  return rules.select(Number(operand));
 }

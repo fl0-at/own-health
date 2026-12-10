@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   decimalPluralCategory,
@@ -7,6 +7,7 @@ import {
   formatExactDecimal,
   formatFixedDecimal,
   parseLocalizedDecimal,
+  relocalizeDecimalInput,
 } from './locale-decimal';
 
 describe('parseLocalizedDecimal', () => {
@@ -93,6 +94,58 @@ describe('formatFixedDecimal', () => {
 
   it.each(['1,5', '.5', '1e3', ''])('rejects %j', (value) => {
     expect(() => formatFixedDecimal(value, 'en')).toThrow(TypeError);
+  });
+});
+
+describe('formatter reuse', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('constructs Intl formatters once per locale and options', () => {
+    const numberFormat = vi.spyOn(Intl, 'NumberFormat');
+    const pluralRules = vi.spyOn(Intl, 'PluralRules');
+    // A locale no other test in this file uses, so nothing is cached before the first round.
+    const round = () => {
+      formatFixedDecimal('-1234.50', 'fr-CH');
+      formatFixedDecimal('1234.5', 'fr-CH', { grouping: true });
+      formatExactDecimal('72.5', 'fr-CH', { minimumFractionDigits: 2 });
+      parseLocalizedDecimal('72,5', 'fr-CH');
+      decimalSeparator('fr-CH');
+      decimalPluralCategory('1.5', 'fr-CH', 1);
+    };
+    round();
+    const formats = numberFormat.mock.calls.length;
+    const rules = pluralRules.mock.calls.length;
+    expect(formats).toBeGreaterThan(0);
+    expect(rules).toBe(1);
+    round();
+    round();
+    expect(numberFormat.mock.calls.length).toBe(formats);
+    expect(pluralRules.mock.calls.length).toBe(rules);
+  });
+});
+
+describe('relocalizeDecimalInput', () => {
+  it.each([
+    ['72.5', 'en', 'de', '72,5'],
+    ['72,50', 'de', 'en', '72.50'],
+    [' -0.5 ', 'en', 'de', '-0,5'],
+    ['\u22121.5', 'en', 'de', '\u22121,5'],
+    ['72', 'en', 'de', '72'],
+    ['72.5', 'en', 'en-GB', '72.5'],
+  ] as const)('%j from %s to %s is %j', (input, from, to, expected) => {
+    expect(relocalizeDecimalInput(input, from, to)).toBe(expected);
+    if (from !== to && expected !== input) {
+      expect(parseLocalizedDecimal(expected, to)).toEqual(parseLocalizedDecimal(input, from));
+    }
+  });
+
+  it.each([
+    ['1,234', 'en', 'de'],
+    ['abc', 'en', 'de'],
+    ['72,5', 'en', 'de'],
+    ['', 'en', 'de'],
+  ] as const)('leaves %j unchanged when it is not a decimal in %s', (input, from, to) => {
+    expect(relocalizeDecimalInput(input, from, to)).toBe(input);
   });
 });
 

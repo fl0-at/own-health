@@ -10,6 +10,7 @@ import {
   inferRegionalUnits,
   isOutsideInputBounds,
   parseLocalizedDecimal,
+  relocalizeDecimalInput,
   sameTimeZone,
   type HeightUnit,
 } from '@ownhealth/domain';
@@ -379,8 +380,8 @@ function UnitsForm({
     <>
       <p>
         {t('settings.units.summary', {
-          weight: unitLabel(value.weightUnit, t),
-          height: unitLabel(value.heightUnit, t),
+          weight: unitLabel(value.weightUnit, 'application', t),
+          height: unitLabel(value.heightUnit, 'application', t),
           zone: value.timeZone,
           source: t(UNITS_SOURCE[value.unitsSource]),
         })}
@@ -389,7 +390,7 @@ function UnitsForm({
     </>
   );
   const unitOptions = <U extends string>(values: readonly U[]) =>
-    values.map((value) => ({ value, label: unitLabel(value, t) }));
+    values.map((value) => ({ value, label: unitLabel(value, 'application', t) }));
   return (
     <form
       className={styles.form}
@@ -443,8 +444,8 @@ function UnitsForm({
           ? null
           : detection.found
             ? t('settings.units.detected', {
-                weight: unitLabel(detection.weightUnit, t),
-                height: unitLabel(detection.heightUnit, t),
+                weight: unitLabel(detection.weightUnit, 'application', t),
+                height: unitLabel(detection.heightUnit, 'application', t),
               })
             : t('settings.units.notDetected')}
       </p>
@@ -519,6 +520,8 @@ interface HeightDraft {
   feet: string;
   inches: string;
   preservedCm: string | null | undefined;
+  /** The language the text was typed or prefilled in; it is always read in it. */
+  locale: string;
 }
 
 /** Prefills the height fields in the language's number format. */
@@ -531,6 +534,17 @@ function heightDraft(heightCm: string | null, unit: HeightUnit, locale: string):
     feet: imperial?.feet ?? '',
     // Inches always carry one decimal ("7.0"), which is fixed-point, not canonical.
     inches: imperial ? formatFixedDecimal(imperial.inches, locale) : '',
+    locale,
+  };
+}
+
+/** Rewrites typed decimals into a new UI language with the same digits (feet are integers). */
+function relocalizeHeight(draft: HeightDraft, locale: string): HeightDraft {
+  return {
+    ...draft,
+    cm: relocalizeDecimalInput(draft.cm, draft.locale, locale),
+    inches: relocalizeDecimalInput(draft.inches, draft.locale, locale),
+    locale,
   };
 }
 
@@ -548,8 +562,9 @@ function readDecimal(text: string, locale: string, invalid: MessageKey) {
   };
 }
 
-function readHeight(typed: HeightDraft, locale: string): HeightRead {
+function readHeight(typed: HeightDraft): HeightRead {
   if (typed.preservedCm !== undefined) return { ok: true, cm: typed.preservedCm };
+  const { locale } = typed;
   // Surrounding spaces are ignored; spaces inside a number are still rejected.
   const draft = {
     ...typed,
@@ -594,6 +609,7 @@ function ProfileForm({
   const message = useMessageText();
   const locale = fmt.locale;
   const [height, setHeight] = useState(() => heightDraft(initial.heightCm, unit, locale));
+  if (height.locale !== locale) setHeight(relocalizeHeight(height, locale));
   const [sex, setSex] = useState<SexDraft>(initial.sex ?? '');
   const [heightChanged, setHeightChanged] = useState(false);
   const [seenUnit, setSeenUnit] = useState(unit);
@@ -622,7 +638,7 @@ function ProfileForm({
   useEffect(() => {
     if (unit === seenUnit) return;
     const read = heightChanged
-      ? readHeight(height, locale)
+      ? readHeight(height)
       : ({ ok: true, cm: resource.saved.heightCm } as const);
     if (!read.ok) {
       setFieldError('settings.profile.reviewPrevious');
@@ -636,7 +652,7 @@ function ProfileForm({
   const submit = async () => {
     let heightCm = resource.saved.heightCm;
     if (heightChanged) {
-      const read = readHeight(height, locale);
+      const read = readHeight(height);
       if (!read.ok) {
         setFieldError(read.error);
         requestAnimationFrame(() => summaryRef.current?.focus());

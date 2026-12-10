@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useLayoutEffect, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useDiary } from '../diary/diary-provider';
@@ -51,8 +52,29 @@ export function BottomNav() {
   const pathname = usePathname();
   const { openSheet } = useDiary();
   const [dashboard, history] = DESTINATIONS;
+  const navRef = useRef<HTMLElement>(null);
+  // Long labels, text spacing and the safe area make the bar taller than its minimum, so
+  // the space reserved below the content follows its rendered height. The CSSOM write is
+  // permitted by the CSP, unlike a `style` attribute. Hidden (desktop) it measures 0.
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const root = document.documentElement;
+    const write = () =>
+      root.style.setProperty(
+        '--bottom-nav-space',
+        `${Math.ceil(nav.getBoundingClientRect().height)}px`,
+      );
+    write();
+    const observer = new ResizeObserver(write);
+    observer.observe(nav, { box: 'border-box' });
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--bottom-nav-space');
+    };
+  }, []);
   return (
-    <nav className="bottom-nav" aria-label={t('nav.main')}>
+    <nav ref={navRef} className="bottom-nav" aria-label={t('nav.main')}>
       <ul className="bottom-nav-list">
         <li>
           <Link

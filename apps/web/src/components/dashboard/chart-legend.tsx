@@ -68,7 +68,7 @@ export function ChartLegend({ entries }: { readonly entries: readonly LegendEntr
               <span className={styles.numeric}>
                 {t.rich('chart.legendMean', {
                   value: fmt.decimal(mean.text),
-                  unit: unitLabel(series.unit, t),
+                  unit: unitLabel(series.unit, 'application', t),
                   count: fmt.count(mean.sampleCount),
                   line: series.meanLine,
                   muted,

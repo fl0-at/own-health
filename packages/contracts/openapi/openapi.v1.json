@@ -1154,13 +1154,12 @@
                           }
                         },
                         "required": [
-                          "name",
                           "kind",
                           "configSchemaVersion",
                           "builtinKey"
                         ],
                         "additionalProperties": false,
-                        "description": "A built-in tracker: a null name is shown in the UI language."
+                        "description": "A built-in tracker: an omitted or null name is stored as null and shown in the UI language."
                       }
                     ]
                   }

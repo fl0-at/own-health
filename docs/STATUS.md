@@ -1,12 +1,63 @@
 # Status
 
-Last updated: PR #5 Copilot review findings on fcf5b5b (after milestone 2d checkpoint 2d.8).
+Last updated: PR #5 Copilot review findings on fbb7671 (after milestone 2d checkpoint 2d.8).
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
 specification do not imply that a feature exists.
 
 ## Implemented
+
+### PR #5 review findings (Copilot review of fbb7671)
+
+- Bottom navigation: `BottomNav` measures its rendered height with a `ResizeObserver`
+  and writes it through the CSSOM (allowed by the CSP, unlike a `style` attribute) to
+  `--bottom-nav-space`. `.app-content` bottom padding and `html`
+  `scroll-padding-block-end` use it; the fixed `--bottom-nav-height` is only the minimum
+  and the fallback before the first measurement. New header regression test (en-XA with
+  the shell text stress at 320 px, German at 390 px, on Settings): the property matches
+  the bar, and neither the focused last control nor, at maximum scroll, any content in
+  `main` is covered by the bar.
+- Exact-decimal helpers (`packages/domain/src/locale-decimal.ts`) cache
+  `Intl.NumberFormat` per language and grouping, the decimal separator per language and
+  `Intl.PluralRules` per language and fraction digits. A unit test spies on both
+  constructors and checks that repeated formatting, parsing and plural selection do not
+  construct new ones.
+- Drafts across a language change. Chosen approach: rewrite on change, not "keep the
+  old language". The draft records its language (`formLocale` in the diary machine,
+  `locale` in the Settings height draft); a language change rewrites typed decimals to
+  the new format with the same digits (`relocalizeDecimalInput`), so what is shown, the
+  format hint and what is parsed always agree. Keeping the old language would reject a
+  correction typed in the new format. One-tap records outside the draft use the current
+  UI language. The diary machine now looks up a retained (uncertain) envelope before
+  any boundary check or parse and resends it unchanged. Tests: 72.5 typed in English,
+  switched to German, shows "72,5" and saves `72.5`; uncertain create and uncertain
+  correction retried after the switch send the identical envelope, and the adapter
+  builds a mutation only once; domain tests for the rewrite (sign, trailing zeros,
+  invalid text left unchanged).
+- Unit labels: `unitLabel(unit, origin, t)` translates only units the application
+  defines (`'application'`: Settings and blood-pressure units) and units of built-in
+  trackers; a custom tracker's unit is shown exactly as typed. Every caller passes its
+  origin. Tests in German: a custom tracker with unit `bpm` shows `bpm` (label, entry
+  summary and chart unit); the built-in blood-pressure pulse shows `S/min`.
+- Contracts: in the built-in tracker create branch `name` may be omitted and is
+  normalised to `null`. The OpenAPI document was regenerated; the contract test adds a
+  built-in create without a name (accepted, parsed as `null`) and a custom create
+  without name and key (rejected).
+- Verification (Windows, Docker Desktop, production build; no commit):
+  - `pnpm check` passed (unit tests: root 22; design tokens 107, contracts 40, domain
+    173, i18n 48, web 161).
+  - `pnpm build` and `pnpm check:bundle` passed (33 files, 1608 KiB, 22 markers).
+  - `pnpm test:integration` with `OWNHEALTH_BROWSER_GREP` =
+    `header-regression|german|settings|diary|trackers|accessibility`: bootstrap 18,
+    PostgreSQL 67, HTTP 122 passed; browser 76 passed, 1 skipped (screenshot capture),
+    2 failed: axe target-size on the dashboard Retry in the German 320 px walk. The
+    taller measured padding changed where the shorter failed page clamped its scroll,
+    leaving the first error under the sticky header. The walk now scrolls to the top
+    before that state (as the Settings walk does); the check itself is unchanged. Rerun
+    with grep `accessibility`: bootstrap 18, PostgreSQL 67, HTTP 122, browser 25 of 25
+    passed.
+  - Not run for this round: `pnpm verify`, `pnpm test:compose`, `pnpm test:restore`.
 
 ### PR #5 review findings (Copilot review of fcf5b5b)
 

@@ -129,7 +129,7 @@ export function scalarUnit(
   if (detail.tracker.kind === 'duration')
     return { kind: 'seconds', text: t('chart.scalar.unitSeconds') };
   const unit = displayUnit(detail.tracker, weightUnit);
-  if (unit) return { kind: 'unit', text: unitLabel(unit, t) };
+  if (unit) return { kind: 'unit', text: unitLabel(unit, detail.tracker, t) };
   return detail.tracker.kind === 'count'
     ? { kind: 'count', text: t('chart.scalar.unitCount') }
     : { kind: 'value', text: t('chart.scalar.unitValue') };
