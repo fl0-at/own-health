@@ -349,6 +349,16 @@ for (const viewport of [
         .first()
         .evaluate((bar) => getComputedStyle(bar).fill);
       expect(barFill).not.toBe(canvas);
+      // The selected bar and its ring use a system colour too, and the ring is drawn.
+      await pressure.focus();
+      await page.keyboard.press('ArrowLeft');
+      const selected = pressure.locator('[data-testid="pressure-bar"][data-selected="true"]');
+      await expect(selected).toHaveCount(1);
+      expect(await selected.evaluate((bar) => getComputedStyle(bar).fill)).not.toBe(canvas);
+      const ring = pressure.getByTestId('selection-ring');
+      await expect(ring).toHaveCount(1);
+      expect(await ring.evaluate((rect) => getComputedStyle(rect).stroke)).not.toBe(canvas);
+      await page.keyboard.press('Escape');
       const dashes = await pressure
         .locator('[data-testid^="mean-"]')
         .evaluateAll((lines) => lines.map((line) => getComputedStyle(line).strokeDasharray));

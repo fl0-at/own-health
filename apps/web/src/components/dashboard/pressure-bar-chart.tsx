@@ -463,6 +463,7 @@ function BarPlot({
               {chosen ? (
                 <rect
                   className={styles.ring}
+                  data-testid="selection-ring"
                   x={left - SELECTION_OFFSET}
                   y={start - SELECTION_OFFSET}
                   width={layout.barWidth + 2 * SELECTION_OFFSET}
@@ -482,6 +483,7 @@ function BarPlot({
                 height={tall}
                 rx={radius}
                 data-testid="pressure-bar"
+                data-selected={chosen ? 'true' : undefined}
                 data-systolic={bar.text.systolic}
                 data-diastolic={bar.text.diastolic}
               />

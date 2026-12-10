@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 
 import AxeBuilder from '@axe-core/playwright';
-import type { Page, Request } from '@playwright/test';
+import type { Locator, Page, Request } from '@playwright/test';
 
 import {
   closeBrowserTestDb,
@@ -15,6 +15,12 @@ import { expect, test } from './support/fixtures';
 
 const DESKTOP = { width: 1440, height: 900 } as const;
 const PHONE = { width: 390, height: 844 } as const;
+
+/** Whether a computed `rgb(r, g, b)` colour is a neutral grey (R = G = B). */
+function isNeutral(color: string): boolean {
+  const channels = color.match(/\d+(\.\d+)?/g)?.slice(0, 3) ?? [];
+  return channels.length === 3 && new Set(channels).size === 1;
+}
 
 test.afterAll(async () => {
   await closeBrowserTestDb();
@@ -157,6 +163,8 @@ test('pressure bars draw each reading from diastolic to systolic, with means and
     expect(geometry[3]!.bottom - geometry[3]!.top).toBeGreaterThanOrEqual(4);
     expect(geometry[2]!.fill).not.toBe(geometry[0]!.fill);
     expect(geometry[3]!.fill).toBe(geometry[2]!.fill);
+    // Data marks are tinted (muted Iris), not neutral ink.
+    expect(isNeutral(geometry[0]!.fill)).toBe(false);
 
     // Mean lines differ in dash pattern, not only in colour.
     const dashes = await chart
@@ -170,16 +178,40 @@ test('pressure bars draw each reading from diastolic to systolic, with means and
     const readout = chart.getByTestId('pressure-readout');
     await expect(readout).toContainText('Latest');
     await expect(readout).toContainText('100/100 mmHg');
+    const ring = chart.getByTestId('selection-ring');
+    const paint = (bar: Locator) =>
+      bar.evaluate((rect) => ({
+        fill: getComputedStyle(rect).fill,
+        stroke: getComputedStyle(rect).stroke,
+      }));
+    await expect(ring).toHaveCount(0);
     await chart.focus();
     await page.keyboard.press('ArrowLeft');
     await expect(readout).toContainText('Selected');
     await expect(readout).toContainText('75/90 mmHg');
     await expect(chart.locator('[aria-live="polite"]')).toContainText('75/90 mmHg');
+    // Selection is marked by a ring, not by colour alone, and a selected outlined bar
+    // stays hollow while its outline takes the accent.
+    await expect(ring).toHaveCount(1);
+    const selectedHollow = await paint(bars.nth(2));
+    const plainHollow = await paint(bars.nth(3));
+    await expect(bars.nth(2)).toHaveAttribute('data-selected', 'true');
+    expect(selectedHollow.fill).toBe(plainHollow.fill);
+    expect(selectedHollow.stroke).not.toBe(plainHollow.stroke);
     await page.keyboard.press('Home');
     await expect(readout).toContainText('120/80 mmHg');
     await expect(readout).toContainText('pulse 60 bpm');
+    // A selected filled bar takes the full accent; the others keep the muted tint.
+    await expect(ring).toHaveCount(1);
+    await expect(bars.nth(0)).toHaveAttribute('data-selected', 'true');
+    expect((await paint(bars.nth(0))).fill).not.toBe(geometry[1]!.fill);
+    expect((await paint(bars.nth(1))).fill).toBe(geometry[1]!.fill);
+    expect(await ring.evaluate((rect) => getComputedStyle(rect).stroke)).toBe(
+      (await paint(bars.nth(0))).fill,
+    );
     await page.keyboard.press('Escape');
     await expect(readout).toContainText('Latest');
+    await expect(ring).toHaveCount(0);
 
     const pulse = page.getByRole('region', { name: 'Pulse', exact: true });
     await expect(pulse.getByRole('list', { name: 'Chart legend' })).toContainText(

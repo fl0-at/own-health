@@ -7,8 +7,10 @@
  * rem; React Native uses them as they are.
  *
  * Colours never carry clinical meaning. There are no "normal", "elevated" or
- * "high" colours. Every surface, border and data colour is a neutral grey (R = G = B);
- * the accent marks only interactive and selected things, never data. `danger` and
+ * "high" colours. Every surface and border is a neutral grey (R = G = B). The accent
+ * marks interactive and selected things; chart data marks use `dataInk`, a muted
+ * tint of the accent, so the selected mark in full accent stands out (it also gets a
+ * ring, so selection never rests on colour alone). `danger` and
  * `success` describe the outcome of an application action (for example a failed
  * save), never a measurement, and are always paired with text and an icon.
  */
@@ -53,8 +55,10 @@ export type ColorTheme = Readonly<Record<ColorRole, string>>;
 /**
  * Neutral themes with the Iris accent (docs/ui-rework.md). Surfaces step up in grey:
  * page, card (`surface` plus a hairline), raised panel; `hover` and `selected` are
- * neutral state fills. The series colours are neutral inks; shapes and dash patterns
- * keep the series apart.
+ * neutral state fills. `dataInk` is the shared data colour of every chart (bars now,
+ * value ticks from step 11): a muted Iris, lighter in dark. The `series*` colours are
+ * the neutral inks of the charts not yet converted; shapes and dash patterns keep them
+ * apart. Mean lines and the baseline stay neutral.
  */
 export const themes: Readonly<Record<ThemeName, ColorTheme>> = {
   dark: {
@@ -78,7 +82,7 @@ export const themes: Readonly<Record<ThemeName, ColorTheme>> = {
     seriesSystolic: '#d0d0d0',
     seriesDiastolic: '#8f8f8f',
     seriesPulse: '#d0d0d0',
-    dataInk: '#d0d0d0',
+    dataInk: '#898cc8',
     meanLine: '#8f8f8f',
     chartBaseline: '#7c7c7c',
     chartGrid: '#262626',
@@ -105,7 +109,7 @@ export const themes: Readonly<Record<ThemeName, ColorTheme>> = {
     seriesSystolic: '#3d3d3d',
     seriesDiastolic: '#6b6b6b',
     seriesPulse: '#3d3d3d',
-    dataInk: '#3d3d3d',
+    dataInk: '#727bb6',
     meanLine: '#6b6b6b',
     chartBaseline: '#858585',
     chartGrid: '#ededed',
@@ -260,10 +264,18 @@ export const CONTRAST_REQUIREMENTS: readonly ContrastRequirement[] = [
       ['seriesSystolic', background, CONTRAST.nonText],
       ['seriesDiastolic', background, CONTRAST.nonText],
       ['seriesPulse', background, CONTRAST.nonText],
-      ['dataInk', background, CONTRAST.nonText],
       ['meanLine', background, CONTRAST.nonText],
       ['chartBaseline', background, CONTRAST.nonText],
       ['chartAxis', background, CONTRAST.text],
+    ],
+  ),
+  // Chart marks: unselected bars and value ticks in `dataInk`; the selected bar and its
+  // ring in `accent`; hollow (diastolic >= systolic) bars draw either as a stroke on
+  // `surface`. Charts sit on cards, but the marks must hold on every surface.
+  ...(['bg', 'surface', 'surfaceRaised', 'surfaceSunken', 'hover', 'selected'] as const).flatMap(
+    (background): ContrastRequirement[] => [
+      ['dataInk', background, CONTRAST.nonText],
+      ['accent', background, CONTRAST.nonText],
     ],
   ),
   ['textOnAccent', 'accent', CONTRAST.text],

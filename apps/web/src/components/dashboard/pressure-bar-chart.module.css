@@ -1,6 +1,6 @@
-/* Blood-pressure bar chart (pressure-bar-chart.tsx). Marks are neutral ink; only the
-   selected bar uses the accent, and it also gets a ring, so selection never rests on
-   colour alone. Nothing animates. */
+/* Blood-pressure bar chart (pressure-bar-chart.tsx). Bars use `dataInk`, a muted Iris;
+   the selected bar uses the full accent and also gets a ring, so selection never rests
+   on colour alone. Mean lines, grid and baseline stay neutral. Nothing animates. */
 
 .measure {
   min-width: 0;
@@ -109,6 +109,12 @@
   stroke: var(--color-accent);
 }
 
+/* A selected hollow bar stays hollow, so the stored order is still visible. */
+.outlined.chosen {
+  fill: var(--color-surface);
+  stroke-width: 2px;
+}
+
 .ring {
   fill: none;
   stroke: var(--color-accent);
@@ -173,6 +179,10 @@
   .chosen {
     fill: Highlight;
     stroke: Highlight;
+  }
+
+  .outlined.chosen {
+    fill: Canvas;
   }
 
   .ring {

@@ -13,10 +13,12 @@ code is the reference implementation:
 1. **No clinical colour.** No colour means "normal", "elevated", "high" or anything else
    about a measurement.
    - There are no target bands, threshold lines, status colours, diagnoses or advice.
-   - All surfaces, borders and data colours are neutral greys (R = G = B). The accent
-     (Iris) marks only interactive and selected things: links, the primary button, the
-     focus ring, the current navigation item and checked controls. It never colours data,
-     headings, the brand mark or static icons.
+   - All surfaces and borders are neutral greys (R = G = B). The accent (Iris) marks
+     interactive and selected things: links, the primary button, the focus ring, the
+     current navigation item and checked controls. Chart data marks use `dataInk`, a
+     muted Iris, and the selected mark is full Iris with a ring. The accent never colours
+     headings, the brand mark, sparklines or static icons; mean lines, baselines and grid
+     lines stay neutral, and no chart uses red, green or amber.
    - `danger` and `success` describe the outcome of an application action (a failed save,
      a destructive button), never a reading, and always come with words.
 2. **Colour never carries meaning alone.** Every distinction made by colour is also made
@@ -185,8 +187,10 @@ Unit tests check each pair in both themes against WCAG 2.2 AA:
 - **Text: 4.5:1.** Body text, muted text, accent links, outcome text and axis labels on
   every surface and on the hover and selected fills, and text on the accent and danger
   buttons.
-- **Non-text: 3:1.** Strong borders (input outlines), the focus ring and the three
-  data inks, against every surface and state fill.
+- **Non-text: 3:1.** Strong borders (input outlines), the focus ring, the data inks,
+  `dataInk` (unselected chart marks) and the accent (the selected mark and its ring),
+  against every surface and state fill. `dataInk` is 4.02:1 (light) and 5.51:1 (dark) on
+  cards, at least 3.37:1 on any fill.
 - **Accent against danger.** Iris and the error red stay clearly apart: OKLab ΔE 29.2
   (light) and 20.8 (dark). Errors also always carry an icon and words.
 - **Callouts** have no tinted fill. An error or success callout is the neutral tonal
@@ -210,7 +214,8 @@ Focus is always visible: a 2 px `--color-focus-ring` outline with an offset, nev
 - **Forced colours (Windows contrast themes):**
   - The focus ring uses `Highlight`.
   - The current navigation item keeps a `Highlight` border and an underline.
-  - Chart markers and lines use `CanvasText`, and hollow markers stay hollow.
+  - Chart markers, bars and lines use `CanvasText`, and hollow markers and bars stay
+    hollow. The selected bar uses `Highlight` with its ring.
   - Shapes and dash patterns, not colours, keep the series apart.
   - Shadows, state fills and the data inks are dropped by design.
 - **Reflow:** every page and state works at 320 px wide without horizontal scrolling.

@@ -36,8 +36,10 @@ Plan and decisions: [implementation plan 2e](implementation-plan.md#2e-ui-rework
   individual or daily, exact daily means; unit-tested) and `PressureChartCard`: one SVG
   bar per reading or, when a day's readings do not fit, per day's exact average; outlined
   bars where diastolic ≥ systolic; dashed and dotted mean lines; a readout row with
-  keyboard navigation and a polite live region; forced-colour styles. `dataInk`,
-  `meanLine` and `chartBaseline` tokens. Pulse still uses the Recharts chart (step 11).
+  keyboard navigation and a polite live region; forced-colour styles. `dataInk`
+  (muted Iris, the shared data colour; the selected bar is full Iris plus a ring),
+  `meanLine` and `chartBaseline` (neutral) tokens. Pulse still uses the Recharts chart
+  and its neutral series ink (step 11).
 
 Verification on 2026-12-10, same host: `pnpm check` passed (unit tests: 188 web, 175
 design-tokens, 3 icons, 173 domain, 48 i18n, 40 contracts); `pnpm build` and

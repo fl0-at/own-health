@@ -12,7 +12,8 @@ deleted.
 | Topic                | Decision                                                                                                                                                          |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Direction            | **Hairline**: neutral surfaces, cards drawn by a 1 px hairline plus a surface step, no shadows.                                                                   |
-| Accent               | **Iris**: `#4B4FC0` light, `#A9ACFF` dark. Used only for interactive and selected things.                                                                         |
+| Accent               | **Iris**: `#4B4FC0` light, `#A9ACFF` dark. Used for interactive and selected things.                                                                              |
+| Chart data colour    | Changed later on 2026-12-10: data marks use `dataInk`, a muted Iris, instead of black or white ink; the selected mark is full Iris plus a ring.                   |
 | Dark background      | Off-black `#121212`, one dark theme (no extra true-black option).                                                                                                 |
 | Theme control        | Stays in the header on every layout as a 44 px icon button that opens a three-option panel (System, Light, Dark). Settings gets the same choice under Appearance. |
 | Default range        | **14 days** everywhere (phone, tablet, desktop). Presets become 7, 14, 30, 90 and 365 days.                                                                       |
@@ -50,7 +51,7 @@ All neutrals have R = G = B. No surface carries a tint.
 | `focusRing`      | `#4B4FC0`          | `#A9ACFF`          |                                                              |
 | `danger`         | `#B3261E`          | `#FF8A80`          | action outcomes only                                         |
 | `success`        | `#1D6B3B`          | `#7FCB98`          | action outcomes only                                         |
-| `dataInk` (new)  | `#3D3D3D`          | `#D0D0D0`          | chart marks                                                  |
+| `dataInk` (new)  | `#727BB6`          | `#898CC8`          | chart data marks, muted Iris, shared by every chart          |
 | `meanLine` (new) | `#6B6B6B`          | `#8F8F8F`          | mean lines, sparklines                                       |
 | `chartGrid`      | `#EDEDED`          | `#262626`          | decorative                                                   |
 | `chartAxis`      | `#5E5E5E`          | `#A3A3A3`          | tick labels (= `textMuted`)                                  |
@@ -58,16 +59,21 @@ All neutrals have R = G = B. No surface carries a tint.
 Computed WCAG ratios (the token tests enforce them):
 
 - Light: text 17.93 on white, 15.04 on `selected`; muted 6.48 / 5.44; Iris 6.61 / 5.54;
-  borderStrong 3.69 / 3.10; dataInk 10.86; meanLine 5.33 / 4.47; danger 6.54; success
+  borderStrong 3.69 / 3.10; dataInk 4.02 / 3.37; meanLine 5.33 / 4.47; danger 6.54; success
   6.52. Text on Iris 6.61, on hover 8.71.
 - Dark: text 16.00 on bg, 11.60 on `selected`; muted 7.43 / 5.38; Iris 8.95 / 6.49;
-  borderStrong 4.49 / 3.25; dataInk 12.15; meanLine 5.79 / 4.20; danger 8.21; success
+  borderStrong 4.49 / 3.25; dataInk 5.93 / 4.30 (5.51 on cards); meanLine 5.79 / 4.20; danger 8.21; success
   9.72. Text on Iris 9.22, on hover 11.40.
 - Iris against danger: OKLab ΔE 29.2 light, 20.8 dark. Against success: 25.1 / 20.1.
+- `dataInk` is Iris at about half the chroma (OKLCH 0.600 0.091 277 light, 0.661 0.089 282
+  dark). Against danger: ΔE 24.9 / 21.1. Against the full accent: ΔE 13.7 / 11.7, contrast
+  1.64 / 1.51, so the selected bar is also marked by a ring, never by colour alone.
 
 **Accent rule.** Accent appears on links, the primary button, the focus ring, the selected
-nav glyph and indicator, checked controls, and the selected chart bar with its readout
-label. Never on data marks, headings, the brand mark, static icons, chips or callouts.
+nav glyph and indicator, checked controls, and chart data marks: unselected marks in the
+muted `dataInk`, the selected bar in full accent with a ring, and its readout label. Never
+on headings, the brand mark, sparklines, static icons, chips or callouts. Mean lines,
+the baseline, grid and axis labels stay neutral. No red, green or amber in any chart.
 
 **Callouts.** Neutral surface, a 3 px inline-start rule in `danger` (or `success`), the
 icon and the title in that colour. No tinted fills; `dangerSubtle`, `successSubtle` and
@@ -108,7 +114,8 @@ the table, which always lists every reading.
 
 ## Blood-pressure chart
 
-- **Encoding.** One bar per reading: bottom edge diastolic, top edge systolic, `dataInk`.
+- **Encoding.** One bar per reading: bottom edge diastolic, top edge systolic, `dataInk`
+  (muted Iris).
   The x-axis is local-day slots over the whole range in the display zone; readings within
   a day are ordered by time. Missing days draw nothing.
 - **Several readings a day.** With `slot = plotWidth / days` and `k` the most readings on
@@ -130,13 +137,13 @@ the table, which always lists every reading.
   diastolic." (or "one day's average"), the two mean lines with value and n.
 - **Readout.** A fixed row above the plot, defaulting to the latest bar; hover, tap or
   arrow keys change it. The selected bar gets the accent fill plus a 2 px accent ring at
-  3 px offset.
+  3 px offset; a selected outlined bar stays hollow with a 2 px accent stroke.
 - **Keyboard and screen readers.** One tab stop (`role="group"`, named and described),
   ← → between bars, Home/End, Page Up/Down by 7 days, Escape back to latest; the readout
   is a polite live region updated on keyboard moves; the SVG is `aria-hidden`; the table
   is the text equivalent. Forced colours: `CanvasText` bars, `Highlight` for selection.
 - **Other charts.** Pulse, numeric and weight: value ticks (2 px horizontal marks) in the
-  same slots. Count and duration: zero-based bars, observed zero as a 4 px outlined
+  same slots, in `dataInk` like the BP bars. Count and duration: zero-based `dataInk` bars, observed zero as a 4 px outlined
   square, missing day as nothing. Sparklines: 1 px `meanLine`, no dashed baseline.
 - **Implementation.** Plain SVG components with a pure, unit-tested `barLayout()`;
   Recharts leaves the bundle once every chart is converted.

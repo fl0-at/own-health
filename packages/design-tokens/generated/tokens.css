@@ -88,7 +88,7 @@
   --color-series-systolic: #d0d0d0;
   --color-series-diastolic: #8f8f8f;
   --color-series-pulse: #d0d0d0;
-  --color-data-ink: #d0d0d0;
+  --color-data-ink: #898cc8;
   --color-mean-line: #8f8f8f;
   --color-chart-baseline: #7c7c7c;
   --color-chart-grid: #262626;
@@ -118,7 +118,7 @@
     --color-series-systolic: #3d3d3d;
     --color-series-diastolic: #6b6b6b;
     --color-series-pulse: #3d3d3d;
-    --color-data-ink: #3d3d3d;
+    --color-data-ink: #727bb6;
     --color-mean-line: #6b6b6b;
     --color-chart-baseline: #858585;
     --color-chart-grid: #ededed;
@@ -148,7 +148,7 @@
   --color-series-systolic: #3d3d3d;
   --color-series-diastolic: #6b6b6b;
   --color-series-pulse: #3d3d3d;
-  --color-data-ink: #3d3d3d;
+  --color-data-ink: #727bb6;
   --color-mean-line: #6b6b6b;
   --color-chart-baseline: #858585;
   --color-chart-grid: #ededed;
