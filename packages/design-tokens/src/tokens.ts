@@ -8,9 +8,9 @@
  *
  * Colours never carry clinical meaning. There are no "normal", "elevated" or
  * "high" colours. Every surface and border is a neutral grey (R = G = B). The accent
- * marks interactive and selected things; chart data marks use `dataInk`, a muted
- * tint of the accent, so the selected mark in full accent stands out (it also gets a
- * ring, so selection never rests on colour alone). `danger` and
+ * marks interactive and selected things. Every chart data mark uses `dataInk`, a muted
+ * tint of the accent; the selected mark is full accent plus a ring, so selection never
+ * rests on colour alone. Mean lines, baselines and grid lines are neutral. `danger` and
  * `success` describe the outcome of an application action (for example a failed
  * save), never a measurement, and are always paired with text and an icon.
  */
@@ -39,9 +39,6 @@ export const COLOR_ROLES = [
   'focusRing',
   'danger',
   'success',
-  'seriesSystolic',
-  'seriesDiastolic',
-  'seriesPulse',
   'dataInk',
   'meanLine',
   'chartBaseline',
@@ -55,10 +52,9 @@ export type ColorTheme = Readonly<Record<ColorRole, string>>;
 /**
  * Neutral themes with the Iris accent (docs/ui-rework.md). Surfaces step up in grey:
  * page, card (`surface` plus a hairline), raised panel; `hover` and `selected` are
- * neutral state fills. `dataInk` is the shared data colour of every chart (bars now,
- * value ticks from step 11): a muted Iris, lighter in dark. The `series*` colours are
- * the neutral inks of the charts not yet converted; shapes and dash patterns keep them
- * apart. Mean lines and the baseline stay neutral.
+ * neutral state fills. `dataInk` is the one data colour of every chart: a muted Iris,
+ * lighter in dark. Series that share a chart differ by shape, line style or label.
+ * Mean lines, the baseline and the grid stay neutral.
  */
 export const themes: Readonly<Record<ThemeName, ColorTheme>> = {
   dark: {
@@ -79,9 +75,6 @@ export const themes: Readonly<Record<ThemeName, ColorTheme>> = {
     focusRing: '#a9acff',
     danger: '#ff8a80',
     success: '#7fcb98',
-    seriesSystolic: '#d0d0d0',
-    seriesDiastolic: '#8f8f8f',
-    seriesPulse: '#d0d0d0',
     dataInk: '#898cc8',
     meanLine: '#8f8f8f',
     chartBaseline: '#7c7c7c',
@@ -106,9 +99,6 @@ export const themes: Readonly<Record<ThemeName, ColorTheme>> = {
     focusRing: '#4b4fc0',
     danger: '#b3261e',
     success: '#1d6b3b',
-    seriesSystolic: '#3d3d3d',
-    seriesDiastolic: '#6b6b6b',
-    seriesPulse: '#3d3d3d',
     dataInk: '#727bb6',
     meanLine: '#6b6b6b',
     chartBaseline: '#858585',
@@ -261,21 +251,20 @@ export const CONTRAST_REQUIREMENTS: readonly ContrastRequirement[] = [
       ['success', background, CONTRAST.text],
       ['borderStrong', background, CONTRAST.nonText],
       ['focusRing', background, CONTRAST.nonText],
-      ['seriesSystolic', background, CONTRAST.nonText],
-      ['seriesDiastolic', background, CONTRAST.nonText],
-      ['seriesPulse', background, CONTRAST.nonText],
-      ['meanLine', background, CONTRAST.nonText],
-      ['chartBaseline', background, CONTRAST.nonText],
       ['chartAxis', background, CONTRAST.text],
     ],
   ),
-  // Chart marks: unselected bars and value ticks in `dataInk`; the selected bar and its
-  // ring in `accent`; hollow (diastolic >= systolic) bars draw either as a stroke on
-  // `surface`. Charts sit on cards, but the marks must hold on every surface.
+  // Chart marks on every chart (BP bars, pulse and numeric points, count and duration
+  // bars, sparklines, legend swatches): unselected marks in `dataInk`; the selected mark
+  // and its ring in `accent`; hollow marks draw either as a stroke on `surface`. Mean
+  // lines and the baseline are neutral. Charts sit on cards and the hover band, but the
+  // marks must hold on every surface.
   ...(['bg', 'surface', 'surfaceRaised', 'surfaceSunken', 'hover', 'selected'] as const).flatMap(
     (background): ContrastRequirement[] => [
       ['dataInk', background, CONTRAST.nonText],
       ['accent', background, CONTRAST.nonText],
+      ['meanLine', background, CONTRAST.nonText],
+      ['chartBaseline', background, CONTRAST.nonText],
     ],
   ),
   ['textOnAccent', 'accent', CONTRAST.text],

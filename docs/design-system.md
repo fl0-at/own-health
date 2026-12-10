@@ -15,10 +15,14 @@ code is the reference implementation:
    - There are no target bands, threshold lines, status colours, diagnoses or advice.
    - All surfaces and borders are neutral greys (R = G = B). The accent (Iris) marks
      interactive and selected things: links, the primary button, the focus ring, the
-     current navigation item and checked controls. Chart data marks use `dataInk`, a
-     muted Iris, and the selected mark is full Iris with a ring. The accent never colours
-     headings, the brand mark, sparklines or static icons; mean lines, baselines and grid
-     lines stay neutral, and no chart uses red, green or amber.
+     current navigation item and checked controls. It never colours headings, the brand
+     mark or static icons.
+   - **One rule for chart data.** Every data mark on every chart (BP bars, pulse and
+     numeric points, count and duration bars, sparklines, and the legend swatches of
+     those marks) uses `dataInk`, a muted Iris. The selected or focused mark is full
+     accent plus a ring, and a hollow mark stays hollow. Mean lines, baselines, grid
+     lines and gap markers stay neutral. Series that share a chart differ by shape, line
+     style or label. No chart uses red, green or amber.
    - `danger` and `success` describe the outcome of an application action (a failed save,
      a destructive button), never a reading, and always come with words.
 2. **Colour never carries meaning alone.** Every distinction made by colour is also made
@@ -38,16 +42,16 @@ code is the reference implementation:
 `packages/design-tokens/src/tokens.ts` is the single source of truth. All lengths are
 unitless numbers in CSS pixels, which equal density-independent pixels (dp) on Android.
 
-| Group      | Tokens                                                                                                                                                    |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Colour     | 22 roles per theme: neutral surfaces with hover and selected fills, borders, text, accent, focus ring, action outcomes, three data inks, chart grid, axis |
-| Spacing    | 4 px grid: `0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64`                                                                                                      |
-| Radius     | `sm 6` (chips), `md 10` (buttons, inputs), `lg 12` (cards, panels), `xl 16` (sheet), `pill`                                                               |
-| Type scale | `caption 12/16`, `bodySm 15/20`, `body 17/24`, `titleSm 18/24`, `title 22/28`, `display 32/40`, `kpi 40/44` (size/line height)                            |
-| Font       | Source Sans 3, then the system stack; measurements use lining, tabular figures ([Font](#font))                                                            |
-| Elevation  | No shadows. Level 0 page (`bg`), 1 card (`surface` + hairline), 2 sheet, dialog, panel (`surfaceRaised` + hairline, scrim when modal)                     |
-| Motion     | `durationFast 120 ms`, `durationBase 200 ms`, standard easing; both become 0 under reduced motion                                                         |
-| Layout     | Breakpoints `tablet 640`, `desktop 1024`; sidebar 248, rail 88, top bar 64, bottom bar 64, sheet 448, content max 1280; KPI minimum 224; touch target 44  |
+| Group      | Tokens                                                                                                                                                                      |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Colour     | 22 roles per theme: neutral surfaces with hover and selected fills, borders, text, accent, focus ring, action outcomes, one data ink, mean line, baseline, chart grid, axis |
+| Spacing    | 4 px grid: `0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64`                                                                                                                        |
+| Radius     | `sm 6` (chips), `md 10` (buttons, inputs), `lg 12` (cards, panels), `xl 16` (sheet), `pill`                                                                                 |
+| Type scale | `caption 12/16`, `bodySm 15/20`, `body 17/24`, `titleSm 18/24`, `title 22/28`, `display 32/40`, `kpi 40/44` (size/line height)                                              |
+| Font       | Source Sans 3, then the system stack; measurements use lining, tabular figures ([Font](#font))                                                                              |
+| Elevation  | No shadows. Level 0 page (`bg`), 1 card (`surface` + hairline), 2 sheet, dialog, panel (`surfaceRaised` + hairline, scrim when modal)                                       |
+| Motion     | `durationFast 120 ms`, `durationBase 200 ms`, standard easing; both become 0 under reduced motion                                                                           |
+| Layout     | Breakpoints `tablet 640`, `desktop 1024`; sidebar 248, rail 88, top bar 64, bottom bar 64, sheet 448, content max 1280; KPI minimum 224; touch target 44                    |
 
 ### Web
 
@@ -187,10 +191,12 @@ Unit tests check each pair in both themes against WCAG 2.2 AA:
 - **Text: 4.5:1.** Body text, muted text, accent links, outcome text and axis labels on
   every surface and on the hover and selected fills, and text on the accent and danger
   buttons.
-- **Non-text: 3:1.** Strong borders (input outlines), the focus ring, the data inks,
-  `dataInk` (unselected chart marks) and the accent (the selected mark and its ring),
-  against every surface and state fill. `dataInk` is 4.02:1 (light) and 5.51:1 (dark) on
-  cards, at least 3.37:1 on any fill.
+- **Non-text: 3:1.** Strong borders (input outlines) and the focus ring against every
+  surface and state fill.
+- **Chart marks: 3:1.** `dataInk` (every unselected data mark), the accent (the selected
+  mark and its ring), `meanLine` and `chartBaseline`, each against every surface and
+  state fill. `dataInk` is 4.02:1 (light) and 5.51:1 (dark) on cards, at least 3.37:1 on
+  any fill.
 - **Accent against danger.** Iris and the error red stay clearly apart: OKLab ΔE 29.2
   (light) and 20.8 (dark). Errors also always carry an icon and words.
 - **Callouts** have no tinted fill. An error or success callout is the neutral tonal
@@ -215,9 +221,9 @@ Focus is always visible: a 2 px `--color-focus-ring` outline with an offset, nev
   - The focus ring uses `Highlight`.
   - The current navigation item keeps a `Highlight` border and an underline.
   - Chart markers, bars and lines use `CanvasText`, and hollow markers and bars stay
-    hollow. The selected bar uses `Highlight` with its ring.
+    hollow. The selected mark on every chart uses `Highlight` with its ring.
   - Shapes and dash patterns, not colours, keep the series apart.
-  - Shadows, state fills and the data inks are dropped by design.
+  - Shadows, state fills and the data colour are dropped by design.
 - **Reflow:** every page and state works at 320 px wide without horizontal scrolling.
   Only data tables scroll sideways, inside their own container. The browser check counts
   any element past the viewport edge, even when an ancestor clips it. Exceptions are
@@ -343,20 +349,22 @@ Focus is always visible: a 2 px `--color-focus-ring` outline with an offset, nev
 
 ## Chart conventions
 
-| Series    | Unit                     | Marker                                     | Mean line                    | Colour token      |
-| --------- | ------------------------ | ------------------------------------------ | ---------------------------- | ----------------- |
-| Systolic  | mmHg                     | filled triangle                            | dashed                       | `seriesSystolic`  |
-| Diastolic | mmHg                     | hollow circle                              | dotted                       | `seriesDiastolic` |
-| Pulse     | bpm                      | filled diamond                             | dashed                       | `seriesPulse`     |
-| Numeric   | configured unit          | filled diamond                             | dashed, measurement-weighted | `seriesSystolic`  |
-| Count     | configured unit or count | solid bars; hollow circle at observed zero | none                         | `seriesDiastolic` |
-| Duration  | seconds                  | outlined bars; square at observed zero     | none                         | `seriesPulse`     |
+| Series    | Unit                     | Marker                                     | Mean line                    |
+| --------- | ------------------------ | ------------------------------------------ | ---------------------------- |
+| Systolic  | mmHg                     | filled triangle                            | dashed                       |
+| Diastolic | mmHg                     | hollow circle                              | dotted                       |
+| Pulse     | bpm                      | filled diamond                             | dashed                       |
+| Numeric   | configured unit          | filled diamond                             | dashed, measurement-weighted |
+| Count     | configured unit or count | solid bars; hollow circle at observed zero | none                         |
+| Duration  | seconds                  | outlined bars; square at observed zero     | none                         |
 
 `components/dashboard/chart-series.ts` is the table the Android app mirrors.
 
-The series tokens are neutral inks: systolic and pulse `#3D3D3D` (light) / `#D0D0D0`
-(dark), diastolic `#6B6B6B` / `#8F8F8F`. Markers and dash patterns tell the series apart.
-Milestone 2e replaces these marks with bars and value ticks ([UI rework](ui-rework.md)).
+Every series draws in `dataInk` (`#727BB6` light, `#898CC8` dark); markers and dash
+patterns tell the series apart, and mean lines use the neutral `meanLine`. The active mark
+(hover, touch or keyboard) is full accent with a 2 px ring: `activeShape` on the Recharts
+scatter charts, `activeBar` on the bar charts, the readout selection on the BP bar chart.
+Milestone 2e replaces the scatter marks with bars and value ticks ([UI rework](ui-rework.md)).
 
 - Blood pressure and pulse are separate charts, because they have different units.
 - **BP range bars:** a vertical bar joins each paired diastolic and systolic marker;
@@ -393,7 +401,8 @@ Milestone 2e replaces these marks with bars and value ticks ([UI rework](ui-rewo
     (ADR 0022). No per-tracker requests or generic overview sparklines are added.
   - Count and day sparklines are bars per day; a missing day is a baseline tick, not
     nothing.
-  - Value sparklines use round and square markers with dashed and dotted means.
+  - Value sparklines use round and square `dataInk` markers with dashed and dotted
+    neutral means; bar sparklines use `dataInk` bars.
   - All are `aria-hidden` and paired with a text summary.
 - **Forbidden:** threshold or target lines, shaded bands, and colour changes by value.
 

@@ -2,9 +2,9 @@ import type { Translator } from '../i18n/formatters';
 import type { SeriesKey } from './dashboard-data';
 
 /**
- * Every series is told apart by marker shape and mean-line style as well as
- * colour, so no reading of the chart depends on colour vision. The Android
- * app mirrors this table.
+ * Every series draws in the one data colour (`dataInk`) and is told apart by
+ * marker shape and mean-line style, so no reading of the chart depends on colour
+ * vision. The Android app mirrors this table.
  */
 export interface SeriesStyle {
   readonly key: SeriesKey;

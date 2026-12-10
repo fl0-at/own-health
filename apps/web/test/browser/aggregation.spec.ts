@@ -121,10 +121,15 @@ for (const kind of ['numeric', 'count', 'duration'] as const) {
       await expect(markers.first().locator('title')).toContainText(
         expected.find((point) => point.observed)!.text,
       );
-      await markers.first().hover();
+      // Hover like a pointer, by position: Recharts re-renders the active mark in its own
+      // layer, so an element-bound hover would chase the remounted node.
+      const box = (await markers.first().boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await expect(page.locator('.recharts-tooltip-wrapper')).toContainText(
         expected.find((point) => point.observed)!.text,
       );
+      // The hovered mark is selected with a ring, not by colour alone.
+      await expect(page.getByTestId('scalar-chart').getByTestId('selection-ring')).toHaveCount(1);
       if (kind === 'numeric') {
         const dailyResponse = page.waitForResponse(
           (response) =>

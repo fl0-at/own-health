@@ -9,24 +9,24 @@ deleted.
 
 ## Decisions
 
-| Topic                | Decision                                                                                                                                                          |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Direction            | **Hairline**: neutral surfaces, cards drawn by a 1 px hairline plus a surface step, no shadows.                                                                   |
-| Accent               | **Iris**: `#4B4FC0` light, `#A9ACFF` dark. Used for interactive and selected things.                                                                              |
-| Chart data colour    | Changed later on 2026-12-10: data marks use `dataInk`, a muted Iris, instead of black or white ink; the selected mark is full Iris plus a ring.                   |
-| Dark background      | Off-black `#121212`, one dark theme (no extra true-black option).                                                                                                 |
-| Theme control        | Stays in the header on every layout as a 44 px icon button that opens a three-option panel (System, Light, Dark). Settings gets the same choice under Appearance. |
-| Default range        | **14 days** everywhere (phone, tablet, desktop). Presets become 7, 14, 30, 90 and 365 days.                                                                       |
-| BP chart             | Bars only: one bar per reading, diastolic at the bottom, systolic at the top. Individual bars side by side when they fit, daily averages otherwise.               |
-| Diastolic ≥ systolic | Drawn as an outlined bar, with a legend line shown only when such a bar is present.                                                                               |
-| Icons                | Phosphor, Regular as base, Fill only for selected states, no Duotone. Path data copied into a data-only workspace package, not the React package.                 |
-| Weight icon          | Phosphor `Scales` (balance scale) for now.                                                                                                                        |
-| Brand mark           | Our own heart mark stays.                                                                                                                                         |
-| Success colour       | Stays green, always with the CheckCircle icon and text.                                                                                                           |
-| Mean labels          | Legend only; no direct labels at the line ends.                                                                                                                   |
-| Totals tables        | Unchanged (one row per day); revisit after the 14-day default ships.                                                                                              |
-| Caption size         | Try 13 px in the type step; keep 12 px if any layout budget would need raising.                                                                                   |
-| Bundle budget        | `check:bundle` gains a client-JS size budget in step 1.                                                                                                           |
+| Topic                | Decision                                                                                                                                                             |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Direction            | **Hairline**: neutral surfaces, cards drawn by a 1 px hairline plus a surface step, no shadows.                                                                      |
+| Accent               | **Iris**: `#4B4FC0` light, `#A9ACFF` dark. Used for interactive and selected things.                                                                                 |
+| Chart data colour    | Changed later on 2026-12-10: every data mark on every chart uses `dataInk`, a muted Iris; the selected mark is full Iris plus a ring. The `series*` tokens are gone. |
+| Dark background      | Off-black `#121212`, one dark theme (no extra true-black option).                                                                                                    |
+| Theme control        | Stays in the header on every layout as a 44 px icon button that opens a three-option panel (System, Light, Dark). Settings gets the same choice under Appearance.    |
+| Default range        | **14 days** everywhere (phone, tablet, desktop). Presets become 7, 14, 30, 90 and 365 days.                                                                          |
+| BP chart             | Bars only: one bar per reading, diastolic at the bottom, systolic at the top. Individual bars side by side when they fit, daily averages otherwise.                  |
+| Diastolic ≥ systolic | Drawn as an outlined bar, with a legend line shown only when such a bar is present.                                                                                  |
+| Icons                | Phosphor, Regular as base, Fill only for selected states, no Duotone. Path data copied into a data-only workspace package, not the React package.                    |
+| Weight icon          | Phosphor `Scales` (balance scale) for now.                                                                                                                           |
+| Brand mark           | Our own heart mark stays.                                                                                                                                            |
+| Success colour       | Stays green, always with the CheckCircle icon and text.                                                                                                              |
+| Mean labels          | Legend only; no direct labels at the line ends.                                                                                                                      |
+| Totals tables        | Unchanged (one row per day); revisit after the 14-day default ships.                                                                                                 |
+| Caption size         | Try 13 px in the type step; keep 12 px if any layout budget would need raising.                                                                                      |
+| Bundle budget        | `check:bundle` gains a client-JS size budget in step 1.                                                                                                              |
 
 ## Colour
 
@@ -52,7 +52,7 @@ All neutrals have R = G = B. No surface carries a tint.
 | `danger`         | `#B3261E`          | `#FF8A80`          | action outcomes only                                         |
 | `success`        | `#1D6B3B`          | `#7FCB98`          | action outcomes only                                         |
 | `dataInk` (new)  | `#727BB6`          | `#898CC8`          | chart data marks, muted Iris, shared by every chart          |
-| `meanLine` (new) | `#6B6B6B`          | `#8F8F8F`          | mean lines, sparklines                                       |
+| `meanLine` (new) | `#6B6B6B`          | `#8F8F8F`          | mean lines on every chart, sparklines included               |
 | `chartGrid`      | `#EDEDED`          | `#262626`          | decorative                                                   |
 | `chartAxis`      | `#5E5E5E`          | `#A3A3A3`          | tick labels (= `textMuted`)                                  |
 
@@ -69,11 +69,18 @@ Computed WCAG ratios (the token tests enforce them):
   dark). Against danger: ΔE 24.9 / 21.1. Against the full accent: ΔE 13.7 / 11.7, contrast
   1.64 / 1.51, so the selected bar is also marked by a ring, never by colour alone.
 
+**Data-mark rule (one rule for every chart).** Every data mark uses `dataInk`: BP bars,
+pulse and numeric (weight) points, count and duration bars, sparkline bars and markers,
+and the legend swatches of those marks. The selected or focused mark is full accent plus a
+non-colour cue: a 2 px ring at 3 px offset, and a hollow mark stays hollow with an accent
+stroke. Mean lines, baselines, grid lines, axis labels and gap markers stay neutral, and so
+does the brand mark. Where two series share a chart they differ by shape, line style or
+label, never by colour alone. No red, green or amber in any chart.
+
 **Accent rule.** Accent appears on links, the primary button, the focus ring, the selected
-nav glyph and indicator, checked controls, and chart data marks: unselected marks in the
-muted `dataInk`, the selected bar in full accent with a ring, and its readout label. Never
-on headings, the brand mark, sparklines, static icons, chips or callouts. Mean lines,
-the baseline, grid and axis labels stay neutral. No red, green or amber in any chart.
+nav glyph and indicator, checked controls, the selected chart mark and its readout label,
+and, as the muted `dataInk`, on every chart data mark. Never on headings, the brand mark,
+static icons, chips or callouts.
 
 **Callouts.** Neutral surface, a 3 px inline-start rule in `danger` (or `success`), the
 icon and the title in that colour. No tinted fills; `dangerSubtle`, `successSubtle` and
@@ -143,8 +150,11 @@ the table, which always lists every reading.
   is a polite live region updated on keyboard moves; the SVG is `aria-hidden`; the table
   is the text equivalent. Forced colours: `CanvasText` bars, `Highlight` for selection.
 - **Other charts.** Pulse, numeric and weight: value ticks (2 px horizontal marks) in the
-  same slots, in `dataInk` like the BP bars. Count and duration: zero-based `dataInk` bars, observed zero as a 4 px outlined
-  square, missing day as nothing. Sparklines: 1 px `meanLine`, no dashed baseline.
+  same slots. Count and duration: zero-based bars, observed zero as a 4 px outlined
+  square, missing day as nothing. All follow the data-mark rule; until step 11 converts
+  them, the Recharts pulse, numeric, count and duration charts already use `dataInk` and
+  draw their active point or bar (hover, touch or keyboard) in accent with a ring.
+  Sparklines: `dataInk` marks, `meanLine` means, no dashed baseline.
 - **Implementation.** Plain SVG components with a pure, unit-tested `barLayout()`;
   Recharts leaves the bundle once every chart is converted.
 

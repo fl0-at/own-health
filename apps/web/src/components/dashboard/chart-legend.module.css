@@ -34,16 +34,12 @@
   color: var(--color-text);
 }
 
-.systolic {
-  color: var(--color-series-systolic);
-}
-
-.diastolic {
-  color: var(--color-series-diastolic);
-}
-
+/* Swatches match the marks: the shared data colour for markers, the neutral mean-line
+   colour for mean lines. */
+.systolic,
+.diastolic,
 .pulse {
-  color: var(--color-series-pulse);
+  color: var(--color-data-ink);
 }
 
 .hollow {
@@ -54,7 +50,7 @@
 
 .dashed,
 .dotted {
-  stroke: currentColor;
+  stroke: var(--color-mean-line);
   stroke-width: 2;
 }
 
@@ -84,5 +80,10 @@
 
   .hollow {
     fill: Canvas;
+  }
+
+  .dashed,
+  .dotted {
+    stroke: CanvasText;
   }
 }

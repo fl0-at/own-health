@@ -8,6 +8,7 @@ import {
   ResponsiveContainer,
   Scatter,
   ScatterChart,
+  Symbols,
   Tooltip,
   XAxis,
   YAxis,
@@ -19,7 +20,7 @@ import { useTranslations } from 'use-intl';
 
 import { useFormatters, type Formatters, type Translator } from '../i18n/formatters';
 import { unitLabel } from '../i18n/unit-label';
-import { SERIES, seriesText } from './chart-series';
+import { SERIES, seriesText, type SeriesStyle } from './chart-series';
 import { valueAxis, type ChartAxis, type ChartDatum, type SeriesKey } from './dashboard-data';
 import styles from './measurement-chart.module.css';
 
@@ -53,6 +54,37 @@ function HollowCircle({ cx, cy }: ShapeProps): ReactElement {
     return <g />;
   }
   return <circle className={styles.hollow} cx={cx} cy={cy} r={4.5} />;
+}
+
+/** Distance from the marker centre to the selection ring. */
+const RING_RADIUS = 11;
+
+/**
+ * The active point (hover, touch or keyboard, through the Recharts tooltip): the same
+ * marker in full accent plus a ring, so the selection never rests on colour alone.
+ */
+function activeMarker(marker: SeriesStyle['marker']) {
+  return function ActiveMarker({ cx, cy }: ShapeProps): ReactElement {
+    if (typeof cx !== 'number' || typeof cy !== 'number') {
+      return <g />;
+    }
+    return (
+      <g data-testid="selected-mark">
+        <circle
+          className={styles.ring}
+          cx={cx}
+          cy={cy}
+          r={RING_RADIUS}
+          data-testid="selection-ring"
+        />
+        {marker === 'circle' ? (
+          <circle className={cls('hollow', 'chosen')} cx={cx} cy={cy} r={4.5} />
+        ) : (
+          <Symbols className={cls('chosen')} type={marker} cx={cx} cy={cy} size={64} />
+        )}
+      </g>
+    );
+  };
 }
 
 function PressureRanges({ data }: { readonly data: readonly ChartDatum[] }) {
@@ -192,6 +224,7 @@ export function MeasurementChart({
               fill="currentColor"
               isAnimationActive={false}
               shape={SERIES[key].marker === 'circle' ? HollowCircle : SERIES[key].marker}
+              activeShape={activeMarker(SERIES[key].marker)}
             />
           ))}
         </ScatterChart>

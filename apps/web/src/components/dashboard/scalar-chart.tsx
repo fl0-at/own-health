@@ -39,6 +39,11 @@ import {
 } from './scalar-data';
 import styles from './scalar-chart.module.css';
 
+/** Gap between a selected mark and its ring. */
+const RING_OFFSET = 3;
+/** Edge of the observed-zero circle (r = 3) and square. */
+const ZERO_MARK = 6;
+
 export interface ScalarChartProps {
   readonly detail: ScalarDetail;
   readonly data?: readonly ScalarDatum[];
@@ -76,10 +81,61 @@ function Frame({
     !numeric,
   );
   const axis = chartAxisFor(detail);
+  /**
+   * A numeric point as a diamond. The active point (hover, touch or keyboard, through
+   * the Recharts tooltip) is the same diamond in full accent plus a ring, so the
+   * selection never rests on colour alone.
+   */
+  const diamond = (props: unknown, active: boolean) => {
+    if (
+      !props ||
+      typeof props !== 'object' ||
+      !('cx' in props) ||
+      !('cy' in props) ||
+      !('payload' in props)
+    )
+      return <g />;
+    const { cx, cy, payload } = props;
+    if (
+      typeof cx !== 'number' ||
+      typeof cy !== 'number' ||
+      !payload ||
+      typeof payload !== 'object' ||
+      !('key' in payload)
+    )
+      return <g />;
+    const point = plotted.find((point) => point.key === payload.key);
+    if (!point || !point.observed) return <g />;
+    const path = (
+      <path
+        data-exact={point.exact ?? ''}
+        data-samples={point.samples}
+        d={`M${cx} ${cy - 5}l5 5-5 5-5-5Z`}
+        fill="currentColor"
+      >
+        <title>{scalarTooltip(point, unit, t)}</title>
+      </path>
+    );
+    return active ? (
+      <g className={styles.chosen} data-testid="selected-mark">
+        <circle
+          className={styles.ring}
+          cx={cx}
+          cy={cy}
+          r={5 + RING_OFFSET + 1}
+          data-testid="selection-ring"
+        />
+        {path}
+      </g>
+    ) : (
+      path
+    );
+  };
   const tooltip = (
     <Tooltip
       isAnimationActive={false}
       filterNull={false}
+      cursor={{ className: styles.cursor ?? '' }}
       content={({ active, activeIndex }) => {
         const point = activeIndex === undefined ? undefined : plotted[Number(activeIndex)];
         return active && point ? (
@@ -158,7 +214,7 @@ function Frame({
       }
     >
       <div
-        className={`${styles.chart} ${styles[detail.tracker.kind]}`}
+        className={`${styles.chart} ${styles[detail.tracker.kind] ?? ''}`}
         role="img"
         aria-label={t('chart.scalar.label', {
           name,
@@ -194,37 +250,8 @@ function Frame({
               <Scatter
                 dataKey="value"
                 name={name}
-                shape={(props: unknown) => {
-                  if (
-                    !props ||
-                    typeof props !== 'object' ||
-                    !('cx' in props) ||
-                    !('cy' in props) ||
-                    !('payload' in props)
-                  )
-                    return <g />;
-                  const { cx, cy, payload } = props;
-                  if (
-                    typeof cx !== 'number' ||
-                    typeof cy !== 'number' ||
-                    !payload ||
-                    typeof payload !== 'object' ||
-                    !('key' in payload)
-                  )
-                    return <g />;
-                  const point = plotted.find((point) => point.key === payload.key);
-                  if (!point || !point.observed) return <g />;
-                  return (
-                    <path
-                      data-exact={point.exact ?? ''}
-                      data-samples={point.samples}
-                      d={`M${cx} ${cy - 5}l5 5-5 5-5-5Z`}
-                      fill="currentColor"
-                    >
-                      <title>{scalarTooltip(point, unit, t)}</title>
-                    </path>
-                  );
-                }}
+                shape={(props: unknown) => diamond(props, false)}
+                activeShape={(props: unknown) => diamond(props, true)}
                 fill="currentColor"
                 isAnimationActive={false}
               />
@@ -256,6 +283,7 @@ function Frame({
                 name={name}
                 fill="currentColor"
                 isAnimationActive={false}
+                activeBar
                 shape={(props: unknown) => {
                   if (
                     !props ||
@@ -278,13 +306,28 @@ function Frame({
                     return <g />;
                   const point = plotted[originalDataIndex];
                   if (!point || point.value === null) return <g />;
+                  // A missing day is not a data mark, so it never takes the selection.
+                  const active = 'isActive' in props && props.isActive === true && point.observed;
                   return (
                     <g
+                      className={active ? styles.chosen : undefined}
+                      data-testid={active ? 'selected-mark' : undefined}
                       data-observed={point.observed}
                       data-exact={point.exact ?? ''}
                       data-samples={point.samples}
                     >
                       <title>{scalarTooltip(point, unit, t)}</title>
+                      {active ? (
+                        <rect
+                          className={styles.ring}
+                          data-testid="selection-ring"
+                          x={(point.value === 0 ? x + width / 2 - ZERO_MARK / 2 : x) - RING_OFFSET}
+                          y={(point.value === 0 ? y - ZERO_MARK : y) - RING_OFFSET}
+                          width={(point.value === 0 ? ZERO_MARK : width) + 2 * RING_OFFSET}
+                          height={(point.value === 0 ? ZERO_MARK : height) + 2 * RING_OFFSET}
+                          rx={RING_OFFSET}
+                        />
+                      ) : null}
                       {point.value === 0 ? (
                         point.observed ? (
                           detail.tracker.kind === 'count' ? (

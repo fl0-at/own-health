@@ -10,7 +10,7 @@
 }
 
 .bar {
-  fill: var(--color-series-systolic);
+  fill: var(--color-data-ink);
 }
 
 /* Days without readings: a short muted tick at the baseline, so a gap stays visible. */
@@ -18,16 +18,12 @@
   fill: var(--color-border-strong);
 }
 
-.systolic {
-  stroke: var(--color-series-systolic);
-}
-
-.diastolic {
-  stroke: var(--color-series-diastolic);
-}
-
+/* Markers use the shared data colour; round versus square markers tell the series
+   apart. */
+.systolic,
+.diastolic,
 .pulse {
-  stroke: var(--color-series-pulse);
+  stroke: var(--color-data-ink);
 }
 
 /* Zero-length segments with round or square caps draw undistorted markers in a
@@ -48,8 +44,10 @@
   stroke-linecap: square;
 }
 
+/* Mean lines stay neutral; dashed versus dotted names the series. */
 .dashed,
 .dotted {
+  stroke: var(--color-mean-line);
   stroke-width: 1.5px;
   vector-effect: non-scaling-stroke;
   opacity: 0.9;
@@ -76,7 +74,9 @@
 
   .systolic,
   .diastolic,
-  .pulse {
+  .pulse,
+  .dashed,
+  .dotted {
     stroke: CanvasText;
   }
 }

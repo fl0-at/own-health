@@ -1,15 +1,9 @@
+/* Every kind draws in the shared data colour; bar style and zero markers tell the
+   kinds apart. */
 .chart {
   width: 100%;
   min-width: 0;
-  color: var(--color-series-systolic);
-}
-
-.count {
-  color: var(--color-series-diastolic);
-}
-
-.duration {
-  color: var(--color-series-pulse);
+  color: var(--color-data-ink);
 }
 
 .chart :global(.recharts-cartesian-grid line) {
@@ -26,9 +20,21 @@
   font-variant-numeric: var(--font-numeric);
 }
 
+/* The mean line stays neutral. */
 .mean :global(line) {
-  stroke: currentColor;
+  stroke: var(--color-mean-line);
   stroke-dasharray: 6 4;
+}
+
+/* Hover cursor: a neutral band behind a bar, a dashed cross on the point chart. */
+.cursor {
+  fill: var(--color-hover);
+  stroke: var(--color-border-strong);
+  stroke-dasharray: 3 3;
+}
+
+.cursor:global(.recharts-rectangle) {
+  stroke: none;
 }
 
 .bar {
@@ -42,9 +48,22 @@
   stroke-width: 2;
 }
 
+/* A day without entries is not a data mark: a neutral dotted placeholder. */
 .placeholder {
-  stroke: currentColor;
+  stroke: var(--color-border-strong);
   stroke-dasharray: 1 4;
+}
+
+/* The active mark (hover, touch or keyboard): full accent plus a ring, so the
+   selection never rests on colour alone. Outlined bars and zero markers stay hollow. */
+.chosen {
+  color: var(--color-accent);
+}
+
+.ring {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 2px;
 }
 
 .legend {
@@ -94,6 +113,22 @@
   .duration .bar,
   .zero {
     fill: Canvas;
+  }
+
+  .mean :global(line) {
+    stroke: CanvasText;
+  }
+
+  .placeholder {
+    stroke: GrayText;
+  }
+
+  .chosen {
+    color: Highlight;
+  }
+
+  .ring {
+    stroke: Highlight;
   }
 
   .chart :global(.recharts-surface:focus-visible) {

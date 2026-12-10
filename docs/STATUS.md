@@ -39,7 +39,11 @@ Plan and decisions: [implementation plan 2e](implementation-plan.md#2e-ui-rework
   keyboard navigation and a polite live region; forced-colour styles. `dataInk`
   (muted Iris, the shared data colour; the selected bar is full Iris plus a ring),
   `meanLine` and `chartBaseline` (neutral) tokens. Pulse still uses the Recharts chart
-  and its neutral series ink (step 11).
+  (step 11).
+- **One data-mark rule (2026-12-10):** every chart (BP bars, pulse and numeric points,
+  count and duration bars, sparklines, legend swatches) draws data in `dataInk`; the
+  active mark is full accent plus a ring (`activeShape` / `activeBar` on the Recharts
+  charts); mean lines, baselines and grid stay neutral. The `series*` tokens are removed.
 
 Verification on 2026-12-10, same host: `pnpm check` passed (unit tests: 188 web, 175
 design-tokens, 3 icons, 173 domain, 48 i18n, 40 contracts); `pnpm build` and
