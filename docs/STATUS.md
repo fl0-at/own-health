@@ -1,12 +1,48 @@
 # Status
 
-Last updated: PR #5 Copilot review findings on fbb7671 (after milestone 2d checkpoint 2d.8).
+Last updated: PR #5 trackers.spec chooser race (after the Copilot review findings on fbb7671).
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
 specification do not imply that a feature exists.
 
 ## Implemented
+
+### PR #5 trackers.spec chooser race (CI failure)
+
+- CI failed `trackers.spec.ts` (scalar kinds add, edit, notes, backdating, bounds and
+  delete) at the "Choose a tracker" assertion. The error context showed the "Add a
+  blood-pressure reading" form open while the History filter already listed all four
+  trackers: "Add reading" was clicked before the client had applied the tracker
+  directory, so the diary machine knew only blood pressure and opened its form directly.
+- Test-side fix, no product change: new `trackerDirectoryReady(page, names, language)` in
+  `test/browser/support/trackers.ts`. It waits with web-first assertions until the
+  History "Tracker" filter (rendered from the same diary-machine tracker list that
+  `openSheet` uses) is enabled, has an option for each named active tracker, and has
+  exactly `names.length + 1` options. No timeouts, retries or sleeps were added and no
+  assertion was weakened.
+- Applied wherever trackers are seeded or created and the chooser is then expected:
+  `trackers.spec.ts` (the failing test), `tracker-screenshots.spec.ts`,
+  `settings.spec.ts` (API-created Weight and Custom kg, then the History chooser) and the
+  shared `walkTrackerViews` walk (accessibility and language walks). The other "Add
+  reading" clicks (diary, history, shell, time zones, screenshots, accessibility) are on
+  accounts with only blood pressure and expect its form directly. The second test in
+  `trackers.spec.ts` and the archived branch of `walkTrackerViews` already wait through
+  `selectOption` on a seeded tracker's option.
+- Open product question, not implemented: "Add reading" opens the blood-pressure form
+  while the directory is still loading.
+- Verification (2026-12-10, Windows, fresh production build; no commit):
+  - `pnpm check` passed: 22 root checks; unit tests: design tokens 107, domain 173,
+    contracts 40, i18n 48, web 161.
+  - `OWNHEALTH_BROWSER_GREP='(trackers|diary|history|settings)\.spec\.ts'` through
+    `pnpm test:integration`: **45 passed**; bootstrap 18, PostgreSQL 67, HTTP 122.
+  - Reproduction, using an uncommitted temporary route that delayed
+    `GET /api/v1/trackers` by 2 s (since removed): without the wait the failing test failed
+    3/3 at the same "Choose a tracker" assertion as CI. With the wait it passed 3/3.
+  - With uncommitted temporary CDP CPU throttling at 6x (since removed) and
+    `OWNHEALTH_BROWSER_REPEAT=10`, all of `trackers.spec.ts` passed **20/20** in 8.5
+    minutes. Throttling alone did not reproduce the race: 10/10 passed without the wait.
+    The race depends on when the directory response arrives, not on client CPU speed.
 
 ### PR #5 review findings (Copilot review of fbb7671)
 

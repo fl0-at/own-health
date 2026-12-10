@@ -46,6 +46,31 @@ export const SCALAR_FIXTURES = [
   },
 ] as const;
 
+/**
+ * Waits until the client has loaded the tracker directory: the History "Tracker" filter (which
+ * renders the diary machine's tracker list, the same list "Add reading" uses to decide between
+ * the chooser and a direct form) offers exactly "All trackers" plus every named, non-archived
+ * tracker. Call it on the History view before the first "Add reading" that expects the chooser.
+ */
+export async function trackerDirectoryReady(
+  page: Page,
+  names: readonly string[],
+  language: UiLanguage = english,
+): Promise<void> {
+  const text = language.text;
+  const filter = page.getByLabel(text('history.tracker'), { exact: true });
+  await expect(filter).toBeEnabled();
+  for (const name of names) {
+    await expect(
+      filter.getByRole('option', {
+        name: text('entry.row.tracker', { tracker: name, archived: 'no' }),
+        exact: true,
+      }),
+    ).toBeAttached();
+  }
+  await expect(filter.getByRole('option')).toHaveCount(names.length + 1);
+}
+
 export async function seedTrackers(page: Page, withEntries = true): Promise<GenericTracker[]> {
   const headers = { Origin: new URL(page.url()).origin };
   const trackers: GenericTracker[] = [];
@@ -175,6 +200,11 @@ export async function walkTrackerViews(
     .getByRole('navigation', { name: text('nav.main') })
     .getByRole('link', { name: text('nav.history') })
     .click();
+  await trackerDirectoryReady(
+    page,
+    [text('trackers.blood_pressure.name'), ...SCALAR_FIXTURES.map((fixture) => fixture.name)],
+    language,
+  );
   await expect(
     page.getByText(numericSummary, { exact: true }).filter({ visible: true }),
   ).toBeVisible();

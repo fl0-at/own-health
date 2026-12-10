@@ -5,7 +5,13 @@ import { formatLocalDateTime } from '@ownhealth/domain';
 
 import { closeBrowserTestDb, createBrowserAccount } from './support/accounts';
 import { newIsolatedContext, signIn } from './support/ui';
-import { archiveTracker, savedEntry, SCALAR_FIXTURES, seedTrackers } from './support/trackers';
+import {
+  archiveTracker,
+  savedEntry,
+  SCALAR_FIXTURES,
+  seedTrackers,
+  trackerDirectoryReady,
+} from './support/trackers';
 import { seed, utcDaysAgo } from './support/seed';
 import { expect, test } from './support/fixtures';
 
@@ -24,6 +30,10 @@ test('scalar kinds add, edit, notes, backdating, bounds and delete through the d
       .getByRole('navigation', { name: 'Main' })
       .getByRole('link', { name: 'History' })
       .click();
+    await trackerDirectoryReady(page, [
+      'Blood pressure',
+      ...SCALAR_FIXTURES.map((fixture) => fixture.name),
+    ]);
     for (const fixture of SCALAR_FIXTURES) {
       const tracker = trackers.find((item) => item.kind === fixture.kind);
       if (!tracker) throw new Error('Missing synthetic tracker.');

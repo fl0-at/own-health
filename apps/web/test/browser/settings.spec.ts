@@ -28,6 +28,7 @@ import {
   walkSettingsViews,
 } from './support/settings';
 import { utcDaysAgo } from './support/seed';
+import { trackerDirectoryReady } from './support/trackers';
 import { expect, test } from './support/fixtures';
 
 test.afterAll(closeBrowserTestDb);
@@ -604,6 +605,7 @@ test('settings API-created weight displays lb and back in kg everywhere, custom 
       .getByRole('navigation', { name: 'Main' })
       .getByRole('link', { name: 'History' })
       .click();
+    await trackerDirectoryReady(page, ['Blood pressure', 'Weight', 'Custom kg']);
     await expect(
       page.getByText('180.5 lb', { exact: true }).filter({ visible: true }),
     ).toBeVisible();
