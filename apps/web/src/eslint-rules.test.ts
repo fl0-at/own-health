@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 // Lints probe snippets as if they were a client component, through the real
 // workspace configuration, to prove the project bans cannot be sidestepped.
 const repoRoot = fileURLToPath(new URL('../../../', import.meta.url));
-const clientComponent = fileURLToPath(new URL('./components/theme-select.tsx', import.meta.url));
+const clientComponent = fileURLToPath(new URL('./components/theme-control.tsx', import.meta.url));
 const eslint = new ESLint({ cwd: repoRoot });
 
 async function restrictedRules(code: string): Promise<string[]> {

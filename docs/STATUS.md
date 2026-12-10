@@ -1,12 +1,54 @@
 # Status
 
-Last updated: PR #5 catalogue directory in the container (Copilot claim checked).
+Last updated: milestone 2e UI rework, steps 1–6 and 9–10 (2026-12-10).
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
 specification do not imply that a feature exists.
 
 ## Implemented
+
+### Milestone 2e UI rework, steps 1–6 and 9–10 (2026-12-10)
+
+Plan and decisions: [implementation plan 2e](implementation-plan.md#2e-ui-rework),
+[UI rework spec](ui-rework.md), [ADR 0023](adr/0023-icon-data-and-chart-rendering.md).
+
+- **Bundle budget (step 1):** `check:bundle` measures client JavaScript per page (gzip):
+  baseline 379–383 KiB for signed-in pages, 149 KiB for sign-in; budgets 390 and 155 KiB.
+  After these steps: 383.0–386.4 KiB and 150.6 KiB. Baseline screenshots:
+  `apps/web/screenshots/rework-0` (608 PNGs, git-ignored).
+- **Colour (step 2):** neutral themes (white; off-black `#121212`), Iris accent
+  `#4B4FC0` / `#A9ACFF`, new `hover` and `selected` roles; `accentSubtle`,
+  `dangerSubtle` and `successSubtle` retired; callouts are neutral with a 3 px rule. The
+  series tokens are interim neutral inks. Brand mark and sparkline bars no longer use the
+  accent.
+- **Elevation and radius (step 3):** no shadows; levels are surface colours plus a
+  hairline; radius `lg` 12, `xl` 16.
+- **Default range (step 4):** 14 days; presets 7, 14, 30, 90, 365.
+- **Icons foundation (step 5):** `@ownhealth/icons`, one named export per Phosphor icon
+  (Regular, plus Fill for selected states), generated from `@phosphor-icons/core` 2.1.1
+  with a freshness test; `<Icon>` in `components/ui/icon.tsx`; `iconSize` token; MIT
+  notice. Only the theme icons are in use so far; the hand-drawn icons remain (step 8).
+- **Header (step 6):** a 44 px theme button with a three-option panel on every layout; the
+  same choice on the sign-in page and in Settings → Appearance. On desktops at least
+  32 rem tall the signed-in identity sits at the bottom of the sidebar.
+- **Chart foundation and BP chart (steps 9–10):** `dashboard/bar-layout.ts` (bar width,
+  individual or daily, exact daily means; unit-tested) and `PressureChartCard`: one SVG
+  bar per reading or, when a day's readings do not fit, per day's exact average; outlined
+  bars where diastolic ≥ systolic; dashed and dotted mean lines; a readout row with
+  keyboard navigation and a polite live region; forced-colour styles. `dataInk`,
+  `meanLine` and `chartBaseline` tokens. Pulse still uses the Recharts chart (step 11).
+
+Verification on 2026-12-10, same host: `pnpm check` passed (unit tests: 188 web, 175
+design-tokens, 3 icons, 173 domain, 48 i18n, 40 contracts); `pnpm build` and
+`pnpm check:bundle` passed. A full `OWNHEALTH_SCREENSHOTS=rework-1 pnpm test:integration`
+passed 18 bootstrap, 67 database and 122 HTTP tests and 105 of 130 browser tests. The 25
+failures were outdated test expectations (the old Recharts BP symbols, the 30-day default,
+seven date-panel controls) and one outside-click target in the new theme test; after fixing
+the tests, a rerun with
+`OWNHEALTH_BROWSER_GREP='(accessibility|dashboard|header-regression|language-screenshots|shell|time-zones)\.spec'`
+passed all 61 tests in those files. This is not a full verification gate: the final
+`pnpm verify`, `pnpm test:compose` and `pnpm test:restore` run at step 12.
 
 ### PR #5 catalogue directory in the container (Copilot claim)
 

@@ -15,9 +15,7 @@
 }
 
 .error {
-  border-color: var(--color-danger);
-  border-left-width: 4px;
-  background: var(--color-danger-subtle);
+  border-inline-start: 3px solid var(--color-danger);
 }
 
 .icon {

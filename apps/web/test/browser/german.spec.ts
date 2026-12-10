@@ -147,16 +147,22 @@ test('German shell, overview and blood-pressure dashboard', async ({ browser }) 
     await expect(mean.getByTestId('dashboard-mean')).toHaveText('125,3/82,0');
     await expect(mean).toContainText('Mittelwert aus 3 Messwerten');
     await expect(mean).toContainText('Puls-Mittelwert 63,0 S/min (n=2)');
-    await expect(kpi('Erfasste Tage')).toContainText('von 30 Tagen');
-    await expect(kpi('Erfasste Tage')).toContainText('2 Tage mit Messwerten und 28 Tage ohne.');
+    await expect(kpi('Erfasste Tage')).toContainText('von 14 Tagen');
+    await expect(kpi('Erfasste Tage')).toContainText('2 Tage mit Messwerten und 12 Tage ohne.');
 
     const pressure = page.getByRole('region', { name: 'Blutdruck', exact: true });
     const legend = pressure.getByRole('list', { name: 'Diagrammlegende' });
-    await expect(legend).toContainText('Systolisch (gefüllte Dreiecke)');
-    await expect(legend).toContainText('Mittelwert 125,3 mmHg (n=3, gestrichelte Linie)');
-    await expect(
-      pressure.getByRole('img', { name: /^Systolische und diastolische Blutdruck-Messwerte/ }),
-    ).toBeVisible();
+    await expect(legend).toContainText(
+      'Jeder Balken ist ein Messwert: oben systolisch, unten diastolisch.',
+    );
+    await expect(legend).toContainText(
+      'Systolischer Mittelwert 125,3 mmHg (n=3, gestrichelte Linie)',
+    );
+    const chart = pressure.getByRole('group', {
+      name: /^Systolische und diastolische Blutdruck-Messwerte/,
+    });
+    await expect(chart.getByTestId('pressure-bar')).toHaveCount(3);
+    await expect(chart.getByTestId('pressure-readout')).toContainText('Neuester');
 
     await page.getByText('Barrierefreie Datentabelle (3 Punkte)').click();
     const table = page.getByRole('table', {

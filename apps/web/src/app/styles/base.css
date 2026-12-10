@@ -167,7 +167,6 @@ a:hover {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
-  box-shadow: var(--shadow-1);
 }
 
 .card + .card {
@@ -216,12 +215,15 @@ a:hover {
   height: 1rem;
 }
 
-/* Callouts carry their meaning in text; the colour only reinforces it. */
+/*
+ * Callouts carry their meaning in text; the colour only reinforces it. The fill stays
+ * neutral: an outcome shows as a 3 px rule at the inline start and a coloured title.
+ */
 .callout {
   margin-bottom: var(--space-4);
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--color-border);
-  border-left-width: 4px;
+  border-inline-start-width: 3px;
   border-radius: var(--radius-md);
   background: var(--color-surface-sunken);
 }
@@ -240,8 +242,7 @@ a:hover {
 }
 
 .callout-error {
-  border-color: var(--color-danger);
-  background: var(--color-danger-subtle);
+  border-inline-start-color: var(--color-danger);
 }
 
 .callout-error .callout-title {
@@ -249,8 +250,7 @@ a:hover {
 }
 
 .callout-success {
-  border-color: var(--color-success);
-  background: var(--color-success-subtle);
+  border-inline-start-color: var(--color-success);
 }
 
 .callout-success .callout-title,
@@ -297,6 +297,10 @@ p.callout-success {
 .tagline {
   margin-bottom: var(--space-6);
   color: var(--color-text-muted);
+}
+
+.login-theme {
+  margin-block-start: var(--space-6);
 }
 
 @media (max-width: 39.99rem) {

@@ -27,6 +27,7 @@ import styles from './dashboard.module.css';
 import { DataTable } from './data-table';
 import { KpiCard } from './kpi-card';
 import { MeasurementChart } from './measurement-chart';
+import { PressureChartCard } from './pressure-bar-chart';
 import { RecentReadingsCard } from './recent-readings-card';
 import { Sparkline, type SparkSeries } from './sparkline';
 import { useDashboard } from './use-dashboard';
@@ -231,9 +232,6 @@ function Charts({ dashboard }: { readonly dashboard: DashboardResponse }) {
   const description = raw
     ? t('dashboard.chart.descriptionRaw')
     : t('dashboard.chart.descriptionDaily');
-  const pressureDescription = raw
-    ? t('dashboard.chart.pressureDescriptionRaw')
-    : t('dashboard.chart.pressureDescriptionDaily');
   const chip = (
     <StatusChip>
       {raw ? t('dashboard.chart.statusRaw') : t('dashboard.chart.statusDaily')}
@@ -248,33 +246,7 @@ function Charts({ dashboard }: { readonly dashboard: DashboardResponse }) {
 
   return (
     <>
-      <ChartCard
-        className={styles.pressure}
-        title={t('dashboard.chart.pressureTitle')}
-        status={chip}
-        description={data.length > 0 ? pressureDescription : undefined}
-        legend={
-          data.length > 0 ? (
-            <ChartLegend entries={legendEntries(dashboard, ['systolic', 'diastolic'])} />
-          ) : undefined
-        }
-      >
-        {data.length === 0 ? (
-          <p>{t('dashboard.chart.noPressure')}</p>
-        ) : (
-          <MeasurementChart
-            data={data}
-            axis={axis}
-            series={['systolic', 'diastolic']}
-            means={means}
-            mode={dashboard.chart.mode}
-            timeZone={dashboard.timeZone}
-            unit="mmHg"
-            height={300}
-            label={t('dashboard.chart.pressureLabel', { mode, from, through })}
-          />
-        )}
-      </ChartCard>
+      <PressureChartCard dashboard={dashboard} className={styles.pressure} />
 
       <ChartCard
         className={styles.pulse}

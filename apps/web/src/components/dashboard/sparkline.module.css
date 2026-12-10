@@ -10,7 +10,7 @@
 }
 
 .bar {
-  fill: var(--color-accent);
+  fill: var(--color-series-systolic);
 }
 
 /* Days without readings: a short muted tick at the baseline, so a gap stays visible. */

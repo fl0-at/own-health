@@ -90,7 +90,6 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface-raised);
-  box-shadow: var(--shadow-3);
 }
 
 .panel[hidden] {
@@ -119,7 +118,7 @@
 .presets [aria-pressed='true'] {
   border-width: 2px;
   border-color: var(--color-accent);
-  background: var(--color-accent-subtle);
+  background: var(--color-selected);
 }
 
 .presets [aria-pressed='true']::before {
@@ -152,7 +151,7 @@
   }
 
   .presets {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
     margin-top: var(--space-3);
   }
 

@@ -42,6 +42,21 @@ async function openHistory(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
 }
 
+/** Centres of the BP bars as fractions of the plot width (one slot per local day). */
+async function barFractions(chart: Locator): Promise<number[]> {
+  const plot = await chart.getByTestId('pressure-baseline').evaluate((line) => {
+    const bounds = line.getBoundingClientRect();
+    return { left: bounds.left, width: bounds.width };
+  });
+  const centers = await chart.getByTestId('pressure-bar').evaluateAll((bars) =>
+    bars.map((bar) => {
+      const bounds = bar.getBoundingClientRect();
+      return bounds.left + bounds.width / 2;
+    }),
+  );
+  return centers.map((center) => (center - plot.left) / plot.width);
+}
+
 async function chartPointFractions(chart: Locator): Promise<number[]> {
   const axis = await chart
     .locator('.recharts-xAxis .recharts-cartesian-axis-line')
@@ -496,7 +511,7 @@ test('refreshes summaries after entry changes and applies a local date filter', 
   await expect(page.getByTestId('dashboard-reading-count')).toHaveText('1');
   await expect(
     page.getByText(
-      'Each bar connects the diastolic and systolic values of one reading. Separate readings are not connected.',
+      "A day's readings stand side by side, oldest first. Days without readings stay empty.",
     ),
   ).toBeVisible();
   await context.close();
@@ -530,32 +545,35 @@ test('charts span the selected 30 local days for single and boundary readings', 
   await setRange(page, '2026-03-01', '2026-03-30');
   await expect(page.getByTestId('dashboard-reading-count')).toHaveText('1');
 
-  const pressure = page.getByRole('img', {
+  const pressure = page.getByRole('group', {
     name: /Systolic and diastolic blood-pressure readings/,
   });
   const pulse = page.getByRole('img', { name: /Pulse readings/ });
-  await expect(pressure.locator('.recharts-scatter-symbol').first()).toBeVisible();
+  await expect(pressure.getByTestId('pressure-bar').first()).toBeVisible();
   await expect(pulse.locator('.recharts-scatter-symbol').first()).toBeVisible();
   const start = Date.parse('2026-02-28T23:00:00.000Z');
   const end = Date.parse('2026-03-30T22:00:00.000Z');
   const singlePosition = (Date.parse('2026-03-03T11:00:00.000Z') - start) / (end - start);
-  await expect
-    .poll(async () => (await chartPointFractions(pressure))[0])
-    .toBeCloseTo(singlePosition, 2);
+  // The bar stands in the middle of its local day's slot (3 March is day 3 of 30).
+  await expect.poll(async () => (await barFractions(pressure))[0]).toBeCloseTo(2.5 / 30, 2);
   await expect
     .poll(async () => (await chartPointFractions(pulse))[0])
     .toBeCloseTo(singlePosition, 2);
   await expect(pressure.getByText('Mar 1', { exact: true })).toBeVisible();
   await expect(pressure.getByText('Mar 30', { exact: true })).toBeVisible();
-  await pressure.locator('.recharts-scatter-symbol').first().hover();
-  await expect(pressure.getByText('Measurement time')).toBeVisible();
+  await pressure.getByTestId('pressure-bar').first().hover();
+  await expect(pressure.getByTestId('pressure-readout')).toContainText('Selected');
 
   await addReading('2026-03-01T00:00:00');
   await expect(page.getByTestId('dashboard-reading-count')).toHaveText('2');
   await addReading('2026-03-30T23:59:59');
   await expect(page.getByTestId('dashboard-reading-count')).toHaveText('3');
 
-  for (const chart of [pressure, pulse]) {
+  await expect(pressure.getByTestId('pressure-bar')).toHaveCount(3);
+  await expect.poll(async () => (await barFractions(pressure))[0]).toBeCloseTo(0.5 / 30, 2);
+  await expect.poll(async () => (await barFractions(pressure))[1]).toBeCloseTo(2.5 / 30, 2);
+  await expect.poll(async () => (await barFractions(pressure))[2]).toBeCloseTo(29.5 / 30, 2);
+  for (const chart of [pulse]) {
     await expect(
       chart.locator('.recharts-scatter').first().locator('.recharts-scatter-symbol'),
     ).toHaveCount(3);
@@ -603,29 +621,20 @@ test('labels aggregate chart points with their local calendar date', async ({ br
   await setRange(page, '2026-10-01', '2026-10-30');
   await expect(page.getByTestId('dashboard-reading-count')).toHaveText('1,001');
 
-  const chart = page.getByRole('img', {
+  // Over 1,000 readings the server sends daily averages; each day is one bar.
+  const chart = page.getByRole('group', {
     name: /Systolic and diastolic blood-pressure daily averages/,
   });
-  await expect(chart.locator('.recharts-scatter-symbol').first()).toBeVisible();
-  await expect(chart.getByTestId('pressure-range')).toHaveCount(1);
-  await expect(
-    page.getByText(/Each bar connects the daily diastolic and systolic averages/),
-  ).toBeVisible();
-  const bar = chart.getByTestId('pressure-range');
-  const y1 = Number(await bar.getAttribute('y1'));
-  const y2 = Number(await bar.getAttribute('y2'));
-  const circleY = Number(await chart.locator('.recharts-scatter circle').getAttribute('cy'));
-  expect(y1).toBeLessThan(y2);
-  expect(y2).toBeCloseTo(circleY, 5);
-  const start = Date.parse('2026-09-30T22:00:00.000Z');
-  const end = Date.parse('2026-10-30T23:00:00.000Z');
-  const dayStart = Date.parse('2026-10-24T22:00:00.000Z');
-  await expect
-    .poll(async () => (await chartPointFractions(chart))[0])
-    .toBeCloseTo((dayStart - start) / (end - start), 2);
-  await chart.locator('.recharts-scatter-symbol').first().hover();
-  await expect(chart.getByText('Local date (Europe/Vienna)')).toBeVisible();
-  await expect(chart.getByText('Oct 25, 2026')).toBeVisible();
+  await expect(chart.getByTestId('pressure-bar')).toHaveCount(1);
+  await expect(page.getByText(/Each day's average is measurement-weighted/)).toBeVisible();
+  const bar = chart.getByTestId('pressure-bar');
+  await expect(bar).toHaveAttribute('data-systolic', '120.0');
+  await expect(bar).toHaveAttribute('data-diastolic', '80.0');
+  // 25 October is day 25 of the 30-day range.
+  await expect.poll(async () => (await barFractions(chart))[0]).toBeCloseTo(24.5 / 30, 2);
+  const readout = chart.getByTestId('pressure-readout');
+  await expect(readout).toContainText('Oct 25, 2026');
+  await expect(readout).toContainText('1,001 readings');
   await page.getByText('Accessible data table (1 point)').click();
   await expect(page.getByRole('table')).toContainText('Oct 25, 2026');
   await context.close();
@@ -647,14 +656,14 @@ test('keeps the dashboard keyboard-accessible and usable at a narrow viewport', 
   await trigger.focus();
   await page.keyboard.press('Enter');
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-  await expect(presetGroup.getByRole('button', { name: 'Last 30 days' })).toHaveAttribute(
+  await expect(presetGroup.getByRole('button', { name: 'Last 14 days' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
   await page.keyboard.press('Tab');
   await expect(presetGroup.getByRole('button', { name: 'Last 7 days' })).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(presetGroup.getByRole('button', { name: 'Last 30 days' })).toBeFocused();
+  await expect(presetGroup.getByRole('button', { name: 'Last 14 days' })).toBeFocused();
   expect(
     await page.evaluate(() => document.activeElement?.matches(':focus-visible') ?? false),
   ).toBe(true);

@@ -19,12 +19,14 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { Loaded } from '@/settings-data';
+import type { ThemePreference } from '@/theme-cookie';
 import { useFormatters, useMessageText } from '../i18n/formatters';
 import { writeLocaleCookie } from '../i18n/i18n-provider';
 import type { LanguageOption } from '../i18n/language-select';
 import { unitLabel } from '../i18n/unit-label';
 import { uiMessage, type MessageKey, type UiMessage } from '../i18n/ui-message';
 import { useDisplay } from '../shell/display-provider';
+import { ThemeChoice } from '../theme-control';
 import { StatePanel } from '../ui/state-panel';
 import { useConfirm } from '../ui/confirm-dialog';
 import { readResource, ResourceFailure } from './resource';
@@ -846,10 +848,12 @@ export function SettingsPage({
   initialProfile,
   timeZones,
   languages,
+  theme,
 }: {
   readonly initialProfile: Loaded<Profile>;
   readonly timeZones: readonly string[];
   readonly languages: readonly LanguageOption[];
+  readonly theme: ThemePreference;
 }) {
   const settings = useSettings();
   const t = useTranslations();
@@ -873,6 +877,11 @@ export function SettingsPage({
   return (
     <div className={styles.page}>
       <p>{t('settings.page.unsavedWarning')}</p>
+      <section className={styles.form} aria-labelledby="appearance-title">
+        <h2 id="appearance-title">{t('settings.appearance.title')}</h2>
+        <p className="field-hint">{t('settings.appearance.help')}</p>
+        <ThemeChoice initial={theme} />
+      </section>
       {settings.settings ? (
         <UnitsForm
           key={`units-${settings.visit}`}

@@ -19,6 +19,28 @@ async function backgroundColor(page: Page): Promise<string> {
   return page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 }
 
+type ThemeName = 'System theme' | 'Light theme' | 'Dark theme';
+
+function themeButton(page: Page) {
+  return page.getByRole('button', { name: /^Theme: / });
+}
+
+/** Chooses a theme through the top-bar button and its panel, then closes the panel. */
+async function chooseTheme(page: Page, name: ThemeName): Promise<void> {
+  const button = themeButton(page);
+  if ((await button.getAttribute('aria-expanded')) !== 'true') {
+    await button.click();
+  }
+  // The panel follows the button inside the same control (Settings has a second group).
+  await button
+    .locator('..')
+    .getByRole('group', { name: 'Theme' })
+    .getByRole('radio', { name })
+    .check();
+  await page.keyboard.press('Escape');
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
+}
+
 async function themeCookie(context: BrowserContext): Promise<string | undefined> {
   const cookies = await context.cookies();
   return cookies.find((cookie) => cookie.name === 'ownhealth-theme')?.value;
@@ -228,10 +250,9 @@ test.describe('theme', () => {
     try {
       await signIn(page, account);
       const systemDark = await backgroundColor(page);
-      const select = page.getByLabel('Theme');
-      await expect(select).toHaveValue('system');
+      await expect(themeButton(page)).toHaveAccessibleName('Theme: System theme');
 
-      await select.selectOption('light');
+      await chooseTheme(page, 'Light theme');
       await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
       expect(await themeCookie(context)).toBe('light');
       expect(await backgroundColor(page)).not.toBe(systemDark);
@@ -239,7 +260,7 @@ test.describe('theme', () => {
       // The server renders the stored choice, so there is no flash of the wrong theme.
       const response = await page.reload();
       expect(await response?.text()).toMatch(/<html[^>]*data-theme="light"/);
-      await expect(page.getByLabel('Theme')).toHaveValue('light');
+      await expect(themeButton(page)).toHaveAccessibleName('Theme: Light theme');
 
       // The cookie is the bare choice: no identifiers, flags or other preferences. It is
       // host-only, Path=/, SameSite=Lax, Secure under HTTPS (the browser tests run behind
@@ -257,7 +278,7 @@ test.describe('theme', () => {
       expect(cookie?.expires).toBeGreaterThan(oneYearFromNow - 120);
       expect(cookie?.expires).toBeLessThan(oneYearFromNow + 120);
 
-      await page.getByLabel('Theme').selectOption('system');
+      await chooseTheme(page, 'System theme');
       await expect(page.locator('html')).not.toHaveAttribute('data-theme');
       expect(await themeCookie(context)).toBeUndefined();
       expect(await backgroundColor(page)).toBe(systemDark);
@@ -271,10 +292,64 @@ test.describe('theme', () => {
     const page = await context.newPage();
     try {
       await signIn(page, account);
-      await page.getByLabel('Theme').selectOption('light');
+      await chooseTheme(page, 'Light theme');
       await page.getByRole('button', { name: 'Sign out' }).click();
       await expect(page).toHaveURL(/\/login/);
       await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+      // The sign-in page offers the same choice, already showing the stored one.
+      await expect(
+        page.getByRole('group', { name: 'Theme' }).getByRole('radio', { name: 'Light theme' }),
+      ).toBeChecked();
+    } finally {
+      await context.close();
+    }
+  });
+
+  test('the top-bar theme panel works by keyboard on a phone', async ({ browser }) => {
+    const context = await newIsolatedContext(browser, { viewport: PHONE, colorScheme: 'light' });
+    const page = await context.newPage();
+    try {
+      await signIn(page, account);
+      const button = themeButton(page);
+      await expect(button).toBeVisible();
+      const box = await button.boundingBox();
+      expect(box?.width).toBeGreaterThanOrEqual(44);
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+
+      await button.focus();
+      await page.keyboard.press('Enter');
+      await expect(button).toHaveAttribute('aria-expanded', 'true');
+      const group = page.getByRole('group', { name: 'Theme' });
+      await expect(group.getByRole('radio', { name: 'System theme' })).toBeChecked();
+      expect(await hasHorizontalOverflow(page)).toBe(false);
+
+      // Tab enters the panel on the checked option; arrow keys choose and apply at once.
+      await page.keyboard.press('Tab');
+      await expect(group.getByRole('radio', { name: 'System theme' })).toBeFocused();
+      await page.keyboard.press('ArrowDown');
+      await expect(group.getByRole('radio', { name: 'Light theme' })).toBeChecked();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+      expect(await themeCookie(context)).toBe('light');
+
+      await page.keyboard.press('Escape');
+      await expect(group).toBeHidden();
+      await expect(button).toBeFocused();
+      await expect(button).toHaveAccessibleName('Theme: Light theme');
+
+      // A pointer press outside closes the panel too.
+      await button.click();
+      await expect(group).toBeVisible();
+      await page.locator('#main').click({ position: { x: 8, y: 8 } });
+      await expect(group).toBeHidden();
+
+      // Settings shows the same choice and keeps the top bar in step.
+      await page.goto('/settings');
+      const appearance = page.getByRole('region', { name: 'Appearance' });
+      await appearance.getByRole('radio', { name: 'Dark theme' }).check();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+      await expect(themeButton(page)).toHaveAccessibleName('Theme: Dark theme');
+      await chooseTheme(page, 'System theme');
+      await expect(appearance.getByRole('radio', { name: 'System theme' })).toBeChecked();
     } finally {
       await context.close();
     }

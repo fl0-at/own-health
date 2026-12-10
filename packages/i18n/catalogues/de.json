@@ -35,6 +35,7 @@
     "deviceTimeZone": "Dieses Gerät verwendet {deviceZone}. Daten und Tage werden in {zone} angezeigt, der Zeitzone aus den Einstellungen; neue Einträge speichern die Zeitzone des Geräts.",
     "theme": {
       "label": "Design",
+      "current": "Design: {theme}",
       "system": "Design des Systems",
       "light": "Helles Design",
       "dark": "Dunkles Design"
@@ -259,8 +260,8 @@
       "pulseTitle": "Puls",
       "descriptionRaw": "Einzelne Messwerte. Die Punkte sind nicht verbunden.",
       "descriptionDaily": "Tagesmittelwerte stehen am Beginn des jeweiligen lokalen Datums. Jeder Tag ist nach Messwerten gewichtet; die Punkte sind nicht verbunden.",
-      "pressureDescriptionRaw": "Jeder Balken verbindet den diastolischen und den systolischen Wert eines Messwerts. Einzelne Messwerte sind nicht verbunden.",
-      "pressureDescriptionDaily": "Jeder Balken verbindet die diastolischen und systolischen Tagesmittelwerte am Beginn des lokalen Datums. Tagesmittelwerte sind nach Messwerten gewichtet; einzelne Tage sind nicht verbunden.",
+      "pressureDescriptionRaw": "Die Messwerte eines Tages stehen nebeneinander, der älteste zuerst. Tage ohne Messwerte bleiben leer.",
+      "pressureDescriptionDaily": "Jeder Tagesmittelwert ist nach Messwerten gewichtet. Tage ohne Messwerte bleiben leer.",
       "noPressure": "Keine Blutdruck-Messwerte in diesem Zeitraum.",
       "pressureLabel": "Systolische und diastolische {mode, select, raw {Blutdruck-Messwerte} other {Blutdruck-Tagesmittelwerte}} vom {from} bis {through}.",
       "pulseLabel": "{mode, select, raw {Pulswerte} other {Puls-Tagesmittelwerte}} vom {from} bis {through}.",
@@ -320,6 +321,20 @@
       "unitValue": "Wert",
       "noEntries": "Keine Einträge",
       "tooltip": "{date}: {observed, select, yes {{withUnit, select, yes {{value} {unit}} other {{value}}}} other {Keine Einträge}}; {samples, plural, one {# Eintrag} other {# Einträge}}{exact, select, storedKg {; gespeichert in kg {exactValue}} seconds {; genau {exactValue} Sekunden} yes {; genau {exactValue}} other {}}"
+    },
+    "bars": {
+      "keyReadings": "Jeder Balken ist ein Messwert: oben systolisch, unten diastolisch.",
+      "keyDays": "Jeder Balken ist ein Tagesmittelwert: oben systolisch, unten diastolisch.",
+      "meanSystolic": "Systolischer Mittelwert {value} {unit} <muted>(n={count}, gestrichelte Linie)</muted>",
+      "meanDiastolic": "Diastolischer Mittelwert {value} {unit} <muted>(n={count}, gepunktete Linie)</muted>",
+      "outlinedReading": "Umrandeter Balken: Der diastolische Wert ist gleich oder höher als der systolische in diesem Messwert.",
+      "outlinedDay": "Umrandeter Balken: Der diastolische Mittelwert ist an diesem Tag gleich oder höher als der systolische.",
+      "dailyFallback": "Bei dieser Breite passen nicht alle Messwerte nebeneinander, daher zeigt jeder Balken einen Tagesmittelwert. Alle Messwerte stehen in der Datentabelle.",
+      "latest": "Neuester",
+      "selected": "Ausgewählt",
+      "readoutReading": "{time} · <value>{systolic}/{diastolic}</value> {unit}{hasPulse, select, yes { · Puls {pulse} {pulseUnit}} other {}}",
+      "readoutDay": "{date} · <value>{systolic}/{diastolic}</value> {unit} · {count, plural, one {# Messwert} other {# Messwerte}}",
+      "hint": "Mit den Pfeiltasten wechselst du zwischen den Balken. Alle Werte stehen in der Datentabelle."
     }
   },
   "recent": {
@@ -532,6 +547,10 @@
   },
   "settings": {
     "subtitle": "Anzeigeeinstellungen und optionale Profildaten.",
+    "appearance": {
+      "title": "Darstellung",
+      "help": "Gilt sofort und wird nur auf diesem Gerät gespeichert."
+    },
     "retry": "Erneut versuchen",
     "retrying": "Wird wiederholt…",
     "conflict": {

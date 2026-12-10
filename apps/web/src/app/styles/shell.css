@@ -13,7 +13,7 @@
 
 .brand-mark {
   flex: none;
-  color: var(--color-accent);
+  color: var(--color-text);
 }
 
 .app-shell {
@@ -144,10 +144,6 @@
     clip-path: inset(50%);
   }
 
-  .top-bar-actions .select-compact {
-    font-size: var(--font-size-caption);
-  }
-
   .time-zone-chip {
     max-inline-size: 25%;
   }
@@ -199,8 +195,7 @@
   z-index: 20;
   padding-bottom: env(safe-area-inset-bottom);
   border-top: 1px solid var(--color-border);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-2);
+  background: var(--color-bg);
 }
 
 .bottom-nav-list {
@@ -255,7 +250,7 @@
 }
 
 .bottom-nav-link[aria-current='page'] svg {
-  background: var(--color-accent-subtle);
+  background: var(--color-selected);
   color: var(--color-accent);
 }
 
@@ -296,12 +291,12 @@
 }
 
 .nav-link:hover {
-  background: var(--color-surface-raised);
+  background: var(--color-hover);
   color: var(--color-text);
 }
 
 .nav-link[aria-current='page'] {
-  background: var(--color-accent-subtle);
+  background: var(--color-selected);
   box-shadow: inset 3px 0 0 var(--color-accent);
   color: var(--color-text);
 }
@@ -314,7 +309,7 @@
   .sidebar {
     display: block;
     border-right: 1px solid var(--color-border);
-    background: var(--color-surface);
+    background: var(--color-bg);
   }
 
   /* The aside spans the full page height (for its background); its content stays in view. */
@@ -433,6 +428,21 @@
     overflow-wrap: anywhere;
   }
 
+  /* Tall enough for the sidebar footer: the identity leaves the header area and sits
+     at the bottom of the sidebar (it stays in the reading order after the top bar). */
+  @media (min-height: 32rem) {
+    .account {
+      position: fixed;
+      inset-block-end: 0;
+      inset-inline-start: 0;
+      z-index: 1;
+      inline-size: calc(var(--sidebar-width) - 1px);
+      padding: var(--space-4) var(--space-6) var(--space-6);
+      border-block-start: 1px solid var(--color-border);
+      background: var(--color-bg);
+    }
+  }
+
   .top-bar-context {
     flex-shrink: 0;
   }
@@ -491,9 +501,8 @@
   border: 1px solid var(--color-border);
   border-bottom: 0;
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-  background: var(--color-surface);
+  background: var(--color-surface-raised);
   color: var(--color-text);
-  box-shadow: var(--shadow-3);
 }
 
 .sheet[open] {
@@ -549,7 +558,7 @@
   margin-inline: calc(-1 * var(--space-6));
   padding: var(--space-3) var(--space-6) calc(var(--space-3) + env(safe-area-inset-bottom));
   border-top: 1px solid var(--color-border);
-  background: var(--color-surface);
+  background: var(--color-surface-raised);
 }
 
 @media (min-width: 40rem) {

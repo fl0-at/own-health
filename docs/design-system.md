@@ -13,7 +13,10 @@ code is the reference implementation:
 1. **No clinical colour.** No colour means "normal", "elevated", "high" or anything else
    about a measurement.
    - There are no target bands, threshold lines, status colours, diagnoses or advice.
-   - The data-series colours are deliberately not red, amber or green.
+   - All surfaces, borders and data colours are neutral greys (R = G = B). The accent
+     (Iris) marks only interactive and selected things: links, the primary button, the
+     focus ring, the current navigation item and checked controls. It never colours data,
+     headings, the brand mark or static icons.
    - `danger` and `success` describe the outcome of an application action (a failed save,
      a destructive button), never a reading, and always come with words.
 2. **Colour never carries meaning alone.** Every distinction made by colour is also made
@@ -33,16 +36,16 @@ code is the reference implementation:
 `packages/design-tokens/src/tokens.ts` is the single source of truth. All lengths are
 unitless numbers in CSS pixels, which equal density-independent pixels (dp) on Android.
 
-| Group      | Tokens                                                                                                                                                   |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Colour     | 23 roles per theme: surfaces, borders, text, accent, focus ring, action outcomes (danger, success), three data series, chart grid and axis               |
-| Spacing    | 4 px grid: `0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64`                                                                                                     |
-| Radius     | `sm 6`, `md 10`, `lg 16`, `xl 24`, `pill`                                                                                                                |
-| Type scale | `caption 12/16`, `bodySm 15/20`, `body 17/24`, `titleSm 18/24`, `title 22/28`, `display 32/40`, `kpi 40/44` (size/line height)                           |
-| Font       | Source Sans 3, then the system stack; measurements use lining, tabular figures ([Font](#font))                                                           |
-| Elevation  | Levels 0–3, each with a web `box-shadow` and native `elevation`/shadow values                                                                            |
-| Motion     | `durationFast 120 ms`, `durationBase 200 ms`, standard easing; both become 0 under reduced motion                                                        |
-| Layout     | Breakpoints `tablet 640`, `desktop 1024`; sidebar 248, rail 88, top bar 64, bottom bar 64, sheet 448, content max 1280; KPI minimum 224; touch target 44 |
+| Group      | Tokens                                                                                                                                                    |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Colour     | 22 roles per theme: neutral surfaces with hover and selected fills, borders, text, accent, focus ring, action outcomes, three data inks, chart grid, axis |
+| Spacing    | 4 px grid: `0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64`                                                                                                      |
+| Radius     | `sm 6` (chips), `md 10` (buttons, inputs), `lg 12` (cards, panels), `xl 16` (sheet), `pill`                                                               |
+| Type scale | `caption 12/16`, `bodySm 15/20`, `body 17/24`, `titleSm 18/24`, `title 22/28`, `display 32/40`, `kpi 40/44` (size/line height)                            |
+| Font       | Source Sans 3, then the system stack; measurements use lining, tabular figures ([Font](#font))                                                            |
+| Elevation  | No shadows. Level 0 page (`bg`), 1 card (`surface` + hairline), 2 sheet, dialog, panel (`surfaceRaised` + hairline, scrim when modal)                     |
+| Motion     | `durationFast 120 ms`, `durationBase 200 ms`, standard easing; both become 0 under reduced motion                                                         |
+| Layout     | Breakpoints `tablet 640`, `desktop 1024`; sidebar 248, rail 88, top bar 64, bottom bar 64, sheet 448, content max 1280; KPI minimum 224; touch target 44  |
 
 ### Web
 
@@ -50,7 +53,8 @@ unitless numbers in CSS pixels, which equal density-independent pixels (dp) on A
   `packages/design-tokens/generated/tokens.css`. A unit test fails when that file is
   stale.
 - The generated file declares custom properties: `--color-*`, `--space-*`, `--radius-*`,
-  `--font-size-*`, `--shadow-*` (elevation) and `--duration-*`.
+  `--font-size-*` and `--duration-*`. Elevation has no variables of its own: a level is a
+  surface colour plus a hairline.
 - The root layout imports it before `app/globals.css`.
 - Styles use only these variables. Do not write literal colours, lengths that belong to
   the scale, or shadows.
@@ -159,6 +163,12 @@ the notices.
 
 - Dark first, plus a light theme. With no explicit choice, the theme follows
   `prefers-color-scheme`.
+- Both themes are neutral. Light: white page and cards, `#F5F5F5` tonal fills, text
+  `#171717`, accent `#4B4FC0`. Dark: off-black `#121212` page, cards `#1A1A1A`, raised
+  panels `#232323`, text `#EDEDED`, accent `#A9ACFF`. No dark surface carries a tint.
+- Off-black rather than `#000000`: light text on pure black blooms for many readers,
+  OLED pixels switching on from black smear while scrolling, and surfaces need room to
+  step up below them. `#121212` is also Android's dark baseline.
 - An explicit choice ("System theme", "Dark theme" or "Light theme" in the top bar) is stored in the
   per-device `ownhealth-theme` cookie, which holds nothing else. Its attributes are `Path=/`,
   `SameSite=Lax`, `Secure` under HTTPS, and a one-year `Max-Age`.
@@ -172,10 +182,15 @@ the notices.
 `CONTRAST_REQUIREMENTS` in `tokens.ts` lists every colour pair that is rendered together.
 Unit tests check each pair in both themes against WCAG 2.2 AA:
 
-- **Text: 4.5:1.** Body text, muted text, accent links, outcome text, axis labels, text on
-  the accent and danger buttons, and text on the subtle callout fills.
+- **Text: 4.5:1.** Body text, muted text, accent links, outcome text and axis labels on
+  every surface and on the hover and selected fills, and text on the accent and danger
+  buttons.
 - **Non-text: 3:1.** Strong borders (input outlines), the focus ring and the three
-  data-series colours, against every surface.
+  data inks, against every surface and state fill.
+- **Accent against danger.** Iris and the error red stay clearly apart: OKLab ΔE 29.2
+  (light) and 20.8 (dark). Errors also always carry an icon and words.
+- **Callouts** have no tinted fill. An error or success callout is the neutral tonal
+  surface with a 3 px rule at the inline start and a coloured title.
 
 The axe browser tests check the rendered result on every page and state, in both themes,
 on desktop and phone. A new colour pair is added to the list before it is used.
@@ -197,7 +212,7 @@ Focus is always visible: a 2 px `--color-focus-ring` outline with an offset, nev
   - The current navigation item keeps a `Highlight` border and an underline.
   - Chart markers and lines use `CanvasText`, and hollow markers stay hollow.
   - Shapes and dash patterns, not colours, keep the series apart.
-  - Shadows, tinted fills and the series colours are dropped by design.
+  - Shadows, state fills and the data inks are dropped by design.
 - **Reflow:** every page and state works at 320 px wide without horizontal scrolling.
   Only data tables scroll sideways, inside their own container. The browser check counts
   any element past the viewport edge, even when an ancestor clips it. Exceptions are
@@ -309,8 +324,8 @@ Focus is always visible: a 2 px `--color-focus-ring` outline with an offset, nev
   kg. A custom numeric tracker labelled kg is unaffected. Weight entry remains kg,
   with a live lb equivalent when lb is selected; pounds input waits for milestone 3.
 - The current destination has `aria-current="page"` and is marked by more than colour:
-  - a filled pill behind the icon in the bottom bar;
-  - a tinted fill with an inset accent bar in the rail and sidebar;
+  - a neutral pill behind the accent icon in the bottom bar;
+  - a neutral selected fill with an inset accent bar in the rail and sidebar;
   - in forced colours, a `Highlight` border and an underline.
 - One active date range and display time zone (`DisplayProvider`) are shared by the
   dashboard, both charts, recent readings and history. The range resets on a full reload
@@ -333,6 +348,10 @@ Focus is always visible: a 2 px `--color-focus-ring` outline with an offset, nev
 | Duration  | seconds                  | outlined bars; square at observed zero     | none                         | `seriesPulse`     |
 
 `components/dashboard/chart-series.ts` is the table the Android app mirrors.
+
+The series tokens are neutral inks: systolic and pulse `#3D3D3D` (light) / `#D0D0D0`
+(dark), diastolic `#6B6B6B` / `#8F8F8F`. Markers and dash patterns tell the series apart.
+Milestone 2e replaces these marks with bars and value ticks ([UI rework](ui-rework.md)).
 
 - Blood pressure and pulse are separate charts, because they have different units.
 - **BP range bars:** a vertical bar joins each paired diastolic and systolic marker;

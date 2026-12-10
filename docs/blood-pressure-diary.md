@@ -50,10 +50,10 @@ cross-tracker log; the date range is shared by the overview, detail pages and Hi
 The dashboard uses inclusive local calendar dates in the time zone chosen in **Settings**
 (shown in the top bar; select it to change the setting). Changing it never changes stored
 readings. Open the date
-range control in the top bar to choose a start and end date or one of the 7-, 30-, 90- or
+range control in the top bar to choose a start and end date or one of the 7-, 14-, 30-, 90- or
 365-day presets. A custom range can span at most 365 days. The dashboard, its charts and the
 History page share the same range and time zone, which are shown under each page title. The
-range resets to the last 30 days when the page is reloaded.
+range resets to the last 14 days when the page is reloaded.
 
 The summary cards report the latest reading in range (with pulse and time), exact
 systolic/diastolic/pulse means with their sample counts, the reading count and the days

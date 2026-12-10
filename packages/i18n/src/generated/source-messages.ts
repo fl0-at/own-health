@@ -31,6 +31,7 @@ export interface SourceMessages {
     readonly deviceTimeZone: "This device is in {deviceZone}. Dates and days are shown in {zone}, the zone in Settings; new entries record the device zone.";
     readonly theme: {
       readonly label: "Theme";
+      readonly current: "Theme: {theme}";
       readonly system: "System theme";
       readonly light: "Light theme";
       readonly dark: "Dark theme";
@@ -193,7 +194,7 @@ export interface SourceMessages {
       readonly time: "Measurement date and time";
       readonly zoneOriginal: "Time in {zone} (original zone of this entry). {editingTime, select, yes {The correction is saved in this zone.} other {The original time and zone are preserved.}}";
       readonly zoneDevice: "Time in {zone} (this device).";
-      readonly zoneLoading: "Reading this device’s time zone…";
+      readonly zoneLoading: "Reading this device's time zone…";
       readonly arm: "Arm (optional)";
       readonly posture: "Posture (optional)";
       readonly notRecorded: "Not recorded";
@@ -255,8 +256,8 @@ export interface SourceMessages {
       readonly pulseTitle: "Pulse";
       readonly descriptionRaw: "Individual readings. Points are not connected.";
       readonly descriptionDaily: "Daily averages are placed at the start of each local date. Each day is measurement-weighted; points are not connected.";
-      readonly pressureDescriptionRaw: "Each bar connects the diastolic and systolic values of one reading. Separate readings are not connected.";
-      readonly pressureDescriptionDaily: "Each bar connects the daily diastolic and systolic averages at the start of the local date. Daily averages are measurement-weighted; separate days are not connected.";
+      readonly pressureDescriptionRaw: "A day's readings stand side by side, oldest first. Days without readings stay empty.";
+      readonly pressureDescriptionDaily: "Each day's average is measurement-weighted. Days without readings stay empty.";
       readonly noPressure: "No blood-pressure readings in this range.";
       readonly pressureLabel: "Systolic and diastolic blood-pressure {mode, select, raw {readings} other {daily averages}} for {from} through {through}.";
       readonly pulseLabel: "Pulse {mode, select, raw {readings} other {daily averages}} for {from} through {through}.";
@@ -316,6 +317,20 @@ export interface SourceMessages {
       readonly unitValue: "value";
       readonly noEntries: "No entries";
       readonly tooltip: "{date}: {observed, select, yes {{withUnit, select, yes {{value} {unit}} other {{value}}}} other {No entries}}; {samples, plural, one {# sample} other {# samples}}{exact, select, storedKg {; stored kg {exactValue}} seconds {; exact {exactValue} seconds} yes {; exact {exactValue}} other {}}";
+    };
+    readonly bars: {
+      readonly keyReadings: "Each bar is one reading: top systolic, bottom diastolic.";
+      readonly keyDays: "Each bar is one day's average: top systolic, bottom diastolic.";
+      readonly meanSystolic: "Systolic mean {value} {unit} <muted>(n={count}, dashed line)</muted>";
+      readonly meanDiastolic: "Diastolic mean {value} {unit} <muted>(n={count}, dotted line)</muted>";
+      readonly outlinedReading: "Outlined bar: diastolic is equal to or above systolic in this reading.";
+      readonly outlinedDay: "Outlined bar: the diastolic average is equal to or above the systolic average on this day.";
+      readonly dailyFallback: "This width cannot show every reading side by side, so each bar is one day's average. Every reading is in the data table.";
+      readonly latest: "Latest";
+      readonly selected: "Selected";
+      readonly readoutReading: "{time} · <value>{systolic}/{diastolic}</value> {unit}{hasPulse, select, yes { · pulse {pulse} {pulseUnit}} other {}}";
+      readonly readoutDay: "{date} · <value>{systolic}/{diastolic}</value> {unit} · {count, plural, one {# reading} other {# readings}}";
+      readonly hint: "Arrow keys move between bars. Every value is in the data table.";
     };
   };
   readonly recent: {
@@ -528,6 +543,10 @@ export interface SourceMessages {
   };
   readonly settings: {
     readonly subtitle: "Display preferences and optional profile data.";
+    readonly appearance: {
+      readonly title: "Appearance";
+      readonly help: "Applies at once and is stored only on this device.";
+    };
     readonly retry: "Retry";
     readonly retrying: "Retrying…";
     readonly conflict: {

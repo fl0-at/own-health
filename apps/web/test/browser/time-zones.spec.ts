@@ -10,7 +10,7 @@ import {
   type BrowserAccount,
 } from './support/accounts';
 import { seed, utcDaysAgo } from './support/seed';
-import { newIsolatedContext, setRange, signIn } from './support/ui';
+import { choosePreset, newIsolatedContext, setRange, signIn } from './support/ui';
 import { expect, test } from './support/fixtures';
 
 /**
@@ -217,6 +217,8 @@ test('changing the settings zone restarts history at page 1 and never rewrites e
 
     await page.goto('/history');
     await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
+    // The entries span 25 days; the default range is 14.
+    await choosePreset(page, 30);
     await expect(history(page).getByRole('listitem')).toHaveCount(20);
     await history(page).getByRole('button', { name: 'Load more' }).click();
     await expect(history(page).getByRole('listitem')).toHaveCount(25);

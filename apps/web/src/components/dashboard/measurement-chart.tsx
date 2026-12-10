@@ -164,7 +164,6 @@ export function MeasurementChart({
               background: 'var(--color-surface-raised)',
               border: '1px solid var(--color-border-strong)',
               borderRadius: 'var(--radius-md)',
-              boxShadow: 'var(--shadow-2)',
               color: 'var(--color-text)',
               fontVariantNumeric: 'tabular-nums',
             }}

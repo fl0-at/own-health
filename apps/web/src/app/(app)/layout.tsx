@@ -14,7 +14,7 @@ import {
   DeviceTimeZoneNote,
   TimeZoneChip,
 } from '@/components/shell/top-bar-actions';
-import { ThemeSelect } from '@/components/theme-select';
+import { ThemeMenu } from '@/components/theme-control';
 import { BrandMark } from '@/components/ui/icons';
 import { ConfirmProvider } from '@/components/ui/confirm-dialog';
 import { requireSession } from '@/server/auth/current-session';
@@ -67,7 +67,7 @@ export default async function AuthenticatedLayout({ children }: Readonly<{ child
                   </div>
                   <div className="top-bar-actions">
                     <AddReadingButton />
-                    <ThemeSelect initial={theme} />
+                    <ThemeMenu initial={theme} />
                     <SettingsLink />
                     <LogoutButton />
                   </div>
