@@ -144,6 +144,13 @@ Built-in tracker names are display text and come from the message catalogues
 the reader's language), so a stored name is shown only for custom trackers or a
 user's rename. A database check keeps the name required for custom trackers.
 
+`/api/v1` is not released yet, and v1 may change until the first release. The
+nullable `name` in tracker responses therefore stays in v1 without a new API
+version or a compatibility layer. A tracker create request is either a custom
+tracker with a required name or a built-in tracker whose name may be null; the
+OpenAPI document expresses both alternatives. After the first release, an
+incompatible change needs a new API version.
+
 ## Consequences
 
 Adding a kind requires a typed contract and domain rules before a web renderer.

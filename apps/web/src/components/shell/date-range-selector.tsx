@@ -1,6 +1,14 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
 
 import { useTranslations } from 'use-intl';
 
@@ -24,6 +32,7 @@ export function DateRangeSelector() {
   const [error, setError] = useState<RangeProblem | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
 
   useEffect(() => {
@@ -37,6 +46,38 @@ export function DateRangeSelector() {
     }
     document.addEventListener('pointerdown', closeOnOutsidePointer);
     return () => document.removeEventListener('pointerdown', closeOnOutsidePointer);
+  }, [open]);
+
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    const trigger = triggerRef.current;
+    if (!open || !panel || !trigger) {
+      return;
+    }
+    // The global bottom navigation (shell.css); hidden (zero height) on wider screens.
+    const nav = document.querySelector('.bottom-nav');
+    function fit(): void {
+      if (!panel) {
+        return;
+      }
+      const viewportBottom = document.documentElement.clientHeight;
+      const navBox = nav?.getBoundingClientRect();
+      const limit =
+        navBox && navBox.height > 0 ? Math.min(navBox.top, viewportBottom) : viewportBottom;
+      const space = Math.max(0, Math.floor(limit - panel.getBoundingClientRect().top));
+      panel.style.setProperty('--range-panel-space', `${space}px`);
+    }
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(trigger);
+    if (nav) observer.observe(nav);
+    window.addEventListener('resize', fit);
+    window.addEventListener('scroll', fit, { passive: true });
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', fit);
+      window.removeEventListener('scroll', fit);
+    };
   }, [open]);
 
   function openPanel(): void {
@@ -98,7 +139,7 @@ export function DateRangeSelector() {
         <ChevronDownIcon className={styles.chevron} />
       </button>
 
-      <div id={panelId} className={styles.panel} hidden={!open}>
+      <div id={panelId} ref={panelRef} className={styles.panel} hidden={!open}>
         <p className={styles.title}>{t('range.title')}</p>
         <p className={styles.hint}>
           {t('range.hint', { hasZone: timeZone ? 'yes' : 'no', zone: timeZone ?? '' })}

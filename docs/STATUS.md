@@ -1,12 +1,58 @@
 # Status
 
-Last updated: Source Sans 3 adopted as the UI font (after milestone 2d checkpoint 2d.8).
+Last updated: PR #5 Copilot review findings on fcf5b5b (after milestone 2d checkpoint 2d.8).
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
 specification do not imply that a feature exists.
 
 ## Implemented
+
+### PR #5 review findings (Copilot review of fcf5b5b)
+
+- Catalogue loading (`apps/web/src/server/i18n/catalogues.ts`): each file is read on its
+  own. An unreadable non-English catalogue is skipped and logged as
+  `i18n.catalogue.skipped` with only its file name; an unreadable `en.json` still stops
+  startup. Two unit tests in `catalogues.test.ts` (reads made to fail with a directory)
+  also check that the log line contains no directory path.
+- Date-range panel: its maximum height is the measured space from the panel's top to
+  the visible bottom navigation (or the viewport bottom), set as `--range-panel-space`
+  while it is open. The old limit subtracted both bars twice and left about 16 px at
+  568 × 320 (computed, not rerun). On short phone screens the panel uses the width:
+  presets in one row, Apply beside the dates. New header regression test at 568 × 320
+  landscape in English and German: the panel lies between trigger and navigation, and
+  every preset, both dates and Apply can be scrolled into view, are hit-testable and do
+  not overflow.
+- Sign-in inference records the first negotiated language while the language source is
+  `default`, English included; units are still inferred only from an explicit region.
+  New PostgreSQL tests: no write without a matching catalogue (`*`, an invalid tag,
+  `fr`); a first inferred English is kept when a later sign-in negotiates German.
+- OpenAPI: tracker creation is a union of a named custom tracker and a built-in tracker
+  (nullable name); the settings PATCH is a union on `mode` and `schemaVersion` (v1:
+  units and zone; v2: `locale` or `localeSource: 'default'`). The document was
+  regenerated; a contract test checks that Zod and the document accept and reject the
+  same 11 cases. A non-empty `changes` object is still enforced only at run time.
+- ICU parity (`packages/i18n/src/icu.ts`): signatures distinguish plain, number, date and
+  time arguments, and select case keys must match English, including nested selects.
+  Plural categories stay per language. New tests include `{value}` → `{value, number}`
+  and `yes` → `ja`.
+- Locale resolution: a stored account or cookie tag must match an installed catalogue
+  exactly; only `Accept-Language` is truncated. New test: an `en-XA` cookie with only
+  `en` and `de` installed is ignored.
+- Decision: `/api/v1` is not released, and v1 may change until the first release
+  (ADR 0011, ADR 0022). Nullable tracker names and settings schema 2 stay without a
+  compatibility layer.
+- Verification (Windows, Docker Desktop, production build; no commit):
+  - `pnpm check` passed (generation, lint, formatting, typecheck, boundaries, unit
+    tests: 22 root; design tokens 107, contracts 40, domain 162, i18n 48, web 156).
+    ESLint now ignores `apps/web/screenshots/**` (git-ignored local screenshot and review
+    output); Prettier already skipped it through `.gitignore`.
+  - `pnpm build` and `pnpm check:bundle` passed.
+  - `pnpm test:integration` with
+    `OWNHEALTH_BROWSER_GREP='header-regression|german|catalogues|accessibility|settings'`:
+    bootstrap 18, PostgreSQL 67, HTTP 122 and 65 browser tests passed (one screenshot
+    capture skipped). This is not full browser verification; `pnpm verify`,
+    `pnpm test:compose` and `pnpm test:restore` were not run.
 
 ### Source Sans 3 as the UI font and layout-test baseline
 

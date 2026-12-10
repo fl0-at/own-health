@@ -233,6 +233,32 @@ const TrackerConfigurationSchema = z.strictObject({
   inputMax: DecimalSchema.nullish().transform((value) => value ?? null),
 });
 
+const TrackerCreateFields = {
+  kind: z.enum(['numeric', 'count', 'duration']),
+  configSchemaVersion: z.literal(1),
+};
+
+/*
+ * Two strict alternatives rather than a refinement, so the OpenAPI document rejects what
+ * the endpoint rejects: a custom tracker needs a name; only a built-in may omit it.
+ */
+const TrackerCreatePayloadSchema = z.union([
+  TrackerConfigurationSchema.extend({
+    ...TrackerCreateFields,
+    name: z.string().trim().min(1).max(100),
+    builtinKey: z
+      .null()
+      .optional()
+      .transform(() => null),
+  }).meta({ description: 'A custom tracker: the name is required.' }),
+  TrackerConfigurationSchema.extend({
+    ...TrackerCreateFields,
+    builtinKey: z.enum(['cigarettes', 'weight', 'coffee']),
+  }).meta({
+    description: 'A built-in tracker: a null name is shown in the UI language.',
+  }),
+]);
+
 export const TrackerMutationSchema = z
   .discriminatedUnion('operation', [
     z.strictObject({
@@ -240,16 +266,7 @@ export const TrackerMutationSchema = z
       entityId: z.uuid(),
       operation: z.literal('create'),
       baseVersion: z.null(),
-      payload: TrackerConfigurationSchema.extend({
-        kind: z.enum(['numeric', 'count', 'duration']),
-        builtinKey: z
-          .enum(['cigarettes', 'weight', 'coffee'])
-          .nullish()
-          .transform((value) => value ?? null),
-        configSchemaVersion: z.literal(1),
-      }).refine(({ name, builtinKey }) => name !== null || builtinKey !== null, {
-        path: ['name'],
-      }),
+      payload: TrackerCreatePayloadSchema,
     }),
     z.strictObject({
       mutationId: z.uuid(),

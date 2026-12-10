@@ -77,7 +77,9 @@ export interface LocaleState {
  * Best-effort inference after a successful sign-in, in one statement and one version
  * increment. Units are written only when an explicit region tag is present and the
  * units source is still default; the language only when its source is still default
- * and a catalogue matches Accept-Language. It never throws, so it cannot change the
+ * and a catalogue matches Accept-Language. The first negotiated language is recorded
+ * even when it equals the stored default (`en`), so a later sign-in cannot replace it.
+ * It never throws, so it cannot change the
  * sign-in response; failures are logged without the header, values or owner.
  * Returns the stored language afterwards, or null when that is unknown.
  */
@@ -98,15 +100,15 @@ export async function inferSettingsOnLogin(
           THEN ${units?.heightUnit ?? null}::text ELSE height_unit END,
         units_source = CASE WHEN units_source = 'default' AND ${units !== null}::boolean
           THEN 'inferred' ELSE units_source END,
-        locale = CASE WHEN locale_source = 'default' AND locale <> ${locale}::text
+        locale = CASE WHEN locale_source = 'default' AND ${locale !== null}::boolean
           THEN ${locale}::text ELSE locale END,
-        locale_source = CASE WHEN locale_source = 'default' AND locale <> ${locale}::text
+        locale_source = CASE WHEN locale_source = 'default' AND ${locale !== null}::boolean
           THEN 'inferred' ELSE locale_source END,
         version = version + 1,
         updated_at = CURRENT_TIMESTAMP
       WHERE owner_id = ${ownerId}::uuid
         AND ((units_source = 'default' AND ${units !== null}::boolean)
-          OR (locale_source = 'default' AND locale <> ${locale}::text))
+          OR (locale_source = 'default' AND ${locale !== null}::boolean))
     `;
     const row = await db.userSettings.findUniqueOrThrow({
       where: { ownerId },
@@ -150,7 +152,12 @@ export async function patchSettings(
     `;
     if (!found[0]?.supported) throw new DiaryServiceError('invalid_time_zone', 400);
   }
-  const locale = input.mode === 'user' ? input.changes.locale : undefined;
+  const locale =
+    input.mode === 'user' && 'locale' in input.changes ? input.changes.locale : undefined;
+  const followBrowser =
+    input.mode === 'user' &&
+    'localeSource' in input.changes &&
+    input.changes.localeSource === 'default';
   if (locale !== undefined && getCatalogueRegistry().info(locale) === undefined) {
     throw new DiaryServiceError('unsupported_locale', 400);
   }
@@ -168,9 +175,7 @@ export async function patchSettings(
       ...(input.changes.heightUnit !== undefined ? { heightUnit: input.changes.heightUnit } : {}),
       ...(locale !== undefined ? { locale, localeSource: 'user' } : {}),
       // Following the browser again keeps the stored tag; only its source changes.
-      ...(input.mode === 'user' && input.changes.localeSource === 'default'
-        ? { localeSource: 'default' }
-        : {}),
+      ...(followBrowser ? { localeSource: 'default' } : {}),
       // A time-zone-only save is not a units choice.
       ...(input.mode === 'infer'
         ? { unitsSource: 'inferred' }

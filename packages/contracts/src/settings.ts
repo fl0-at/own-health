@@ -29,35 +29,50 @@ export const SettingsSchema = z
   })
   .meta({ id: 'Settings' });
 
+const UnitChangeFields = {
+  timeZone: z.string().min(1).max(64).optional(),
+  weightUnit: WeightUnitSchema.optional(),
+  heightUnit: HeightUnitSchema.optional(),
+};
+const hasChanges = (value: object) => Object.keys(value).length > 0;
+
+/*
+ * The alternatives are separate strict objects rather than refinements, so the OpenAPI
+ * document rejects what the endpoint rejects: language changes only with schemaVersion 2,
+ * and never `locale` together with `localeSource`.
+ */
+const UserSettingsPatchSchema = z.discriminatedUnion('schemaVersion', [
+  z.strictObject({
+    mode: z.literal('user'),
+    schemaVersion: z.literal(1),
+    baseVersion: VersionSchema,
+    changes: z
+      .strictObject(UnitChangeFields)
+      .refine(hasChanges)
+      .meta({ description: 'Version 1 changes cannot change the language.' }),
+  }),
+  z.strictObject({
+    mode: z.literal('user'),
+    schemaVersion: z.literal(2),
+    baseVersion: VersionSchema,
+    changes: z.union([
+      z
+        .strictObject({ ...UnitChangeFields, locale: LocaleTagSchema.optional() })
+        .refine(hasChanges)
+        .meta({ description: 'Units, time zone and an optional chosen language.' }),
+      z
+        .strictObject({
+          ...UnitChangeFields,
+          localeSource: z.literal('default'),
+        })
+        .meta({ description: 'Forget the chosen language and follow the browser again.' }),
+    ]),
+  }),
+]);
+
 export const SettingsPatchSchema = z
   .discriminatedUnion('mode', [
-    z
-      .strictObject({
-        mode: z.literal('user'),
-        schemaVersion: z.union([z.literal(1), z.literal(2)]),
-        baseVersion: VersionSchema,
-        changes: z
-          .strictObject({
-            timeZone: z.string().min(1).max(64).optional(),
-            weightUnit: WeightUnitSchema.optional(),
-            heightUnit: HeightUnitSchema.optional(),
-            locale: LocaleTagSchema.optional(),
-            localeSource: z
-              .literal('default')
-              .optional()
-              .meta({ description: 'Forget the chosen language and follow the browser again.' }),
-          })
-          .refine((value) => Object.keys(value).length > 0)
-          .refine((value) => value.locale === undefined || value.localeSource === undefined, {
-            message: 'locale and localeSource cannot be changed together',
-          }),
-      })
-      .refine(
-        (value) =>
-          value.schemaVersion === 2 ||
-          (value.changes.locale === undefined && value.changes.localeSource === undefined),
-        { message: 'language changes need schemaVersion 2', path: ['changes'] },
-      ),
+    UserSettingsPatchSchema,
     z.strictObject({
       mode: z.literal('infer'),
       schemaVersion: z.union([z.literal(1), z.literal(2)]),

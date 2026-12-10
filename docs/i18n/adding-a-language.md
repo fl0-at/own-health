@@ -19,7 +19,9 @@ the login picker and in Settings once the server starts with a valid catalogue.
    `name` is the language's own name. The picker shows it with `lang="<tag>"`.
 
 3. Translate every message. Keep each ICU argument (`{name}`), select, plural and tag
-   (`<b>…</b>`) exactly as in English. Translate only the text around them.
+   (`<b>…</b>`) exactly as in English, including the argument kind (`{value}` cannot
+   become `{value, number}`, a date cannot become a time) and every select case key
+   (`yes` stays `yes`, also in nested selects). Translate only the text around them.
 4. Give every plural exactly the CLDR categories of the language. For example:
 
    | Language | Categories                       |
@@ -62,8 +64,9 @@ the login picker and in Settings once the server starts with a valid catalogue.
 
 - Valid catalogues are offered automatically. Users who never chose a language and
   whose language was never inferred see it as soon as their browser prefers it.
-- An invalid catalogue is skipped and logged as `i18n.catalogue.skipped`. The app keeps
-  serving the other languages. Only an invalid `en.json` stops the server.
+- An invalid or unreadable catalogue is skipped and logged as `i18n.catalogue.skipped`
+  with only its file name. The app keeps serving the other languages. Only an invalid or
+  unreadable `en.json` stops the server.
 - A missing message falls back to English at run time. CI rejects it before that.
 
 ## Changing or removing messages

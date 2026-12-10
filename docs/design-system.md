@@ -222,8 +222,11 @@ Focus is always visible: a 2 px `--color-focus-ring` outline with an offset, nev
 - The account identity is in normal flow below the sticky bar on desktop, where it
   wraps without clipping; it remains available to assistive technology on smaller
   screens. At the narrowest phone widths the brand is visually hidden to leave room
-  for the full control labels. The date-range panel scrolls within the viewport, above
-  the bottom navigation. Scroll padding leaves room for the sticky bar and bottom bar.
+  for the full control labels. The date-range panel scrolls within the space between
+  the trigger and the visible bottom navigation (or the viewport bottom), measured
+  while it is open. On short phone screens (landscape) it uses the width instead:
+  presets in one row and Apply beside the dates. Scroll padding leaves room for the
+  sticky bar and bottom bar.
   The phone date-range trigger uses compact padding and gaps, without reducing its
   font size or touch target. Its prefix is visually hidden in every language; the
   full date text remains visible and part of the accessible name.

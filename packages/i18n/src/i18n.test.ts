@@ -139,7 +139,89 @@ describe('messageSignature', () => {
       Object.fromEntries(
         messageSignature(parseMessage('{name} <b>{count, plural, other {# {unit}}}</b>')),
       ),
-    ).toEqual({ name: 'value', '<b>': 'tag', count: 'plural', unit: 'value' });
+    ).toEqual({ name: 'plain', '<b>': 'tag', count: 'plural', unit: 'plain' });
+  });
+
+  it('distinguishes formatters and lists select keys, including nested selects', () => {
+    expect(
+      Object.fromEntries(
+        messageSignature(
+          parseMessage(
+            '{n, number} {d, date, short} {t, time} {o, selectordinal, other {#}} ' +
+              '{a, select, yes {{b, select, x {{a}} other {}}} other {}}',
+          ),
+        ),
+      ),
+    ).toEqual({
+      n: 'number',
+      d: 'date',
+      t: 'time',
+      o: 'selectordinal',
+      a: 'select[other|yes]',
+      b: 'select[other|x]',
+    });
+  });
+});
+
+describe('placeholder kinds and select keys', () => {
+  const source = validateCatalogue(
+    file('en', {
+      summary: '{value}{hasPulse, select, yes {, pulse {pulse}} other {}}',
+      nested: '{a, select, on {{b, select, yes {B} other {-}}} other {x}}',
+      when: '{at, date, medium}',
+      count: '{n, plural, one {# entry} other {# entries}}',
+    }),
+    null,
+  ).catalogue!;
+  const de = (overrides: Record<string, string>) =>
+    validateCatalogue(
+      file('de', {
+        summary: '{value}{hasPulse, select, yes {, Puls {pulse}} other {}}',
+        nested: '{a, select, on {{b, select, yes {B} other {-}}} other {x}}',
+        when: '{at, date, long}',
+        count: '{n, plural, one {# Eintrag} other {{n} Einträge}}',
+        ...overrides,
+      }),
+      source,
+    );
+
+  it('accepts other styles, other plural branches and the selector shown as a value', () => {
+    expect(de({}).errors).toEqual([]);
+  });
+
+  it.each([
+    [
+      '{value} swapped for {value, number}',
+      { summary: '{value, number}{hasPulse, select, yes {, Puls {pulse}} other {}}' },
+    ],
+    ['a date shown as a time', { when: '{at, time}' }],
+    [
+      'a renamed select case',
+      { summary: '{value}{hasPulse, select, ja {, Puls {pulse}} other {}}' },
+    ],
+    [
+      'an added select case',
+      { summary: '{value}{hasPulse, select, yes {, Puls {pulse}} no {} other {}}' },
+    ],
+    [
+      'a renamed nested select case',
+      { nested: '{a, select, on {{b, select, ja {B} other {-}}} other {x}}' },
+    ],
+    ['a plural turned into an ordinal', { count: '{n, selectordinal, one {#.} other {#.}}' }],
+  ])('rejects %s', (_label, overrides) => {
+    const report = de(overrides);
+    expect(report.catalogue).toBeNull();
+    expect(report.errors.join('\n')).toContain('placeholders');
+  });
+
+  it('keeps plural categories locale-specific', () => {
+    const russian = validateCatalogue(
+      file('ru', {
+        count: '{n, plural, one {#} few {#} many {#} other {#}}',
+      }),
+      source,
+    );
+    expect(russian.errors).toEqual([]);
   });
 });
 
@@ -186,6 +268,32 @@ describe('negotiation', () => {
       origin: 'fallback',
     });
   });
+
+  it('ignores stored tags that are not an exact registry match; only the browser truncates', () => {
+    const available = ['en', 'de'];
+    expect(resolveLocale({ cookie: 'en-XA', acceptLanguage: 'de-DE' }, available, 'en')).toEqual({
+      locale: 'de',
+      origin: 'browser',
+    });
+    expect(
+      resolveLocale(
+        { account: { locale: 'en-GB', source: 'user' }, acceptLanguage: 'de' },
+        available,
+        'en',
+      ),
+    ).toEqual({ locale: 'de', origin: 'browser' });
+    expect(
+      resolveLocale(
+        { account: { locale: 'de-AT', source: 'inferred' }, cookie: 'DE', acceptLanguage: 'en' },
+        available,
+        'en',
+      ),
+    ).toEqual({ locale: 'en', origin: 'browser' });
+    expect(resolveLocale({ cookie: 'de' }, available, 'en')).toEqual({
+      locale: 'de',
+      origin: 'cookie',
+    });
+  });
 });
 
 describe('pseudo-locale', () => {
@@ -196,7 +304,7 @@ describe('pseudo-locale', () => {
     expect(pseudo.startsWith('⟦Ĥééļļöö {name}')).toBe(true);
     expect(pseudo.endsWith('⟧')).toBe(true);
     expect(Object.fromEntries(messageSignature(parseMessage(pseudo)))).toEqual({
-      name: 'value',
+      name: 'plain',
       '<b>': 'tag',
       count: 'plural',
     });

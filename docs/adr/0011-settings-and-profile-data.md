@@ -24,7 +24,8 @@ languages: the first explicit region selects lb and ft/in for US, LR or MM,
 and kg and cm for any other region. On successful sign-in, the server uses the
 browser's Accept-Language header and atomically writes only while the source
 remains default. If no tag has an explicit region (bare languages, `*`, invalid
-tags or no header), nothing is written and the source stays default. Inference
+tags or no header), no units are written and the units source stays default
+(the language may still be inferred, see below). Inference
 is best-effort: a failed write never fails or changes the sign-in response and
 is logged as `settings.inference.failed` with only the error class name. A
 concurrent user choice is never overwritten. A settings-page save that changes
@@ -91,9 +92,16 @@ Checkpoint 4 included no time-zone control; checkpoint 5 adds it (above).
 Language was deferred to milestone 2d. Settings schema version 2 adds `locale`
 and `localeSource` (`default`, `inferred`, `user`). The inference reuses the
 sign-in step above in the same atomic update and also writes only while the source
-is `default`. Versioning, validation against the catalogue registry and the
+is `default`; the first negotiated language is recorded, English included. Versioning, validation against the catalogue registry and the
 `ownhealth-locale` cookie are defined in
 [ADR 0012](0012-localisation.md).
+
+`/api/v1` is not released yet, and v1 may change until the first release. Settings
+schema version 2 therefore replaces version 1 in responses without a new API
+version or a compatibility layer. PATCH still accepts `schemaVersion: 1` for unit
+and time-zone changes and requires 2 for `locale` or `localeSource`; the OpenAPI
+document expresses these alternatives. After the first release, an incompatible
+change needs a new API version.
 
 Profile values are never logged. Backups include them. Milestone 4c must include
 them in versioned JSON export and include them in a report only with explicit

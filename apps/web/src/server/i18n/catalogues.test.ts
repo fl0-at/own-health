@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -7,7 +7,7 @@ import { CatalogueError, negotiateLocale, resolveLocale } from '@ownhealth/i18n'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TestLocalesRefused, testLocalesEnabled } from '../../test-locales';
-import { CATALOGUE_DIR, loadCatalogueRegistry } from './catalogues';
+import { CATALOGUE_DIR, loadCatalogueRegistry, UnreadableCatalogue } from './catalogues';
 
 const shipped = (name: string) => readFileSync(path.join(CATALOGUE_DIR, name), 'utf8');
 let dir: string;
@@ -97,6 +97,39 @@ describe('loadCatalogueRegistry', () => {
       catalogue: 'en.json',
     });
     expect(lines[0]).not.toContain('{x');
+  });
+
+  it('skips an unreadable translation and logs only its file name', () => {
+    write('en.json', shipped('en.json'));
+    write('de.json', shipped('de.json'));
+    mkdirSync(path.join(dir, 'fr.json'));
+
+    const registry = loadCatalogueRegistry(dir, env);
+
+    expect(registry.tags).toEqual(['en', 'de']);
+    expect(lines).toHaveLength(1);
+    expect(JSON.parse(lines[0] ?? '')).toMatchObject({
+      level: 'warn',
+      event: 'i18n.catalogue.skipped',
+      catalogue: 'fr.json',
+      reason: 'unreadable',
+    });
+    expect(lines[0]).not.toContain(dir);
+  });
+
+  it('stops when the source catalogue cannot be read', () => {
+    mkdirSync(path.join(dir, 'en.json'));
+    write('de.json', shipped('de.json'));
+
+    expect(() => loadCatalogueRegistry(dir, env)).toThrow(UnreadableCatalogue);
+    expect(lines).toHaveLength(1);
+    expect(JSON.parse(lines[0] ?? '')).toMatchObject({
+      level: 'error',
+      event: 'i18n.catalogue.fatal',
+      catalogue: 'en.json',
+      reason: 'unreadable',
+    });
+    expect(lines[0]).not.toContain(dir);
   });
 
   it('adds the test locales only when enabled, never in the image', () => {

@@ -76,6 +76,8 @@ export default tseslint.config(
       'packages/database/src/generated/**',
       'packages/contracts/openapi/**',
       'infra/postgres/test-fixtures/**',
+      // Git-ignored local screenshot and review output.
+      'apps/web/screenshots/**',
     ],
   },
 

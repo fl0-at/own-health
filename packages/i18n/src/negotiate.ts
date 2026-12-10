@@ -62,6 +62,9 @@ export type LocaleOrigin = 'account' | 'cookie' | 'browser' | 'fallback';
 /**
  * The UI language of a request: an explicit account choice, then the locale cookie,
  * then a locale inferred at sign-in, then Accept-Language, then `fallback`.
+ * Stored tags (account and cookie) are used only when they name an available locale
+ * exactly; an unavailable one is ignored, never truncated into another catalogue.
+ * Only Accept-Language uses RFC 4647 lookup.
  */
 export function resolveLocale(
   inputs: LocaleInputs,
@@ -69,7 +72,7 @@ export function resolveLocale(
   fallback: string,
 ): { locale: string; origin: LocaleOrigin } {
   const pick = (tag: string | null | undefined): string | null =>
-    tag ? negotiateLocale([tag], available) : null;
+    tag && available.includes(tag) ? tag : null;
   const account = inputs.account;
   const candidates: [string | null, LocaleOrigin][] = [
     [account?.source === 'user' ? pick(account.locale) : null, 'account'],

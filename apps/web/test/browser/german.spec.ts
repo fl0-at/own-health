@@ -77,7 +77,8 @@ test('saving units or the zone keeps German picked on the login page of an Engli
 }) => {
   const german = uiLanguage('de');
   const account = await createBrowserAccount('de-cookie-kept');
-  // An en-US browser: the account language stays "browser language", the cookie decides.
+  // An en-US browser: sign-in infers English, the select stays "browser language" and the
+  // cookie, which outranks an inferred language, decides.
   const context = await newIsolatedContext(browser, { timeZone: 'UTC' });
   await setUiLanguageCookie(context, german);
   const page = await context.newPage();

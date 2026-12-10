@@ -89,7 +89,7 @@ describe('settings and profile', () => {
     });
   });
 
-  it('writes nothing at sign-in without an explicit region tag', async () => {
+  it('infers no units without an explicit region tag but records the first language', async () => {
     const account = await createTestAccount('settings-no-region');
     for (const language of ['en, de;q=0.9', '*', 'not a tag']) {
       const response = await login(credentials(account), {
@@ -98,12 +98,46 @@ describe('settings and profile', () => {
       expect(response.status, language).toBe(200);
     }
     expect(await settingsRow(account.id)).toMatchObject({
-      version: 1,
+      version: 2,
       unitsSource: 'default',
       weightUnit: 'kg',
       heightUnit: 'cm',
       locale: 'en',
+      localeSource: 'inferred',
+    });
+  });
+
+  it('writes nothing at sign-in when no catalogue matches and no region is given', async () => {
+    const account = await createTestAccount('settings-no-match');
+    for (const language of ['*', 'not a tag', 'fr']) {
+      const response = await login(credentials(account), {
+        headers: { 'accept-language': language },
+      });
+      expect(response.status, language).toBe(200);
+    }
+    expect(await settingsRow(account.id)).toMatchObject({
+      version: 1,
+      unitsSource: 'default',
+      locale: 'en',
       localeSource: 'default',
+    });
+  });
+
+  it('keeps a first inferred English when a later sign-in negotiates German', async () => {
+    const account = await createTestAccount('settings-en-then-de');
+    const signIn = (language: string) =>
+      login(credentials(account), { headers: { 'accept-language': language } });
+    expect((await signIn('en')).status).toBe(200);
+    expect(await settingsRow(account.id)).toMatchObject({
+      version: 2,
+      locale: 'en',
+      localeSource: 'inferred',
+    });
+    expect((await signIn('de')).status).toBe(200);
+    expect(await settingsRow(account.id)).toMatchObject({
+      version: 2,
+      locale: 'en',
+      localeSource: 'inferred',
     });
   });
 

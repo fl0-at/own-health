@@ -98,7 +98,8 @@ The messages stay in the same ICU format, so a switch changes only the wiring.
   `localeSource` has three values:
   - `default`: never chosen; the locale value is not used;
   - `inferred`: written once at sign-in from `Accept-Language` while the source is
-    `default`;
+    `default`, whenever a catalogue matches, including English (the stored default
+    value), so a later sign-in with another browser language does not replace it;
   - `user`: chosen in Settings.
 - `PATCH /api/v1/settings` with `schemaVersion: 2` takes one of these changes, and
   version 1 requests cannot change the language:
@@ -106,7 +107,9 @@ The messages stay in the same ICU format, so a switch changes only the wiring.
     rejected with `400 unsupported_locale`. The database CHECK accepts any well-formed
     tag, so adding a language needs no migration.
   - `changes.localeSource: 'default'` means "use the browser language".
-- Resolution order (`resolveLocale`), each candidate checked against the registry:
+- Resolution order (`resolveLocale`), each candidate checked against the registry.
+  Stored tags (account and cookie) must name an available locale exactly; an
+  unavailable one is skipped, never truncated into another catalogue:
   1. the account locale with source `user`;
   2. the cookie;
   3. the account locale with source `inferred`;
