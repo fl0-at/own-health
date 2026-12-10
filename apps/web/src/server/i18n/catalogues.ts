@@ -14,8 +14,35 @@ import {
 import { testLocalesEnabled } from '../../test-locales';
 import { log } from '../logging/logger';
 
-/** `packages/i18n/catalogues`, relative to `apps/web` in the repository and in the image. */
+/**
+ * `packages/i18n/catalogues`, relative to `apps/web`: the working directory of local
+ * development and tests, and of the standalone server, which changes into its own
+ * directory (`apps/web/server.js`). The fallback when `OWNHEALTH_CATALOGUE_DIR` is unset.
+ */
 export const CATALOGUE_DIR = path.join(process.cwd(), '..', '..', 'packages', 'i18n', 'catalogues');
+
+export class InvalidCatalogueDirectory extends Error {
+  constructor() {
+    super('OWNHEALTH_CATALOGUE_DIR must be an absolute path or unset.');
+    this.name = 'InvalidCatalogueDirectory';
+  }
+}
+
+/**
+ * The catalogue directory: `OWNHEALTH_CATALOGUE_DIR` when set (the container image sets
+ * it, so the path does not depend on the working directory), otherwise
+ * {@link CATALOGUE_DIR}. A set value must be an absolute path; an empty or relative
+ * value is a configuration error, not a reason to fall back silently. Logs
+ * `i18n.catalogue.fatal` without the value and throws {@link InvalidCatalogueDirectory}.
+ */
+export function resolveCatalogueDir(value: string | undefined): string {
+  if (value === undefined) return CATALOGUE_DIR;
+  if (value.trim() !== value || value.includes('\0') || !path.isAbsolute(value)) {
+    log('error', 'i18n.catalogue.fatal', { reason: 'invalid_directory' });
+    throw new InvalidCatalogueDirectory();
+  }
+  return path.resolve(value);
+}
 
 export class UnreadableCatalogue extends Error {
   constructor(readonly fileName: string) {
@@ -94,7 +121,7 @@ export function loadCatalogueRegistry(
 let registry: CatalogueRegistry | undefined;
 
 export function getCatalogueRegistry(): CatalogueRegistry {
-  registry ??= loadCatalogueRegistry(CATALOGUE_DIR, {
+  registry ??= loadCatalogueRegistry(resolveCatalogueDir(process.env['OWNHEALTH_CATALOGUE_DIR']), {
     testLocales: process.env['OWNHEALTH_TEST_LOCALES'],
     // Inlined at build time by next.config.ts `env`, which needs dot access.
     imageBuild: process.env.OWNHEALTH_IMAGE_BUILD === '1',

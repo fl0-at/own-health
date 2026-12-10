@@ -7,7 +7,13 @@ import { CatalogueError, negotiateLocale, resolveLocale } from '@ownhealth/i18n'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TestLocalesRefused, testLocalesEnabled } from '../../test-locales';
-import { CATALOGUE_DIR, loadCatalogueRegistry, UnreadableCatalogue } from './catalogues';
+import {
+  CATALOGUE_DIR,
+  InvalidCatalogueDirectory,
+  loadCatalogueRegistry,
+  resolveCatalogueDir,
+  UnreadableCatalogue,
+} from './catalogues';
 
 const shipped = (name: string) => readFileSync(path.join(CATALOGUE_DIR, name), 'utf8');
 let dir: string;
@@ -146,5 +152,63 @@ describe('loadCatalogueRegistry', () => {
       event: 'i18n.catalogue.fatal',
       reason: 'test_locales_refused',
     });
+  });
+});
+
+describe('resolveCatalogueDir', () => {
+  it('falls back to the repository path when OWNHEALTH_CATALOGUE_DIR is unset', () => {
+    expect(resolveCatalogueDir(undefined)).toBe(CATALOGUE_DIR);
+    expect(readFileSync(path.join(CATALOGUE_DIR, 'en.json'), 'utf8')).toContain('"$meta"');
+    expect(lines).toHaveLength(0);
+  });
+
+  it('accepts an absolute path', () => {
+    expect(resolveCatalogueDir(dir)).toBe(path.resolve(dir));
+    expect(resolveCatalogueDir(`${dir}${path.sep}`)).toBe(path.resolve(dir));
+  });
+
+  it('refuses an empty, relative or padded path and logs no value', () => {
+    for (const value of [
+      '',
+      ' ',
+      'packages/i18n/catalogues',
+      '../../packages/i18n/catalogues',
+      ` ${dir}`,
+      `${dir}\0`,
+    ]) {
+      lines = [];
+      expect(() => resolveCatalogueDir(value)).toThrow(InvalidCatalogueDirectory);
+      expect(lines).toHaveLength(1);
+      expect(JSON.parse(lines[0] ?? '')).toMatchObject({
+        level: 'error',
+        event: 'i18n.catalogue.fatal',
+        reason: 'invalid_directory',
+      });
+      expect(lines[0]).not.toContain('packages');
+    }
+  });
+
+  it('stops when the configured directory does not exist', () => {
+    expect(() => loadCatalogueRegistry(path.join(dir, 'missing'), env)).toThrow();
+    expect(lines).toHaveLength(1);
+    expect(JSON.parse(lines[0] ?? '')).toMatchObject({
+      level: 'error',
+      event: 'i18n.catalogue.fatal',
+      reason: 'unreadable',
+    });
+    expect(lines[0]).not.toContain(dir);
+  });
+
+  it('is what getCatalogueRegistry reads', async () => {
+    write('en.json', shipped('en.json'));
+    vi.stubEnv('OWNHEALTH_CATALOGUE_DIR', dir);
+    vi.stubEnv('OWNHEALTH_TEST_LOCALES', '');
+    const { getCatalogueRegistry } = await import('./catalogues');
+    expect(getCatalogueRegistry().tags).toEqual(['en']);
+
+    vi.resetModules();
+    vi.stubEnv('OWNHEALTH_CATALOGUE_DIR', 'relative/catalogues');
+    const fresh = await import('./catalogues');
+    expect(() => fresh.getCatalogueRegistry()).toThrow(fresh.InvalidCatalogueDirectory);
   });
 });

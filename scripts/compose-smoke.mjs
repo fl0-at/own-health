@@ -69,6 +69,22 @@ function run(command, args, { input, inherit = false } = {}) {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
+ * `docker run` that is expected to exit on its own; the named container is removed
+ * after `timeoutMs` if it does not. `args` must contain `--name <name>`.
+ */
+async function runWithTimeout(args, timeoutMs) {
+  const name = args[args.indexOf('--name') + 1];
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    void run('docker', ['rm', '-f', name]);
+  }, timeoutMs);
+  const result = await run('docker', args);
+  clearTimeout(timer);
+  return { ...result, timedOut };
+}
+
+/**
  * Drives an interactive program: waits for each prompt to appear in the
  * output, then types the answer.
  */
@@ -349,6 +365,46 @@ async function main() {
       'a language stored on the device overrides the browser language',
       chosen.status === 200 && htmlLang(chosen.body) === 'en',
       `${chosen.status} ${htmlLang(chosen.body)}`,
+    );
+    const webLog = await compose(['logs', '--no-color', 'web']);
+    const webLogText = `${webLog.stdout}${webLog.stderr}`;
+    check(
+      'the web container logged no fatal catalogue error',
+      webLog.code === 0 && !webLogText.includes('i18n.catalogue.fatal'),
+      webLogText.slice(-300),
+    );
+    const catalogueDir = await exec('web', [
+      'sh',
+      '-c',
+      'printf %s "$OWNHEALTH_CATALOGUE_DIR"; ls "$OWNHEALTH_CATALOGUE_DIR" | grep -c "^en.json$"',
+    ]);
+    check(
+      'the image reads the catalogues from an absolute path that contains en.json',
+      catalogueDir.stdout.trim() === '/app/packages/i18n/catalogues1',
+      catalogueDir.stdout.trim(),
+    );
+    // Negative control: the same image with a wrong catalogue path must not start.
+    const misconfigured = await runWithTimeout(
+      [
+        'run',
+        '--rm',
+        '--name',
+        `${project}-catalogue-probe`,
+        '--network',
+        'none',
+        '--read-only',
+        '-e',
+        'OWNHEALTH_CATALOGUE_DIR=/app/packages/i18n/missing',
+        images.web,
+      ],
+      60_000,
+    );
+    check(
+      'the image stops with i18n.catalogue.fatal when the catalogue path is wrong',
+      misconfigured.code !== 0 &&
+        !misconfigured.timedOut &&
+        `${misconfigured.stdout}${misconfigured.stderr}`.includes('i18n.catalogue.fatal'),
+      `exit ${misconfigured.code}${misconfigured.timedOut ? ', timed out' : ''}`,
     );
 
     step('Administrative account creation');

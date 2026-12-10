@@ -53,7 +53,11 @@ The messages stay in the same ICU format, so a switch changes only the wiring.
 - The package is platform-neutral (no `fs`, no React, no server-only code; enforced by
   ESLint and `scripts/check-boundaries.mjs`). It validates catalogues, builds a registry,
   negotiates locales and creates the test locales. The web server reads the files from
-  disk (`apps/web/src/server/i18n/catalogues.ts`). The PDF renderer (milestone 4c) and
+  disk (`apps/web/src/server/i18n/catalogues.ts`): from `OWNHEALTH_CATALOGUE_DIR` when
+  set (an absolute path; anything else stops start-up), otherwise from
+  `../../packages/i18n/catalogues` relative to `apps/web`, the working directory in
+  development and tests. The container image sets it to
+  `/app/packages/i18n/catalogues`. The PDF renderer (milestone 4c) and
   Android will consume the same JSON.
 - Keys are lowercase dotted paths by area and purpose (`language.label`,
   `errors.<problem code>`, `trackers.<registry key>.name`, `units.<unit>.short`).

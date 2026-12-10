@@ -1,12 +1,59 @@
 # Status
 
-Last updated: PR #5 trackers.spec chooser race (after the Copilot review findings on fbb7671).
+Last updated: PR #5 catalogue directory in the container (Copilot claim checked).
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
 specification do not imply that a feature exists.
 
 ## Implemented
+
+### PR #5 catalogue directory in the container (Copilot claim)
+
+- Claim checked: Copilot said the container cannot find the catalogues because
+  `process.cwd()` is `/app`. It is wrong. The generated standalone
+  `apps/web/server.js` calls `process.chdir(__dirname)` (line 12), so the relative path
+  resolves to `/app/packages/i18n/catalogues`. That directory holds `de.json` and
+  `en.json`. Shown on the `web` target built from the unchanged tree: `GET /login` with
+  `Accept-Language: de` returned 200 with `<html lang="de">`. The container logged only
+  the Next.js start lines and no `i18n.catalogue.*` event. The `chdir` behaviour is
+  unchanged.
+- Hardening: new optional `OWNHEALTH_CATALOGUE_DIR`
+  (`resolveCatalogueDir` in `apps/web/src/server/i18n/catalogues.ts`).
+  - Unset: falls back to the existing `../../packages/i18n/catalogues` relative to
+    `apps/web` (local development and tests).
+  - Set: must be an absolute path without surrounding spaces or NUL. Anything else,
+    including an empty value, logs `i18n.catalogue.fatal` with `reason:
+"invalid_directory"` and no value, and stops start-up.
+  - A missing absolute directory stops start-up as before (`reason: "unreadable"`).
+  - The Dockerfile `web` stage sets it to `/app/packages/i18n/catalogues`.
+  - ADR 0012 now describes this.
+  - Unit tests: fallback, absolute path, six refused values, a missing directory, and
+    `getCatalogueRegistry` reading the configured directory.
+- Compose smoke test (`scripts/compose-smoke.mjs`, Language step), three new checks:
+  - the web container's logs contain no `i18n.catalogue.fatal`;
+  - inside the container, `OWNHEALTH_CATALOGUE_DIR` is `/app/packages/i18n/catalogues`
+    and contains `en.json`;
+  - negative control: the built web image started with
+    `OWNHEALTH_CATALOGUE_DIR=/app/packages/i18n/missing` (no network, read-only) must
+    exit non-zero and log `i18n.catalogue.fatal`.
+
+  The existing German login check (`Accept-Language: de-AT`) also fails with a wrong
+  path, because the server exits at start-up.
+
+- Verification (2026-12-10, Windows, Docker Desktop; no commit):
+  - `pnpm check` passed. Unit tests: 22 root; design tokens 107, contracts 40, domain
+    173, i18n 48, web 166 (5 new).
+  - Rebuilt `web` image, probed by hand:
+    - default: German login page, no fatal event;
+    - `/app/packages/i18n/missing`: exit 1,
+      `{"event":"i18n.catalogue.fatal","reason":"unreadable","errorName":"Error"}`;
+    - relative `packages/i18n/catalogues`: exit 1, `reason: "invalid_directory"`;
+    - a directory holding only `en.json`: a German request rendered `lang="en"`, so
+      the configured path is the one read.
+  - `pnpm test:compose`: **54 of 54** checks passed, including the three new ones.
+    Stack, volumes and images were removed.
+  - Not run: `pnpm verify`, `pnpm test:integration`, `pnpm test:restore`.
 
 ### PR #5 trackers.spec chooser race (CI failure)
 
