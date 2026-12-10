@@ -92,6 +92,7 @@ The database, including that account, is removed when the shell exits.
 - [`docs/threat-model.md`](docs/threat-model.md) — threats, controls, residual risks
 - [`docs/operations/`](docs/operations) — first run, HTTPS, database roles, backup and recovery
 - [`packages/contracts/openapi/openapi.v1.json`](packages/contracts/openapi/openapi.v1.json) — API description
+- [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) — bundled third-party material and its licences
 
 ## Security
 

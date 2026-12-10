@@ -1,12 +1,96 @@
 # Status
 
-Last updated: milestone 2d checkpoint 2d.8 (milestone 2d finished; final gates run).
+Last updated: Source Sans 3 adopted as the UI font (after milestone 2d checkpoint 2d.8).
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
 specification do not imply that a feature exists.
 
 ## Implemented
+
+### Source Sans 3 as the UI font and layout-test baseline
+
+- **Font.** The interface uses Source Sans 3 (Adobe, OFL-1.1), self-hosted from
+  `@fontsource-variable/source-sans-3` 5.3.2. The version is pinned in the catalog. It was
+  published 2026-12-06T13:27Z, about 82 h before adoption, so it clears the 72 h
+  `minimumReleaseAge`. `apps/web/src/app/styles/base.css` declares one upright
+  variable `@font-face` (weights 200–900, `font-display: swap`) per subset, with the
+  package's `unicode-range` copied verbatim. The bundler copies the files to
+  `/_next/static/media/`. They are same-origin, so the existing CSP `font-src 'self'`
+  covers them and no CDN or remote request is involved. `next/font` was not used because
+  it renames the family, and the shared token must say `Source Sans 3`.
+- **Subsets.** latin (28 KB), latin-ext (60 KB), cyrillic (18 KB), cyrillic-ext (11 KB)
+  and greek (14 KB). Browsers download a subset only for pages containing its
+  characters: English and German load latin only, and en-XA adds latin-ext. Cyrillic
+  covers the planned Serbian and Ukrainian. Greek was added as another European
+  language. Vietnamese, greek-ext and the italic files are not bundled.
+- **Glyph coverage** was checked with fontkit against the woff2 files, character by
+  character, for English, German (including ẞ), French, Dutch, Spanish, Italian,
+  Portuguese, Danish, Norwegian, Swedish, Icelandic, Faroese, Polish, Czech, Slovak,
+  Hungarian, Romanian, Croatian, Slovenian, Lithuanian, Latvian, Estonian, Maltese,
+  Turkish, Welsh, Russian, Ukrainian, Serbian, Bulgarian, Belarusian, Macedonian and
+  Greek. All passed. Not in the font: `⟦ ⟧` (en-XA brackets), `≤ ≥` and `← →`. These
+  fall back to a system font; the catalogues do not use the symbols.
+- **Tokens.** `font.sans` starts with `'Source Sans 3'`, followed by the previous system
+  stack as fallback. `font.numericVariant` is now `['lining-nums', 'tabular-nums']`
+  (`--font-numeric: lining-nums tabular-nums`). Source Sans 3 already defaults to
+  lining, tabular digits (all ten digits 472 units wide); the token pins them for
+  fallbacks and Android. The diary row's literal `tabular-nums` now uses the token.
+- **Base size.** The x-height is 0.478 em, versus Segoe UI 0.500 and Arial 0.519. At
+  16/14 px the lowercase letters were 7.6/6.7 px, noticeably smaller than before on
+  phones. `body` went from 16/24 to 17/24 and `bodySm` from 14/20 to 15/20, giving
+  8.1/7.2 px x-heights, about what Segoe UI gave at 16/14 px. Line heights, caption,
+  headings and the 16 px root size are unchanged. Over the catalogue text the font is
+  11–13 % narrower than Segoe UI or Arial: 0.397/0.406 em per character (en/de), against
+  0.441/0.451 for Segoe UI and 0.4465/0.457 for Arial. The larger body text therefore
+  still needs less width than before.
+- **Layout tests.** `fontsReady()` (`test/browser/support/ui.ts`) loads the Source Sans 3
+  subsets for the page text, awaits `document.fonts.ready`, and fails if the font did not
+  load. It runs before every measurement in header-regression (after sign-in and after
+  setting the custom range), before the shell phone-banner measurement, and in
+  `layoutFaults` (the en, de and en-XA reflow walks). The letter-spacing stress moved
+  into `stressShellText()` / `SHELL_TEXT_STRESS`.
+- **Calibration** was done once on Source Sans 3 with the final type scale, using Windows
+  Chromium and a temporary probe (since removed). Banner heights in px:
+
+  | Stress | Range   | en 390 | en 320 | de 390 | de 320 | en-XA 390 | en-XA 320 |
+  | ------ | ------- | -----: | -----: | -----: | -----: | --------: | --------: |
+  | 0.20em | default |    107 |    101 |    107 |    101 |       107 |       101 |
+  | 0.20em | custom  |    107 |    101 |    107 |    101 |       107 |       101 |
+  | 0.25em | custom  |    107 |    101 |    107 |    101 |       107 |       101 |
+  | 0.30em | custom  |    107 |      — |    107 |      — |       127 |       115 |
+
+  The first stress with less than 10 px of headroom under 120 px (above 110 px) was
+  0.29em for en-XA custom at 390 px and 0.28em at 320 px. For de custom it was 0.36em; en
+  stayed at or below 110 px up to 0.45em.
+  - `base` is 0.15em → **0.20em**. The narrower font needs about 0.05em more spacing to
+    reach the same widths as the old 0.15em on Arial-class metrics.
+  - `wide` (390 px custom range) stays at **0.25em**. That is the strongest round value
+    with at least 10 px of headroom everywhere: 107 px at 390 and 101 px at 320 in en, de
+    and en-XA, so 13 and 19 px of headroom.
+  - Every 120 px limit is unchanged.
+
+- **Licence.** `THIRD_PARTY_NOTICES.md` (new, linked from the README) records the font,
+  its embedded copyright (“© 2023 Adobe, with Reserved Font Name ‘Source’”), the package
+  and shipped files, and the full OFL-1.1 text. The web image copies it next to the
+  server (`infra/docker/Dockerfile`), because the image redistributes the font files.
+- **Docs.** `docs/design-system.md` has a new "Font" section: the decision, delivery,
+  subsets, how to add a subset, the size note, the test calibration, and Source Serif 4
+  as a possible future report font (not added). Principle 5, the token table and the
+  Android notes were updated. `docs/i18n/adding-a-language.md` gained a font-coverage
+  step.
+- Verification (2026-12-10, Windows, Docker Desktop, production build):
+  - `pnpm build && pnpm check:bundle`: clean, 33 files and 22 markers checked. Exactly
+    the five subset files were emitted to `.next/static/media`.
+  - `pnpm test:integration` with
+    `OWNHEALTH_BROWSER_GREP='header-regression|shell\.spec|accessibility\.spec|german\.spec'`
+    passed bootstrap 18, PostgreSQL 67 and HTTP 120. All 37 browser tests passed:
+    accessibility 17, german 4, header-regression 9, shell 7.
+  - `pnpm check` passed: generation, lint, formatting, type checking, boundaries, 22
+    root tests and 500 package/web unit tests (contracts 39, domain 162,
+    design-tokens 107, i18n 38, web 154).
+  - Not run: the full browser suite, `pnpm verify`, `pnpm test:compose` (including the
+    Dockerfile `COPY` of the notices) and `pnpm test:restore`. There was no Linux run.
 
 ### PR #5 custom-range phone trigger follow-up
 

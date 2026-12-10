@@ -65,6 +65,8 @@ COPY --from=build --chown=node:node /repo/apps/web/.next/standalone ./
 COPY --from=build --chown=node:node /repo/apps/web/.next/static ./apps/web/.next/static
 # Message catalogues are read at start-up (relative to apps/web), read-only for node.
 COPY --from=build /repo/packages/i18n/catalogues ./packages/i18n/catalogues
+# The image redistributes the bundled font; its licence (OFL-1.1) travels with it.
+COPY THIRD_PARTY_NOTICES.md ./
 USER node
 EXPOSE 3000
 CMD ["node", "apps/web/server.js"]

@@ -10,6 +10,8 @@ catalog:
   # Browser-test accessibility checks only (dev dependency of apps/web).
   '@axe-core/playwright': 4.14.1
   '@eslint/js': 10.0.1
+  # Self-hosted variable UI font (OFL-1.1), latin subset only. See docs/design-system.md.
+  '@fontsource-variable/source-sans-3': 5.3.2
   # ICU MessageFormat parser for catalogue validation, pseudo-locale and the
   # plural test locale. Same version intl-messageformat (via use-intl) uses.
   '@formatjs/icu-messageformat-parser': 3.5.23

@@ -130,10 +130,15 @@ export interface TypeStyle {
   readonly weight: 400 | 500 | 600 | 700;
 }
 
+/**
+ * Calibrated for Source Sans 3 (x-height 0.478 em, about 11 % narrower than Segoe UI or
+ * Arial). Body text is one pixel larger than a 16/14 px system-font scale so its x-height
+ * (8.1 px and 7.2 px) matches what Segoe UI gave at 16 and 14 px; see docs/design-system.md.
+ */
 export const typeScale = {
   caption: { size: 12, lineHeight: 16, weight: 500 },
-  bodySm: { size: 14, lineHeight: 20, weight: 400 },
-  body: { size: 16, lineHeight: 24, weight: 400 },
+  bodySm: { size: 15, lineHeight: 20, weight: 400 },
+  body: { size: 17, lineHeight: 24, weight: 400 },
   titleSm: { size: 18, lineHeight: 24, weight: 600 },
   title: { size: 22, lineHeight: 28, weight: 600 },
   display: { size: 32, lineHeight: 40, weight: 700 },
@@ -141,8 +146,13 @@ export const typeScale = {
 } as const satisfies Record<string, TypeStyle>;
 
 export const font = {
-  /** System fonts only: no font files are downloaded or bundled. */
+  /**
+   * Source Sans 3 (OFL-1.1), bundled by each app; never fetched from another origin.
+   * The web self-hosts @fontsource-variable/source-sans-3 (apps/web base.css). The
+   * system fonts after it only draw characters outside the bundled subsets.
+   */
   sans: [
+    'Source Sans 3',
     'system-ui',
     '-apple-system',
     'Segoe UI',
@@ -151,8 +161,12 @@ export const font = {
     'Arial',
     'sans-serif',
   ],
-  /** Measurements always use tabular figures so columns of numbers align. */
-  numericVariant: 'tabular-nums',
+  /**
+   * Measurements always use lining, tabular figures so columns of numbers align.
+   * Source Sans 3 already defaults to them; this also pins them for fallback fonts.
+   * React Native: `fontVariant`. Web: `font-variant-numeric`.
+   */
+  numericVariant: ['lining-nums', 'tabular-nums'],
 } as const;
 
 export interface ElevationLevel {

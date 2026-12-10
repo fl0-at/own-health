@@ -129,6 +129,55 @@ export async function choosePreset(
   await expect(presets).toBeHidden();
 }
 
+/** The bundled UI font (`font.sans[0]` in @ownhealth/design-tokens). */
+export const UI_FONT_FAMILY = 'Source Sans 3';
+
+/**
+ * Waits until every Source Sans 3 subset the page's text needs has loaded, then for any
+ * other pending font loads (`document.fonts.ready`). Layout budgets are calibrated on
+ * Source Sans 3; with `font-display: swap`, measuring earlier could see fallback metrics.
+ * Fails if the font never loads, so a budget is never silently measured on system fonts.
+ */
+export async function fontsReady(page: Page): Promise<void> {
+  const loaded = await page.evaluate(async (family) => {
+    const text = document.body.innerText;
+    await document.fonts.load(`1em "${family}"`, text);
+    await document.fonts.ready;
+    const faces = [...document.fonts].filter(
+      (face) => face.family.replace(/^["']|["']$/g, '') === family,
+    );
+    return (
+      faces.some((face) => face.status === 'loaded') &&
+      document.fonts.check(`1em "${family}"`, text)
+    );
+  }, UI_FONT_FAMILY);
+  expect(loaded, `${UI_FONT_FAMILY} loaded for the page text`).toBe(true);
+}
+
+/**
+ * Letter spacing that widens the phone shell text (date range, zone chip, bottom navigation)
+ * so the layout budgets hold for fonts wider than the bundled one. Calibrated once on
+ * Source Sans 3 (docs/design-system.md, "Font"): `base` matches the old 0.15em stress on
+ * Arial-class widths; `wide` is the strongest round value that keeps the phone banner at
+ * least 10 px under its 120 px budget at 390 and 320 px in en, de and en-XA.
+ */
+export const SHELL_TEXT_STRESS = { base: '0.2em', wide: '0.25em' } as const;
+
+export async function stressShellText(
+  page: Page,
+  letterSpacing: string = SHELL_TEXT_STRESS.base,
+  selector = '.top-bar-context, .top-bar-context *, .bottom-nav-link > span, .bottom-nav-add > span:not(.bottom-nav-add-icon)',
+): Promise<void> {
+  await page.evaluate(
+    ([spacing, query]) => {
+      for (const element of document.querySelectorAll(query)) {
+        if (element instanceof HTMLElement) element.style.letterSpacing = spacing;
+      }
+    },
+    [letterSpacing, selector] as const,
+  );
+}
+
 export async function hasHorizontalOverflow(page: Page): Promise<boolean> {
   return page.evaluate(
     () => document.documentElement.scrollWidth > document.documentElement.clientWidth,

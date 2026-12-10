@@ -38,7 +38,12 @@ the login picker and in Settings once the server starts with a valid catalogue.
    fixed terms (diary, entry, tracker, reading, measurement units) and words to avoid.
    Follow `glossary/de.md` and the
    [copy guidelines](../design-system.md#copy-and-localisation).
-6. Run the checks:
+6. Check that the bundled font covers the language's letters. Latin, Latin Extended,
+   Cyrillic (with Cyrillic Extended) and Greek are bundled. For another script, or a
+   letter outside these subsets, add the subset as described in
+   [Font](../design-system.md#font) before shipping the language. Text the font does not
+   cover falls back to a system font, which works but looks inconsistent.
+7. Run the checks:
 
    ```bash
    pnpm --filter @ownhealth/i18n test:unit
@@ -50,7 +55,7 @@ the login picker and in Settings once the server starts with a valid catalogue.
    `pnpm test:integration` also renders the login page and the dashboard in the new
    language (`test/browser/catalogues.spec.ts` loops over every catalogue on disk).
 
-7. Have a native speaker review the catalogue and glossary. Check the main screens at
+8. Have a native speaker review the catalogue and glossary. Check the main screens at
    320 px; translated text is often longer.
 
 ## What happens at run time

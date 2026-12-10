@@ -1,7 +1,15 @@
 import { closeBrowserTestDb, createBrowserAccount, type BrowserAccount } from './support/accounts';
 import { test, expect } from './support/fixtures';
 import { uiLanguage } from './support/i18n';
-import { hasHorizontalOverflow, newIsolatedContext, rangeTrigger, setRange } from './support/ui';
+import {
+  SHELL_TEXT_STRESS,
+  fontsReady,
+  hasHorizontalOverflow,
+  newIsolatedContext,
+  rangeTrigger,
+  setRange,
+  stressShellText,
+} from './support/ui';
 
 let account: BrowserAccount;
 test.beforeAll(async () => {
@@ -27,13 +35,8 @@ for (const tag of ['en', 'de', 'en-XA']) {
         await page.getByLabel(language.text('auth.password')).fill(account.password);
         await page.getByRole('button', { name: language.text('auth.submit') }).click();
         await expect(page.getByTestId('signed-in-email')).toHaveText(account.email);
-        await page.evaluate(() => {
-          for (const element of document.querySelectorAll(
-            '.top-bar-context, .top-bar-context *, .bottom-nav-link > span, .bottom-nav-add > span:not(.bottom-nav-add-icon)',
-          )) {
-            if (element instanceof HTMLElement) element.style.letterSpacing = '0.15em';
-          }
-        });
+        await fontsReady(page);
+        await stressShellText(page);
         const banner = page.getByRole('banner');
         const header = await banner.boundingBox();
         expect(header).not.toBeNull();
@@ -47,17 +50,14 @@ for (const tag of ['en', 'de', 'en-XA']) {
         expect(await hasHorizontalOverflow(page)).toBe(false);
 
         await setRange(page, '2025-09-10', '2026-09-09', language);
+        await fontsReady(page);
         const afterRange = await banner.boundingBox();
         if (viewport.width < 640) expect(afterRange!.height).toBeLessThan(120);
         expect(await hasHorizontalOverflow(page)).toBe(false);
 
         if (viewport.width === 390) {
-          // Reproduce the third date-text line seen with the Linux runner's wider fonts.
-          await page.locator('.top-bar-context').evaluate((element) => {
-            for (const child of element.querySelectorAll<HTMLElement>('*')) {
-              child.style.letterSpacing = '0.25em';
-            }
-          });
+          // Force the long custom range onto more lines, as a much wider font would.
+          await stressShellText(page, SHELL_TEXT_STRESS.wide, '.top-bar-context *');
           const widerHeader = await banner.boundingBox();
           expect(widerHeader!.height).toBeLessThan(120);
           const trigger = rangeTrigger(page, language);

@@ -14,9 +14,11 @@ import {
   choosePreset,
   elementsBeyondViewport,
   finiteAnimationsFinished,
+  fontsReady,
   hasHorizontalOverflow,
   newIsolatedContext,
   signIn,
+  stressShellText,
   truncatedText,
 } from './support/ui';
 import { entrySheet, goTo, mainNav, walkEveryState } from './support/walk';
@@ -39,6 +41,7 @@ const VIEWPORTS = [
 
 /** Layout faults: sideways scrolling, content past the viewport edge and clipped text. */
 async function layoutFaults(page: Page, state: string): Promise<string[]> {
+  await fontsReady(page);
   await finiteAnimationsFinished(page);
   const offenders = await elementsBeyondViewport(page);
   const faults = offenders.map((offender) => `${state}: ${offender}`);
@@ -91,8 +94,8 @@ test.describe('every page and state', () => {
     }
   }
 
-  // The pseudo-locale lengthens every message by about 40 %. Extra shell letter spacing
-  // exercises wide system fonts without depending on which fonts the runner has installed.
+  // The pseudo-locale lengthens every message by about 40 %. Extra shell letter spacing,
+  // calibrated on the bundled Source Sans 3, stands in for wider fonts.
   for (const viewport of VIEWPORTS.filter(({ name }) => name !== 'desktop')) {
     test(`reflows longer text without clipping (en-XA, ${viewport.name})`, async ({ browser }) => {
       const language = uiLanguage(PSEUDO_LOCALE);
@@ -109,13 +112,7 @@ test.describe('every page and state', () => {
           page,
           account,
           async (state) => {
-            await page.evaluate(() => {
-              for (const element of document.querySelectorAll(
-                '.top-bar-context, .top-bar-context *, .bottom-nav-link > span, .bottom-nav-add > span:not(.bottom-nav-add-icon)',
-              )) {
-                if (element instanceof HTMLElement) element.style.letterSpacing = '0.15em';
-              }
-            });
+            await stressShellText(page);
             failures.push(...(await layoutFaults(page, state)));
             failures.push(
               ...(

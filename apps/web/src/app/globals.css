@@ -1,7 +1,8 @@
 /*
  * OwnHealth web styles. Every colour, size, radius, shadow and duration comes
  * from the design tokens (@ownhealth/design-tokens, imported in the root
- * layout as CSS custom properties). No remote fonts or assets: system fonts.
+ * layout as CSS custom properties). No remote fonts or assets: Source Sans 3 is
+ * self-hosted (styles/base.css).
  *
  * Breakpoints (media queries cannot read custom properties):
  *   phone   < 40rem   bottom navigation, bottom sheet
