@@ -70,7 +70,7 @@ function pulseValues(dashboard: DashboardResponse): PulseValue[] {
 }
 
 /**
- * Pulse as value ticks in the day slots (docs/ui-rework.md): a day's readings side by
+ * Pulse as value ticks in the day slots (docs/design-system.md): a day's readings side by
  * side, or one above the other when they do not fit; daily averages when the response
  * is daily. The mean is a neutral dashed line; the readout names the latest or selected
  * value exactly.

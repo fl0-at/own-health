@@ -117,14 +117,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ## Phosphor Icons (UI icons)
 
-|                  |                                                                                                                                                                    |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Material         | SVG path data of the Phosphor icons listed in `packages/icons/scripts/icon-list.ts`, Regular weight and, for selected states, Fill                                 |
-| Copyright        | Copyright (c) 2023 Phosphor Icons                                                                                                                                  |
-| Licence          | MIT License (`MIT`), full text below                                                                                                                               |
-| Package          | [`@phosphor-icons/core`](https://github.com/phosphor-icons/core) 2.1.1, a development dependency of the generator only; it is not shipped                          |
-| Files shipped    | The path data, copied unmodified into `packages/icons/src/generated/icons.ts` and rendered as inline SVG in the HTML and JavaScript the web app serves same-origin |
-| Where it is used | `apps/web/src/components/ui/icon.tsx`; see `docs/ui-rework.md`, “Icons”                                                                                            |
+|                  |                                                                                                                                                                                      |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Material         | SVG path data of the Phosphor icons listed in `packages/icons/scripts/icon-list.ts`, Regular weight and, for selected states, Fill                                                   |
+| Copyright        | Copyright (c) 2023 Phosphor Icons                                                                                                                                                    |
+| Licence          | MIT License (`MIT`), full text below                                                                                                                                                 |
+| Package          | [`@phosphor-icons/core`](https://github.com/phosphor-icons/core) 2.1.1, a development dependency of the generator only; it is not shipped                                            |
+| Files shipped    | The path data, copied unmodified into one module per icon under `packages/icons/src/generated/` and rendered as inline SVG in the HTML and JavaScript the web app serves same-origin |
+| Where it is used | `apps/web/src/components/ui/icon.tsx`; see `docs/ui-rework.md`, “Icons”                                                                                                              |
 
 The licence text below is copied verbatim from the package's `LICENSE` file.
 

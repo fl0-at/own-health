@@ -9,6 +9,7 @@
   background: var(--color-surface-raised);
   color: var(--color-text);
   overscroll-behavior: contain;
+  --field-fill: var(--color-surface-sunken);
 }
 
 .dialog::backdrop {

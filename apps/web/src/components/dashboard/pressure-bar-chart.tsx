@@ -39,7 +39,7 @@ interface MeanLine {
 type PressureMark = PressureBar & DayMark;
 
 /**
- * Blood pressure as bars (docs/ui-rework.md): one bar per reading from diastolic at the
+ * Blood pressure as bars (docs/design-system.md): one bar per reading from diastolic at the
  * bottom to systolic at the top, or one bar per day's exact average when a day's
  * readings do not fit side by side. Mean lines differ by dash pattern; the readout row
  * names the latest or selected bar exactly; the data table is the full text equivalent.

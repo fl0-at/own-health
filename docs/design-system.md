@@ -50,7 +50,7 @@ unitless numbers in CSS pixels, which equal density-independent pixels (dp) on A
 | Type scale | `caption 13/16`, `bodySm 15/20`, `body 17/24`, `titleSm 18/24`, `title 22/28`, `pageTitle 28/32`, `display 32/40`, `kpiCompact 32/40`, `kpi 40/44` (size/line height); weights 400 and 600, 700 only for the brand (`display`) |
 | Font       | Source Sans 3, then the system stack; measurements use lining, tabular figures ([Font](#font))                                                                                                                                 |
 | Elevation  | No shadows. Level 0 page (`bg`), 1 card (`surface` + hairline), 2 sheet, dialog, panel (`surfaceRaised` + hairline, scrim when modal)                                                                                          |
-| Motion     | `durationFast 120 ms`, `durationBase 200 ms`, standard easing; both become 0 under reduced motion                                                                                                                              |
+| Motion     | `durationFast 120 ms` (caret), `durationBase 200 ms` (dialog), `durationSlow 280 ms` (sheet), standard easing; all become 0 under reduced motion                                                                               |
 | Layout     | Breakpoints `tablet 640`, `desktop 1024`; sidebar 248, rail 88, top bar 64, bottom bar 64, sheet 448, content max 1280; KPI minimum 224; touch target 44                                                                       |
 
 ### Web
@@ -186,6 +186,33 @@ the notices.
   wrong theme and no inline script under the nonce-based CSP.
 - See [ADR 0009](adr/0009-theme-preference-cookie.md). Android stores its own per-device
   choice in platform preferences.
+
+Colour roles (`themes` in `tokens.ts`; all neutrals have R = G = B):
+
+| Role            | Light              | Dark               | Notes                                                        |
+| --------------- | ------------------ | ------------------ | ------------------------------------------------------------ |
+| `bg`            | `#FFFFFF`          | `#121212`          | page, top bar, bottom bar                                    |
+| `surface`       | `#FFFFFF`          | `#1A1A1A`          | cards (with hairline)                                        |
+| `surfaceRaised` | `#FFFFFF`          | `#232323`          | sheet, dialog, panels (with hairline and scrim)              |
+| `surfaceSunken` | `#F5F5F5`          | `#1C1C1C`          | tonal fills: table headers, chips, inputs on raised surfaces |
+| `hover`         | `#F0F0F0`          | `#262626`          | neutral hover fill                                           |
+| `selected`      | `#EBEBEB`          | `#2E2E2E`          | neutral selected fill                                        |
+| `border`        | `#E5E5E5`          | `#2E2E2E`          | hairline, decorative                                         |
+| `borderStrong`  | `#858585`          | `#7C7C7C`          | inputs, outlined controls, chart baseline                    |
+| `overlay`       | `rgba(0,0,0,0.40)` | `rgba(0,0,0,0.60)` | scrim                                                        |
+| `text`          | `#171717`          | `#EDEDED`          |                                                              |
+| `textMuted`     | `#5E5E5E`          | `#A3A3A3`          |                                                              |
+| `accent`        | `#4B4FC0`          | `#A9ACFF`          | Iris                                                         |
+| `accentHover`   | `#3C3FA0`          | `#C0C2FF`          |                                                              |
+| `textOnAccent`  | `#FFFFFF`          | `#0E0E0E`          |                                                              |
+| `focusRing`     | `#4B4FC0`          | `#A9ACFF`          |                                                              |
+| `danger`        | `#B3261E`          | `#FF8A80`          | action outcomes only                                         |
+| `success`       | `#1D6B3B`          | `#7FCB98`          | action outcomes only                                         |
+| `dataInk`       | `#727BB6`          | `#898CC8`          | chart data marks, muted Iris, shared by every chart          |
+| `meanLine`      | `#6B6B6B`          | `#8F8F8F`          | mean lines on every chart, sparklines included               |
+| `chartBaseline` | `#858585`          | `#7C7C7C`          | baseline of every chart (= `borderStrong`)                   |
+| `chartGrid`     | `#EDEDED`          | `#262626`          | decorative                                                   |
+| `chartAxis`     | `#5E5E5E`          | `#A3A3A3`          | tick labels (= `textMuted`)                                  |
 
 ## Contrast rules
 
@@ -339,7 +366,8 @@ Focus is always visible: a 2 px `--color-focus-ring` outline with an offset, nev
   kg. A custom numeric tracker labelled kg is unaffected. Weight entry remains kg,
   with a live lb equivalent when lb is selected; pounds input waits for milestone 3.
 - The current destination has `aria-current="page"` and is marked by more than colour:
-  - a neutral pill behind the accent icon in the bottom bar;
+  - in the bottom bar, the Fill icon in accent, a 2 px accent line on the top edge and the
+    label in text colour;
   - a neutral selected fill with an inset accent bar in the rail and sidebar;
   - in forced colours, a `Highlight` border and an underline.
 - One active date range and display time zone (`DisplayProvider`) are shared by the
@@ -350,6 +378,41 @@ Focus is always visible: a 2 px `--color-focus-ring` outline with an offset, nev
   per row.
 - On desktop the BP chart sits beside the recent-readings card (2 : 1). Everything else
   stacks in a single column.
+
+## Controls and surfaces
+
+- **Spacing:** page gutters 16 / 24 / 32 px (phone / tablet / desktop), card padding
+  16 / 20 / 24 (`--card-padding`), gap between page sections 24 / 24 / 32
+  (`--section-gap`). Both variables live in `app/styles/base.css`.
+- **Buttons:** 44 px high, radius 10. Primary: accent fill. Secondary: transparent with a
+  `borderStrong` outline and the neutral hover fill. Destructive (danger fill) only in
+  the confirm dialog, always with a label that names the action. Disabled: muted text on
+  the `hover` fill, never opacity. There is no tertiary button yet; links serve minor
+  actions.
+- **Fields:** 44 px (48 for measurement inputs), 1 px `borderStrong`, radius 10, filled
+  with the card colour; on raised surfaces (sheet, date panel, dialog) `--field-fill`
+  switches to `surfaceSunken`. Disabled: muted text on the `hover` fill, never opacity.
+  An invalid field (`aria-invalid`) has a 2 px `danger` border and error text after a
+  WarningCircle icon (`.error`).
+- **Outcomes:** an error always shows WarningCircle and words; a success always shows
+  CheckCircle and words, in `success` green. Callouts are the neutral tonal surface with a
+  3 px rule at the inline start; no tinted fills.
+- **Empty states** (`StatePanel`): left-aligned and stacked, a 32 px Regular icon in
+  `textMuted`, the title, one sentence, at most one action, in a plain card. Error states
+  use the same layout as a callout: a 3 px `danger` rule, icon and title in `danger`.
+  Inside a chart card the empty text is one muted, left-aligned sentence.
+- **Motion:** only opacity and transform animate: the sheet (`durationSlow`, rising from
+  the bottom on phones, sliding in from the side otherwise), the confirm dialog
+  (`durationBase`), the date-range caret and the loading placeholders. Hover changes
+  colour instantly. Nothing moves under `prefers-reduced-motion: reduce`; charts never
+  animate.
+- **Bottom bar:** Dashboard, Add reading, History. Add reading is a 32 px accent circle
+  with Plus above its label.
+- **Theme control:** a 44 px icon button in the top bar on every layout (and on the
+  sign-in page) shows the current choice (Monitor, Sun, Moon), has an accessible name
+  such as "Theme: Dark" and `aria-expanded`, and opens a non-modal panel with a radio
+  group of three options. Escape and a click outside close it and return focus. Settings
+  → Appearance offers the same choice.
 
 ## Chart conventions
 
@@ -368,6 +431,18 @@ mean lines use the neutral `meanLine`. The selected mark (hover, tap or keyboard
 accent with a 2 px ring at 3 px offset; a hollow mark stays hollow.
 
 - Blood pressure and pulse are separate charts, because they have different units.
+- **Bar geometry** (`barLayout()`): with `slot = plotWidth / days` and `k` the most
+  readings on any day, readings stand side by side if `k = 1` or
+  `slot ≥ 3k + 2(k − 1) + 4`. Single bar width `clamp(round(slot × 0.4), 3, 12)`,
+  grouped `clamp(floor((slot × 0.72 − 2(k − 1)) / k), 3, 8)`, gap 2 px, and never wider
+  than the slot minus 1 px. Corner radius 2 (1 at ≤ 4 px), minimum visual height 4 px
+  centred on the pair, plot height 196 px below 480 px width and 240 px above, 3 date
+  labels on narrow plots and 5 otherwise.
+- **Diastolic ≥ systolic:** an outlined bar (1.5 px `dataInk` stroke) with a legend line
+  shown only when such a bar is present.
+- **Mean lines:** systolic dashed 6/4, diastolic dotted 1.5/3.5 with round caps, 1.5 px
+  `meanLine`, behind the marks, only with at least two values; named in the legend, never
+  labelled at the line ends.
 - **Day slots:** a day's marks stand side by side, oldest first, when they fit
   (`barLayout()`). When they do not, BP bars become one bar per day's exact average,
   because bars would hide each other; value ticks stand one above the other in the
@@ -434,16 +509,19 @@ Module and tokens only.
 | `StatePanel` (`ui/state-panel.tsx`)                                   | Designed empty, error, expired-session and setup states                  | `tone?: 'neutral' \| 'error'`, `title`, `children?`, `actions?`, `icon?`, `testId?`                      | neutral, error                                                        | `error` tone has `role="alert"`; title says what happened; error body says it is not an empty diary; Retry and sign-in actions              | Centered panel component with the same tones, wording and actions                                                      |
 | `ConfirmDialog` + `useConfirm()` (`ui/confirm-dialog.tsx`)            | Every confirmation (discard, delete, storage-limit value)                | `useConfirm()({ title, body, confirmLabel, cancelLabel, destructive? })` → `Promise<boolean>`            | open, settled                                                         | Native modal `<dialog role="alertdialog">`; safe button has initial focus; Escape cancels; focus returns; confirm button names the action   | Modal dialog (`Modal` or Material dialog) with the safe choice focused, back button cancels                            |
 | `Sheet` (`ui/sheet.tsx`)                                              | Modal panel for the entry form                                           | `open`, `onClose`, `titleId`, `title`, `description?`, `children`                                        | closed, open                                                          | Native modal `<dialog>`; Escape and Close button; fields scroll while the action bar stays visible                                          | Bottom sheet on phones; full-screen modal on small heights                                                             |
-| `SideNav` / `BottomNav` (`shell/navigation.tsx`)                      | Primary navigation                                                       | none                                                                                                     | current item                                                          | `nav` landmarks named "Main"; `aria-current="page"`; current item marked by fill and, in forced colours, border and underline               | Bottom navigation bar with Dashboard, Add reading, History                                                             |
+| `SideNav` / `BottomNav` (`shell/navigation.tsx`)                      | Primary navigation                                                       | none                                                                                                     | current item                                                          | `nav` landmarks named "Main"; `aria-current="page"`; current item marked by fill or a top line and, in forced colours, border and underline | Bottom navigation bar with Dashboard, Add reading, History                                                             |
 | `DateRangeSelector` (`shell/date-range-selector.tsx`)                 | Active date range (presets and custom)                                   | none (uses `DisplayProvider`)                                                                            | preset, custom, invalid custom                                        | Disclosure panel; Escape closes; invalid dates set `aria-invalid` and show an error in text                                                 | Top-app-bar action opening a picker sheet                                                                              |
 | `TimeZoneChip` / `AddReadingButton` (`shell/top-bar-actions.tsx`)     | Settings (display) time zone; primary add action                         | none                                                                                                     | zone; Unavailable; device-zone note when the device differs           | Chip is a link to Settings named "Display time zone: X (change in Settings)"; Add reading is a labelled button                              | Top-bar text and a floating or bar action button                                                                       |
 | `ThemeMenu` / `ThemeChoice` (`theme-control.tsx`)                     | System, dark or light                                                    | `initial`                                                                                                | closed, open; current choice                                          | 44 px icon button named "Theme: X" with `aria-expanded`, opening a radio group; Escape and an outside press close it                        | The same three choices, stored only in platform preferences (ADR 0009)                                                 |
 
+### Icons
+
 Icons are Phosphor, from `@ownhealth/icons` (ADR 0023), drawn by `<Icon>` in
 `ui/icon.tsx`: inline, `aria-hidden`, filled with `currentColor`, 20 px by default
-(`iconSize`). Regular is the base weight; Fill marks only the current navigation item,
-the current Settings link and the chosen theme, always together with the pill, bar or
-check that marks the same state. The brand mark (`ui/brand-mark.tsx`) is our own heart and
+(`iconSize`: 16 with small text, 20 with body text, 24 alone, 32 in empty and error
+states). Regular is the base weight; Fill marks only the current navigation item, the
+current Settings link and the chosen theme, always together with the line, bar or check
+that marks the same state. No Duotone, one weight per control. The brand mark (`ui/brand-mark.tsx`) is our own heart and
 the only hand-authored icon. Tracker icons: blood pressure `Heartbeat`, weight `Scales`,
 coffee `Coffee`, cigarettes `Cigarette`, other numeric trackers `ChartLine`, count
 `Hash`, duration `Timer`.

@@ -1,7 +1,13 @@
 import type { BrowserContext, Page } from '@playwright/test';
 
 import { closeBrowserTestDb, createBrowserAccount, type BrowserAccount } from './support/accounts';
-import { fontsReady, hasHorizontalOverflow, newIsolatedContext, signIn } from './support/ui';
+import {
+  finiteAnimationsFinished,
+  fontsReady,
+  hasHorizontalOverflow,
+  newIsolatedContext,
+  signIn,
+} from './support/ui';
 import { expect, test } from './support/fixtures';
 
 const DESKTOP = { width: 1440, height: 900 } as const;
@@ -137,6 +143,8 @@ test.describe('app shell', () => {
       await nav.getByRole('button', { name: 'Add reading' }).click();
       const sheet = page.getByRole('dialog', { name: 'Add a blood-pressure reading' });
       await expect(sheet).toBeVisible();
+      // Measure where the sheet comes to rest, not a frame of its entrance.
+      await finiteAnimationsFinished(page);
       const box = await sheet.boundingBox();
       expect(box).not.toBeNull();
       // A bottom sheet: full width and anchored to the bottom edge of the viewport.
@@ -161,6 +169,8 @@ test.describe('app shell', () => {
       await page.getByRole('button', { name: 'Add reading' }).click();
       const sheet = page.getByRole('dialog', { name: 'Add a blood-pressure reading' });
       await expect(sheet).toBeVisible();
+      // Measure where the sheet comes to rest, not a frame of its entrance.
+      await finiteAnimationsFinished(page);
       const box = await sheet.boundingBox();
       expect(box).not.toBeNull();
       expect(Math.round(box!.x + box!.width)).toBe(DESKTOP.width);

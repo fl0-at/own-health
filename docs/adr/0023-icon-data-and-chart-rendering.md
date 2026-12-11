@@ -4,7 +4,7 @@ Status: accepted (2026-12-10); the chart part is implemented in milestone 2e ste
 
 ## Context
 
-Milestone 2e ([UI rework](../ui-rework.md)) replaces the hand-drawn icons with Phosphor
+Milestone 2e (the UI rework, now described in [design-system.md](../design-system.md)) replaces the hand-drawn icons with Phosphor
 and the Recharts scatter charts with bar-only charts. Both must render in Server and
 Client Components, make no remote requests, keep the bundle checks green and be
 reusable by the Android app (SPEC §3.3: web code is never assumed to run there).
@@ -30,7 +30,8 @@ The React package carries all six weights in every icon component; the app uses 
   like the tokens.
 - The data is generated from the pinned `@phosphor-icons/core` (a development dependency
   of the generator only) for the names in `scripts/icon-list.ts`, and committed. A unit
-  test regenerates it and fails when the committed file is stale.
+  test regenerates it and fails when a committed file is stale or missing, or an extra one
+  is left behind.
 - The web renders it with `components/ui/icon.tsx`, a context-free component that works
   the same in Server and Client Components. The `/ssr` import rule and
   `optimizePackageImports` are therefore not needed.
@@ -57,13 +58,13 @@ The React package carries all six weights in every icon component; the app uses 
   change plus a run, reviewed as a diff of path data.
 - `check:bundle` measures client JavaScript per page against budgets, so a regression
   such as switching to the React package (about +16.6 KB gzip) fails the check.
-- Turbopack tree-shakes by module, not by chunk: the one generated module keeps every icon
-  that any page imports, and each chunk that needs an icon carries that whole module.
-  After the icon swap (step 8) the sign-in page therefore carries the shell and tracker
-  icons it never draws (about 3 KiB gzip). Measured on 2026-12-11, one module per icon
-  behind a barrel fixes that (sign-in 153.7 → 150.7 KiB) but costs the signed-in pages
-  about 1.4 KiB (settings 389.0 → 390.4 KiB, over its 390 KiB budget): every module carries
-  its own wrapper, and gzip compresses the path data per chunk. The single module stays
-  until removing Recharts (step 11) frees room; then the split is worth measuring again.
+- Turbopack tree-shakes by module, not by chunk, so the generator writes one module per
+  icon behind a barrel (`src/generated/index.ts`). With a single module, every chunk that
+  needed an icon carried every icon any page imports: after the icon swap (step 8) the
+  sign-in page carried the shell and tracker icons it never draws. Measured on 2026-12-11
+  after step 12, the split takes the sign-in page from 153.8 to 150.8 KiB gzip and adds
+  about 1.4 KiB to each signed-in page (settings 274.7 → 276.1 KiB), because every module
+  carries its own wrapper and gzip compresses the path data per chunk. It waited until
+  removing Recharts (step 11) left room under the signed-in budget.
 - The chart components own their accessibility (one tab stop, readout, data table)
   instead of inheriting Recharts' defaults.

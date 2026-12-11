@@ -1,5 +1,5 @@
 /**
- * The Phosphor icons the apps use (docs/ui-rework.md, "Icons"), by their Phosphor
+ * The Phosphor icons the apps use (docs/design-system.md, "Icons"), by their Phosphor
  * file names. Regular is the base weight; Fill is copied only for icons that mark a
  * selected state (navigation, theme choice). Duotone and the other weights are never
  * used. Add a name here, then run `pnpm --filter @ownhealth/icons icons`.

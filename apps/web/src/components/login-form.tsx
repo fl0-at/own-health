@@ -1,7 +1,10 @@
 'use client';
 
 import { API_V1_PATHS } from '@ownhealth/contracts';
+import { warningCircle } from '@ownhealth/icons';
 import { useTranslations } from 'use-intl';
+
+import { Icon } from './ui/icon';
 import { useEffect, useState, type FormEvent } from 'react';
 
 type Status = 'idle' | 'submitting';
@@ -80,7 +83,12 @@ export function LoginForm() {
         />
       </div>
       <p className="error" role="alert" aria-live="assertive">
-        {error ? t(error) : null}
+        {error ? (
+          <>
+            <Icon icon={warningCircle} size="sm" />
+            <span>{t(error)}</span>
+          </>
+        ) : null}
       </p>
       <button className="button" type="submit" disabled={!hydrated || status === 'submitting'}>
         {status === 'submitting' ? t('auth.submitting') : t('auth.submit')}

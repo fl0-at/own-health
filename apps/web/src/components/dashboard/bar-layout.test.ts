@@ -26,7 +26,7 @@ const reading = (
 });
 
 describe('barLayout', () => {
-  // Plot widths of the real layouts (docs/ui-rework.md): 320 px phone ≈ 220, 390 px
+  // Plot widths of the real layouts (docs/design-system.md): 320 px phone ≈ 220, 390 px
   // phone ≈ 290, desktop chart card ≈ 650.
   it.each([
     // width, days, most per day, mode, bar width

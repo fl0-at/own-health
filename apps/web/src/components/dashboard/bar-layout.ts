@@ -8,8 +8,8 @@ import {
 } from '@ownhealth/domain';
 
 /**
- * Pure geometry and grouping for the bar charts (docs/ui-rework.md, "Blood-pressure
- * chart"). The x-axis is one slot per local calendar day of the range. A day's
+ * Pure geometry and grouping for the bar charts (docs/design-system.md, "Chart
+ * conventions"). The x-axis is one slot per local calendar day of the range. A day's
  * readings stand side by side when they fit; otherwise each day becomes one bar of its
  * exact daily average. The Android app mirrors these functions.
  */

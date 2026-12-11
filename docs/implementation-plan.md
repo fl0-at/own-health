@@ -176,9 +176,10 @@ documentation.
 ### 2e. UI rework
 
 - **Dependencies:** Milestone 2d.
-- **Spec:** [docs/ui-rework.md](ui-rework.md) records the decisions of 2026-12-10
+- **Spec:** the working spec `docs/ui-rework.md` recorded the decisions of 2026-12-10
   (neutral Hairline direction, Iris accent, off-black dark theme, bar-only charts,
-  Phosphor icons as copied path data, 14-day default range).
+  Phosphor icons as copied path data, 14-day default range); at step 12 it was merged
+  into [design-system.md](design-system.md) and deleted.
 - **ADRs:** [ADR 0023](adr/0023-icon-data-and-chart-rendering.md), _Icon data and chart
   rendering_ (copied Phosphor path data in a data-only package; plain SVG charts
   replacing Recharts).
@@ -207,7 +208,7 @@ documentation.
       remove Recharts (the `series*` tokens went with the one data-mark rule) (done).
   12. Polish (buttons, fields, empty states, motion), full screenshots in en, de and
       en-XA, final `design-system.md`, STATUS and the final gates; delete
-      `ui-rework.md`.
+      `ui-rework.md` (done).
 - **Exit criteria:** WCAG 2.2 AA in both themes with the ratios enforced by token tests;
   colour is never the only signal; no clinical styling; missing days never drawn as
   zero; exact values available as text; layout budgets unchanged and green in en, de and

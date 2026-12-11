@@ -9,7 +9,7 @@ type IconProps = SvgProps & {
   readonly size?: keyof typeof iconSize;
 } & (
     | { readonly icon: IconData; readonly weight?: 'regular' }
-    /** Fill marks a selected state only, and never alone (docs/ui-rework.md). */
+    /** Fill marks a selected state only, and never alone (docs/design-system.md). */
     | { readonly icon: FillIconData; readonly weight: 'regular' | 'fill' }
   );
 

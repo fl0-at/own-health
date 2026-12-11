@@ -19,7 +19,7 @@ import { barLeft, type BarLayout, type DaySlot } from './bar-layout';
 import styles from './day-chart.module.css';
 
 /**
- * The shared frame of every chart (docs/ui-rework.md): one slot per local day of the
+ * The shared frame of every chart (docs/design-system.md): one slot per local day of the
  * range, value grid and labels, neutral mean lines, a readout row naming the latest or
  * selected mark exactly, and one tab stop with arrow keys. Each chart draws its own
  * marks. The drawing is `aria-hidden`; the readout, the legend and the data table carry

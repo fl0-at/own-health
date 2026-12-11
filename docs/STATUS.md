@@ -1,6 +1,6 @@
 # Status
 
-Last updated: milestone 2e UI rework, step 11 (2026-12-11).
+Last updated: milestone 2e UI rework, step 12 (2026-12-11).
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
@@ -8,15 +8,16 @@ specification do not imply that a feature exists.
 
 ## Implemented
 
-### Milestone 2e UI rework, steps 1–11 (2026-12-10 to 2026-12-11)
+### Milestone 2e UI rework, steps 1–12 (2026-12-10 to 2026-12-11)
 
 Plan and decisions: [implementation plan 2e](implementation-plan.md#2e-ui-rework),
-[UI rework spec](ui-rework.md), [ADR 0023](adr/0023-icon-data-and-chart-rendering.md).
+[design system](design-system.md) (the working spec `ui-rework.md` was merged into it and deleted at step 12), [ADR 0023](adr/0023-icon-data-and-chart-rendering.md).
 
 - **Bundle budget (step 1):** `check:bundle` measures client JavaScript per page (gzip):
   baseline 379–383 KiB for signed-in pages, 149 KiB for sign-in; budgets 390 and 155 KiB.
   After step 8: 385.7–389.0 KiB and 153.7 KiB. After step 11 (Recharts removed):
-  271.2–274.6 KiB and 153.7 KiB; the signed-in budget is lowered to 285 KiB. Baseline screenshots:
+  271.2–274.6 KiB and 153.7 KiB; the signed-in budget is lowered to 285 KiB. After step 12
+  (one module per icon): 272.9–276.1 KiB and 150.8 KiB. Baseline screenshots:
   `apps/web/screenshots/rework-0` (608 PNGs, git-ignored).
 - **Colour (step 2):** neutral themes (white; off-black `#121212`), Iris accent
   `#4B4FC0` / `#A9ACFF`, new `hover` and `selected` roles; `accentSubtle`,
@@ -41,10 +42,10 @@ Plan and decisions: [implementation plan 2e](implementation-plan.md#2e-ui-rework
   only for the current navigation item, the current Settings link and the chosen theme);
   tracker icons: heartbeat (blood pressure), scales (weight), coffee, cigarette, and by
   kind chart-line, timer and hash. The heart brand mark is the only hand-authored icon
-  (`components/ui/brand-mark.tsx`). Icon sizes are unchanged. The icons module is one
-  module, so the sign-in page carries about 3 KiB of shell icons it does not draw; one
-  module per icon would have put Settings at 390.4 KiB, over budget
-  ([ADR 0023](adr/0023-icon-data-and-chart-rendering.md)). `check:bundle` now lists every
+  (`components/ui/brand-mark.tsx`). Icon sizes are unchanged. The icons were one module, so
+  the sign-in page carried about 3 KiB of shell icons it does not draw; one module per
+  icon would then have put Settings at 390.4 KiB, over budget (split at step 12,
+  [ADR 0023](adr/0023-icon-data-and-chart-rendering.md)). `check:bundle` now lists every
   page also when one is over budget. An icon in a button no longer shrinks beside a long
   label (`.button > svg`): under the en-XA stress the row actions squeezed theirs to zero
   width, which the old icons also did, unseen.
@@ -77,16 +78,42 @@ Plan and decisions: [implementation plan 2e](implementation-plan.md#2e-ui-rework
   `role="img"` charts (numeric: "… values in …"). `MeasurementChart`, `ChartLegend` and
   `chart-series.ts` are deleted, and Recharts is no longer a dependency. Sparklines already
   followed the data-mark rule and are unchanged.
+- **Polish (step 12):** card padding 16/20/24 px and section gaps 24/32 px by breakpoint
+  (`--card-padding`, `--section-gap`). Secondary buttons are transparent with the hover
+  fill; disabled buttons and fields use the hover fill and muted text instead of opacity;
+  fields take the card colour and the sunken fill on raised surfaces (`--field-fill`);
+  an invalid field has a 2 px danger border; the measurement inputs are 48 px tall. Every
+  error and success message leads with WarningCircle or CheckCircle. Empty and error
+  states are left-aligned and stacked with a 32 px icon, a plain card or an error callout
+  (no dashed border or sunken fill), and keep their icon on phones. Motion: the sheet
+  rises (phones) or slides in (wider) over `durationSlow` 280 ms, only under
+  `prefers-reduced-motion: no-preference`; button and navigation colour transitions are
+  removed. The current bottom-bar item has a 2 px accent line on its top edge instead of
+  the pill, and the Add circle is 32 px. The icon generator writes one module per icon
+  behind a barrel (sign-in 153.8 → 150.8 KiB, signed-in pages +1.4 KiB). The working spec
+  `ui-rework.md` is merged into [design-system.md](design-system.md) (colour roles,
+  "Controls and surfaces", chart conventions) and deleted.
+- **Test changes (step 12):** the sheet geometry checks (phone, desktop, short viewport)
+  wait for the sheet's entrance animation before measuring. The accessibility walk shows
+  the profile form from its top before the "settings save failure" state: with the
+  narrower phone card padding, clicking Save left the inches field half under the sticky
+  header (de, 320 px), which axe reports as an obscured target (`target-size`).
+- **Measured after step 12 (en, de, en-XA; stressed shell text):** banner 107 px at 390
+  and 101 px at 320, unchanged; bottom bar 65–75 px, except en-XA at 320 px (91 px, down
+  from 95 px; "Add reading" still on three lines). The navigation icons stay 20 × 20 px.
 
-Verification on 2026-12-11, same host, after step 11: `pnpm check` passed (unit tests: 204
-web, 151 design-tokens, 3 icons, 173 domain, 48 i18n, 40 contracts); `pnpm build` and
-`pnpm check:bundle` passed. A full `OWNHEALTH_SCREENSHOTS=rework-6 pnpm test:integration`
-passed 18 bootstrap, 67 database and 122 HTTP tests and 132 of 132 browser tests. A first
-filtered run (chart, dashboard, diary, aggregation, settings and accessibility specs) also
-passed; its screenshots showed lone numeric ticks only 4 px wide on a 30-day phone range,
-which led to the slot-based tick width. Step 8 had passed 131 of 132 before its
-`.button > svg` fix and the accessibility spec after it. This is not a full verification
-gate: the final `pnpm verify`, `pnpm test:compose` and `pnpm test:restore` run at step 12.
+Verification on 2026-12-11, same host, after step 12 (the milestone's final gate):
+`pnpm check` passed (unit tests: 204 web, 151 design-tokens, 3 icons, 173 domain, 48 i18n,
+40 contracts). A full `OWNHEALTH_SCREENSHOTS=rework-7 pnpm test:integration` passed 18
+bootstrap, 67 database and 122 HTTP tests and 127 of 132 browser tests; the five failures
+were the two test issues above (sheet geometry measured mid-entrance; the axe walk in
+de at 320 px, dark and light), and all five passed after the fixes. Screenshots in
+`apps/web/screenshots/rework-7` (git-ignored) were reviewed for empty and error states,
+the entry sheet, the bottom bar and the en-XA 320 px stress. Then `pnpm verify` (no
+browser filter) passed, including `pnpm build`, `pnpm check:bundle` and 121 browser tests
+(the 11 screenshot-only tests skip without `OWNHEALTH_SCREENSHOTS`); `pnpm test:compose`
+passed 54 of 54 checks and `pnpm test:restore` passed. Step 11 had passed `pnpm check`
+and a full screenshot run (132 of 132 browser tests) on the same day.
 
 ### PR #5 catalogue directory in the container (Copilot claim)
 
@@ -1604,6 +1631,7 @@ verification gates.
 - Canonicalise alias time zones when recording an entry; ADR 0011 currently treats original zones as display metadata only.
 - Settings has no unsaved-edit warning when leaving the page.
 - CI: split browser tests into their own job, cache pnpm and Playwright, and upload Playwright traces on failure; cancellation of superseded runs only on pull requests is already configured.
+- Totals tables (count, duration) list one row per day; revisit now that the default range is 14 days (milestone 2e decision).
 - Milestone 3 decisions: cigarette period-count allocation and overlap, mood scale labels and aggregation, and the zero-day rule for totals remain pending.
 
 ## Known limitations of what is implemented

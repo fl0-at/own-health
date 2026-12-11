@@ -27,6 +27,9 @@ import { unitLabel } from '../i18n/unit-label';
 import { uiMessage, type MessageKey, type UiMessage } from '../i18n/ui-message';
 import { useDisplay } from '../shell/display-provider';
 import { ThemeChoice } from '../theme-control';
+import { warningCircle } from '@ownhealth/icons';
+
+import { Icon } from '../ui/icon';
 import { StatePanel } from '../ui/state-panel';
 import { useConfirm } from '../ui/confirm-dialog';
 import { readResource, ResourceFailure } from './resource';
@@ -796,7 +799,12 @@ function ProfileForm({
       <p id="height-help" className="field-hint">
         {t('settings.profile.heightHelp')}
       </p>
-      {fieldErrorText ? <p id="height-error">{fieldErrorText}</p> : null}
+      {fieldErrorText ? (
+        <p id="height-error" className="error">
+          <Icon icon={warningCircle} size="sm" />
+          <span>{fieldErrorText}</span>
+        </p>
+      ) : null}
       <Choices
         id="profile-sex"
         label={t('settings.profile.sexLabel')}

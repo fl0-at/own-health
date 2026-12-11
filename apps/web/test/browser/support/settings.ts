@@ -171,6 +171,9 @@ export async function walkSettingsViews(
   await profile.getByRole('radio', { name: text('settings.profile.sexDiverse') }).check();
   await profile.getByRole('button', { name: text('settings.profile.save') }).click();
   await expect(profile.getByText(text('settings.profile.notSaved'), { exact: true })).toBeVisible();
+  // Show the form from its top, below the sticky header (scroll-padding): clicking Save
+  // can leave a height field half under the header, which axe reports as an obscured target.
+  await profile.evaluate((form) => form.scrollIntoView({ block: 'start' }));
   await visit('settings save failure');
   await page.unroute('**/api/v1/profile');
   await profile.getByRole('button', { name: text('settings.retry'), exact: true }).click();

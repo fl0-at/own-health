@@ -50,7 +50,7 @@ export type ColorRole = (typeof COLOR_ROLES)[number];
 export type ColorTheme = Readonly<Record<ColorRole, string>>;
 
 /**
- * Neutral themes with the Iris accent (docs/ui-rework.md). Surfaces step up in grey:
+ * Neutral themes with the Iris accent (docs/design-system.md). Surfaces step up in grey:
  * page, card (`surface` plus a hairline), raised panel; `hover` and `selected` are
  * neutral state fills. `dataInk` is the one data colour of every chart: a muted Iris,
  * lighter in dark. Series that share a chart differ by shape, line style or label.
@@ -214,6 +214,8 @@ export const elevation = {
 export const motion = {
   durationFast: 120,
   durationBase: 200,
+  /** Larger surfaces (the entry sheet). Only opacity and transform ever animate. */
+  durationSlow: 280,
   /** cubic-bezier control points. */
   easingStandard: [0.2, 0, 0, 1],
 } as const;

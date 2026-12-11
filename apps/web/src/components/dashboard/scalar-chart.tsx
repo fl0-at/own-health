@@ -48,7 +48,7 @@ export interface ScalarChartProps {
 }
 
 /**
- * A tracker chart over the day slots of the range (docs/ui-rework.md): numeric and weight
+ * A tracker chart over the day slots of the range (docs/design-system.md): numeric and weight
  * values as ticks, count and duration daily totals as zero-based bars with an outlined
  * square at an observed zero. A day without entries draws nothing (or, by explicit
  * policy, a placeholder that is never a data mark).

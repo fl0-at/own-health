@@ -13,7 +13,7 @@ import {
 import { useTranslations } from 'use-intl';
 
 import { useFormatters } from '../i18n/formatters';
-import { calendarBlank, caretDown } from '@ownhealth/icons';
+import { calendarBlank, caretDown, warningCircle } from '@ownhealth/icons';
 
 import { Icon } from '../ui/icon';
 import { RANGE_PRESET_DAYS, useDisplay, type RangeProblem } from './display-provider';
@@ -192,7 +192,8 @@ export function DateRangeSelector() {
           </div>
           {error ? (
             <p className="error" role="alert">
-              {t(error)}
+              <Icon icon={warningCircle} size="sm" />
+              <span>{t(error)}</span>
             </p>
           ) : null}
           <button className="button" type="submit">

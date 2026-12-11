@@ -1,6 +1,6 @@
 .dashboard {
   display: grid;
-  gap: var(--space-6);
+  gap: var(--section-gap);
   min-width: 0;
 }
 

@@ -229,8 +229,24 @@
   cursor: pointer;
 }
 
+/* The current destination: a filled accent icon, a 2 px accent line on the top edge and
+   the label in text colour, so it never rests on colour alone. */
+.bottom-nav-link {
+  position: relative;
+}
+
 .bottom-nav-link[aria-current='page'] {
   color: var(--color-text);
+}
+
+.bottom-nav-link[aria-current='page']::before {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 30%;
+  block-size: 2px;
+  border-radius: 0 0 2px 2px;
+  background: var(--color-accent);
+  content: '';
 }
 
 .bottom-nav-link > span,
@@ -242,15 +258,7 @@
   text-align: center;
 }
 
-/* The current destination is marked by shape (a pill behind the icon), not only colour. */
-.bottom-nav-link svg {
-  box-sizing: content-box;
-  padding: 2px var(--space-4);
-  border-radius: var(--radius-pill);
-}
-
 .bottom-nav-link[aria-current='page'] svg {
-  background: var(--color-selected);
   color: var(--color-accent);
 }
 
@@ -261,8 +269,8 @@
 .bottom-nav-add-icon {
   display: grid;
   place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 2rem;
+  height: 2rem;
   border-radius: var(--radius-pill);
   background: var(--color-accent);
   color: var(--color-text-on-accent);
@@ -287,7 +295,6 @@
   color: var(--color-text-muted);
   font-weight: 600;
   text-decoration: none;
-  transition: background-color var(--duration-fast) var(--easing-standard);
 }
 
 .nav-link:hover {
@@ -503,6 +510,7 @@
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   background: var(--color-surface-raised);
   color: var(--color-text);
+  --field-fill: var(--color-surface-sunken);
 }
 
 .sheet[open] {
@@ -561,7 +569,33 @@
   background: var(--color-surface-raised);
 }
 
+/* The sheet rises from the bottom edge on phones and slides in from the side beside it;
+   only opacity and transform move, and not at all under reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .sheet[open] {
+    animation: sheet-in var(--duration-slow) var(--easing-standard);
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+}
+
+@keyframes sheet-in-side {
+  from {
+    opacity: 0;
+    transform: translateX(1.5rem);
+  }
+}
+
 @media (min-width: 40rem) {
+  .sheet[open] {
+    animation-name: sheet-in-side;
+  }
+
   .sheet {
     inset: 0 0 0 auto;
     width: min(var(--sheet-width), 100vw);
@@ -585,6 +619,11 @@
   .nav-link[aria-current='page'],
   .bottom-nav-link[aria-current='page'] svg {
     border-color: Highlight;
+  }
+
+  .bottom-nav-link[aria-current='page']::before {
+    background: Highlight;
+    forced-color-adjust: none;
   }
 
   .nav-link[aria-current='page'],

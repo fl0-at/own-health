@@ -354,6 +354,7 @@ test('the entry sheet stays usable in a short viewport', async ({ browser }) => 
     await page.getByRole('button', { name: 'Add reading' }).click();
     const sheet = entrySheet(page);
     await expect(sheet).toBeVisible();
+    await finiteAnimationsFinished(page);
 
     const save = sheet.getByRole('button', { name: 'Save reading' });
     await expect(save).toBeInViewport();

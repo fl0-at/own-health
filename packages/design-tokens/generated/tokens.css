@@ -60,6 +60,7 @@
   --font-weight-kpi: 600;
   --duration-fast: 120ms;
   --duration-base: 200ms;
+  --duration-slow: 280ms;
   --easing-standard: cubic-bezier(0.2, 0, 0, 1);
   --sidebar-width: 15.5rem;
   --rail-width: 5.5rem;
@@ -156,5 +157,6 @@
   :root {
     --duration-fast: 0ms;
     --duration-base: 0ms;
+    --duration-slow: 0ms;
   }
 }
