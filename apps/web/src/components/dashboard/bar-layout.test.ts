@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import {
   barLayout,
   barLeft,
+  dayIndexer,
   exactDailyMeans,
   fitsIndividually,
+  placeTicks,
   pressureBars,
   readingsByDay,
 } from './bar-layout';
@@ -195,5 +197,59 @@ describe('pressureBars', () => {
     expect(pressureBars({ ...dashboard, chart: { mode: 'raw', points: [] } }, 290).bars).toEqual(
       [],
     );
+  });
+});
+
+describe('placeTicks', () => {
+  const range = { fromDate: '2026-03-01', throughDate: '2026-03-14' };
+  const indexOf = dayIndexer(range);
+  const values = [
+    { day: '2026-03-02', value: 60 },
+    { day: '2026-03-02', value: 72 },
+    { day: '2026-03-05', value: 64 },
+    { day: '2026-02-28', value: 99 },
+  ];
+
+  it("puts a day's ticks side by side, in order, when they fit", () => {
+    const { layout, stacked, tickWidth, marks } = placeTicks(
+      values,
+      (v) => indexOf(v.day),
+      290,
+      14,
+    );
+    expect(stacked).toBe(false);
+    expect(layout.mode).toBe('individual');
+    // Side by side, ticks are as wide as grouped bars.
+    expect(tickWidth).toBe(layout.barWidth);
+    expect(
+      marks.map(({ value, dayIndex, index, count }) => [value, dayIndex, index, count]),
+    ).toEqual([
+      [60, 1, 0, 2],
+      [72, 1, 1, 2],
+      [64, 4, 0, 1],
+    ]);
+  });
+
+  it("stacks a day's ticks at its centre when they do not fit, without averaging", () => {
+    const busy = Array.from({ length: 6 }, (_, value) => ({ day: '2026-03-02', value }));
+    const { stacked, marks } = placeTicks(busy, (v) => indexOf(v.day), 220, 14);
+    expect(stacked).toBe(true);
+    expect(marks.map((mark) => mark.value)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(marks.every((mark) => mark.index === 0 && mark.count === 1)).toBe(true);
+  });
+
+  it.each([
+    // plot width, days, tick width: 70 % of the slot within 4 to 12 px
+    [290, 14, 12],
+    [290, 30, 7],
+    [220, 90, 4],
+  ])('draws a lone tick %i px over %i days %i px wide', (width, days, expected) => {
+    const one = [{ day: '2026-03-02' }];
+    expect(placeTicks(one, (v) => indexOf(v.day), width, days).tickWidth).toBe(expected);
+  });
+
+  it('leaves out values outside the range and handles no values', () => {
+    expect(placeTicks([], () => 0, 290, 14).marks).toEqual([]);
+    expect(indexOf('2026-03-15')).toBeUndefined();
   });
 });

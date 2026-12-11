@@ -27,7 +27,6 @@
     "next": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "recharts": "catalog:",
     "server-only": "catalog:",
     "tsx": "catalog:",
     "use-intl": "catalog:",

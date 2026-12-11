@@ -149,14 +149,16 @@ the table, which always lists every reading.
   ← → between bars, Home/End, Page Up/Down by 7 days, Escape back to latest; the readout
   is a polite live region updated on keyboard moves; the SVG is `aria-hidden`; the table
   is the text equivalent. Forced colours: `CanvasText` bars, `Highlight` for selection.
-- **Other charts.** Pulse, numeric and weight: value ticks (2 px horizontal marks) in the
-  same slots. Count and duration: zero-based bars, observed zero as a 4 px outlined
-  square, missing day as nothing. All follow the data-mark rule; until step 11 converts
-  them, the Recharts pulse, numeric, count and duration charts already use `dataInk` and
-  draw their active point or bar (hover, touch or keyboard) in accent with a ring.
-  Sparklines: `dataInk` marks, `meanLine` means, no dashed baseline.
-- **Implementation.** Plain SVG components with a pure, unit-tested `barLayout()`;
-  Recharts leaves the bundle once every chart is converted.
+- **Other charts (step 11).** Pulse, numeric and weight: value ticks (2 px horizontal
+  marks; as wide as grouped bars beside each other, otherwise 70 % of the slot within 4 to
+  12 px) in the same slots; when a day's ticks do not fit side by
+  side they stand one above the other in the day's centre, with a note, instead of being
+  averaged. Count and duration: zero-based bars (both filled), observed zero as a 4 px
+  outlined square, missing day as nothing. Tracker axes use 1, 2, 2.5 or 5 times a power
+  of ten. All share the BP chart's frame, readout and keyboard (`DayChart`). Sparklines:
+  `dataInk` marks, `meanLine` means, no dashed baseline.
+- **Implementation.** Plain SVG components with pure, unit-tested `barLayout()` and
+  `placeTicks()`; Recharts is gone (signed-in pages 271–275 KiB gzip, budget 285).
 
 ## Type, spacing, motion, controls
 
@@ -165,7 +167,8 @@ the table, which always lists every reading.
 - Measured in step 7 (stressed phone banner, en / de / en-XA): unchanged at 107 px
   (390) and 101 px (320). The first stress leaving less than 10 px of headroom moved from
   0.28em to 0.22em (en-XA, 320 px; de 0.36em to 0.30em), and the en-XA "Add reading" nav
-  label at 320 px wraps to three lines, so that bottom bar grows from 78 to 94 px.
+  label at 320 px wraps to three lines, so that bottom bar grows from 78 to 95 px
+  (measured after step 8).
 - Gutters 16 / 24 / 32, card padding 16 / 20 / 24, section gap 24 / 24 / 32.
 - Motion: `durationFast` 120, `durationBase` 200, `durationSlow` 280 (new); only opacity
   and transform; all zero under `prefers-reduced-motion`; charts never animate.

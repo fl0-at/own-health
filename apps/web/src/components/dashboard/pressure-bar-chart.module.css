@@ -1,97 +1,4 @@
-/* Blood-pressure bar chart (pressure-bar-chart.tsx). Bars use `dataInk`, a muted Iris;
-   the selected bar uses the full accent and also gets a ring, so selection never rests
-   on colour alone. Mean lines, grid and baseline stay neutral. Nothing animates. */
-
-.measure {
-  min-width: 0;
-}
-
-.note {
-  margin-bottom: var(--space-3);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-body-sm);
-  line-height: var(--line-height-body-sm);
-}
-
-.plot {
-  min-width: 0;
-  border-radius: var(--radius-md);
-}
-
-.plot:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 4px;
-}
-
-.readout {
-  min-block-size: calc(2 * var(--line-height-body-sm));
-  margin-bottom: var(--space-2);
-  font-size: var(--font-size-body-sm);
-  line-height: var(--line-height-body-sm);
-  font-variant-numeric: var(--font-numeric);
-  overflow-wrap: anywhere;
-}
-
-.readoutLabel,
-.selectedLabel {
-  font-weight: 600;
-}
-
-.readoutLabel {
-  color: var(--color-text-muted);
-}
-
-.selectedLabel {
-  color: var(--color-accent);
-}
-
-.value {
-  font-weight: 600;
-}
-
-.unit {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-caption);
-  line-height: var(--line-height-caption);
-}
-
-.svg {
-  display: block;
-  max-width: 100%;
-  overflow: visible;
-  touch-action: pan-y;
-}
-
-.grid {
-  stroke: var(--color-chart-grid);
-  stroke-width: 1px;
-}
-
-.baseline {
-  stroke: var(--color-chart-baseline);
-  stroke-width: 1px;
-}
-
-.tick {
-  fill: var(--color-chart-axis);
-  font-size: var(--font-size-caption);
-  font-variant-numeric: var(--font-numeric);
-}
-
-.dashed,
-.dotted {
-  stroke: var(--color-mean-line);
-  stroke-width: 1.5px;
-}
-
-.dashed {
-  stroke-dasharray: 6 4;
-}
-
-.dotted {
-  stroke-dasharray: 1.5 3.5;
-  stroke-linecap: round;
-}
+/* Blood-pressure bars (pressure-bar-chart.tsx); the frame is day-chart.module.css. */
 
 .bar {
   fill: var(--color-data-ink);
@@ -115,37 +22,6 @@
   stroke-width: 2px;
 }
 
-.ring {
-  fill: none;
-  stroke: var(--color-accent);
-  stroke-width: 2px;
-}
-
-/* Legend */
-.legend {
-  display: grid;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--font-size-body-sm);
-  line-height: var(--line-height-body-sm);
-}
-
-.legendItem {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.swatch {
-  flex: none;
-  width: 1.25rem;
-  height: 1.25rem;
-  overflow: visible;
-}
-
 .keyBar {
   fill: var(--color-data-ink);
 }
@@ -154,14 +30,6 @@
   fill: var(--color-surface);
   stroke: var(--color-data-ink);
   stroke-width: 1.5px;
-}
-
-.muted {
-  color: var(--color-text-muted);
-}
-
-.numeric {
-  font-variant-numeric: var(--font-numeric);
 }
 
 @media (forced-colors: active) {
@@ -183,27 +51,5 @@
 
   .outlined.chosen {
     fill: Canvas;
-  }
-
-  .ring {
-    stroke: Highlight;
-  }
-
-  .dashed,
-  .dotted,
-  .baseline {
-    stroke: CanvasText;
-  }
-
-  .grid {
-    stroke: GrayText;
-  }
-
-  .tick {
-    fill: CanvasText;
-  }
-
-  .plot:focus-visible {
-    outline-color: Highlight;
   }
 }

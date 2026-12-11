@@ -78,6 +78,71 @@ export function barLeft(layout: BarLayout, dayIndex: number, index: number, coun
   );
 }
 
+/** A lone or stacked value tick spans this much of its day slot, within these bounds. */
+export const TICK_WIDTH = { min: 4, max: 12, slotRatio: 0.7 } as const;
+
+/** Where one mark sits: its day, and its position among the marks of that day. */
+export interface DaySlot {
+  readonly dayIndex: number;
+  readonly index: number;
+  readonly count: number;
+}
+
+/** Day index of each local date of a range, for placing values on the day slots. */
+export function dayIndexer(
+  range: Pick<DashboardResponse, 'fromDate' | 'throughDate'>,
+): (localDate: string) => number | undefined {
+  const indexOf = new Map(
+    listLocalDates(range.fromDate, range.throughDate).map((date, index) => [date, index]),
+  );
+  return (localDate) => indexOf.get(localDate);
+}
+
+/**
+ * Places value ticks (pulse, numeric) on the day slots: a day's values stand side by side,
+ * in the given order, when they fit, otherwise one above the other at the day's centre.
+ * Ticks never hide each other the way bars would, so nothing is averaged. Items whose
+ * day is outside the range are left out.
+ */
+export function placeTicks<T>(
+  items: readonly T[],
+  dayIndexOf: (item: T) => number | undefined,
+  plotWidth: number,
+  dayCount: number,
+): {
+  readonly layout: BarLayout;
+  readonly stacked: boolean;
+  /** Ticks beside each other are bar-wide; a lone or stacked tick may fill more of its slot. */
+  readonly tickWidth: number;
+  readonly marks: (T & DaySlot)[];
+} {
+  const days = items.flatMap((item) => {
+    const dayIndex = dayIndexOf(item);
+    return dayIndex === undefined ? [] : [{ item, dayIndex }];
+  });
+  const perDay = new Map<number, number>();
+  for (const { dayIndex } of days) perDay.set(dayIndex, (perDay.get(dayIndex) ?? 0) + 1);
+  const busiest = Math.max(0, ...perDay.values());
+  const layout = barLayout(plotWidth, dayCount, busiest);
+  const stacked = layout.mode === 'daily';
+  const seen = new Map<number, number>();
+  const marks = days.map(({ item, dayIndex }) => {
+    const index = seen.get(dayIndex) ?? 0;
+    seen.set(dayIndex, index + 1);
+    return stacked
+      ? { ...item, dayIndex, index: 0, count: 1 }
+      : { ...item, dayIndex, index, count: perDay.get(dayIndex) ?? 1 };
+  });
+  const sideBySide = layout.mode === 'individual' && busiest > 1;
+  const tickWidth = sideBySide
+    ? layout.barWidth
+    : Math.min(
+        TICK_WIDTH.max,
+        Math.max(TICK_WIDTH.min, Math.round(layout.slot * TICK_WIDTH.slotRatio)),
+      );
+  return { layout, stacked, tickWidth, marks };
+}
+
 type RawPoint = Extract<DashboardResponse['chart']['points'][number], { kind: 'reading' }>;
 
 export interface ReadingDay {

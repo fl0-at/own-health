@@ -215,9 +215,9 @@ test('pressure bars draw each reading from diastolic to systolic, with means and
 
     const pulse = page.getByRole('region', { name: 'Pulse', exact: true });
     await expect(pulse.getByRole('list', { name: 'Chart legend' })).toContainText(
-      'Pulse (filled diamonds)',
+      "Each tick is one reading's pulse.",
     );
-    await expect(pulse.getByRole('img', { name: /Pulse readings/ })).toBeVisible();
+    await expect(pulse.getByRole('group', { name: /Pulse readings/ })).toBeVisible();
     await expect(pulse.getByTestId('pressure-bar')).toHaveCount(0);
   } finally {
     await context.close();
@@ -243,7 +243,7 @@ test('a single reading draws one bar without a mean line', async ({ browser }) =
     // No pulse recorded: the pulse card explains it instead of drawing an empty chart.
     const pulse = page.getByRole('region', { name: 'Pulse', exact: true });
     await expect(pulse).toContainText('No pulse readings in this range.');
-    await expect(pulse.getByRole('img')).toHaveCount(0);
+    await expect(pulse.getByRole('group')).toHaveCount(0);
     await expect(kpi(page, 'Period mean')).toContainText('No pulse readings');
     await expect(kpi(page, 'Latest reading')).toContainText('Pulse not recorded');
   } finally {
@@ -550,7 +550,9 @@ test.describe('automated accessibility checks', () => {
             { occurredAt: utcDaysAgo(2, 7), systolic: 124, diastolic: 80, pulse: null },
             { occurredAt: utcDaysAgo(1, 19), systolic: 129, diastolic: 83, pulse: 70 },
           ]);
-          await expect(page.locator('.recharts-scatter-symbol').first()).toBeVisible();
+          await expect(
+            page.getByTestId('pulse-chart').locator('[data-value]').first(),
+          ).toBeVisible();
           const scan = () =>
             new AxeBuilder({ page })
               .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])

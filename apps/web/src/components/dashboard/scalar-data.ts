@@ -3,6 +3,7 @@ import {
   formatExactDecimalMean,
   getLocalDateRange,
   kilogramsMeanToPounds,
+  toLocalDate,
   type WeightUnit,
 } from '@ownhealth/domain';
 import { displayWeight, displaysPounds, displayUnit } from '../settings/weight-display';
@@ -16,6 +17,8 @@ export type MissingDays = 'gap' | 'zero';
 export interface ScalarDatum {
   readonly key: string;
   readonly x: number;
+  /** Local calendar date of the point in the display zone: its day slot on the chart. */
+  readonly localDate: string;
   /** Localised date or time of the point. */
   readonly date: string;
   readonly value: number | null;
@@ -52,6 +55,7 @@ export function scalarDataFor(
       return {
         key: point.id,
         x: Date.parse(point.occurredAt),
+        localDate: toLocalDate(point.occurredAt, detail.timeZone),
         date: fmt.instant(point.occurredAt, detail.timeZone),
         value: Number(shown),
         text: fmt.decimal(shown),
@@ -80,6 +84,7 @@ export function scalarDataFor(
         : null;
     return {
       key: point.localDate,
+      localDate: point.localDate,
       x: Date.parse(
         getLocalDateRange(point.localDate, point.localDate, detail.timeZone).startInclusive,
       ),
@@ -155,10 +160,49 @@ export function scalarTooltip(point: ScalarDatum, unit: ScalarUnit, t: Translato
   });
 }
 
-/** Coordinate projection only; text always uses the exact response values. */
-export function scalarValueAxis(values: readonly number[], totals = false): [number, number] {
-  const min = Math.min(...values, ...(totals || !values.length ? [0] : []));
-  const max = Math.max(...values, ...(totals || !values.length ? [0] : []));
-  const span = max - min || Math.max(Math.abs(min) * 0.1, 1);
-  return [totals && min >= 0 ? 0 : min - span * 0.1, max + span * 0.1];
+export interface ScalarAxis {
+  readonly domain: readonly [number, number];
+  readonly ticks: readonly number[];
+  /** Fraction digits a tick label needs to tell the ticks apart. */
+  readonly decimals: number;
+}
+
+const NICE_STEPS = [1, 2, 2.5, 5, 10] as const;
+/** About this many intervals; rounding the ends outward can add one or two. */
+const TARGET_INTERVALS = 5;
+
+/**
+ * A vertical axis on round steps (1, 2, 2.5 or 5 times a power of ten) for any scalar
+ * values: negative, tiny, large or identical, never clamped. Totals always include zero.
+ * Coordinate projection only; text always uses the exact response values.
+ */
+export function scalarAxis(values: readonly number[], totals = false): ScalarAxis {
+  let min = Math.min(...values, ...(totals || !values.length ? [0] : []));
+  let max = Math.max(...values, ...(totals || !values.length ? [0] : []));
+  if (min === max) {
+    const pad = Math.max(Math.abs(min) * 0.1, 1);
+    if (!(totals && min === 0)) min -= pad;
+    max += pad;
+  } else if (!totals) {
+    const pad = (max - min) * 0.1;
+    min -= pad;
+    max += pad;
+  }
+  if (totals) min = Math.min(0, min);
+  const rough = (max - min) / TARGET_INTERVALS;
+  const magnitude = 10 ** Math.floor(Math.log10(rough));
+  const step = NICE_STEPS.map((factor) => factor * magnitude).find((s) => s >= rough) ?? rough;
+  // 2.5 × 10^k needs one digit more than its power of ten.
+  const decimals = Math.max(
+    0,
+    -Math.floor(Math.log10(step) + 1e-9) + (step / magnitude === 2.5 ? 1 : 0),
+  );
+  const round = (value: number) => Number(value.toFixed(Math.min(20, decimals + 2)));
+  const low = round(Math.floor(min / step) * step);
+  const high = round(Math.ceil(max / step) * step);
+  const ticks: number[] = [];
+  for (let index = 0; round(low + index * step) <= high; index += 1) {
+    ticks.push(round(low + index * step));
+  }
+  return { domain: [low, high], ticks, decimals };
 }

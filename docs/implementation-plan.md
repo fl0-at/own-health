@@ -204,7 +204,7 @@ documentation.
      `meanLine`, `chartBaseline` tokens.
   10. BP bar chart in SVG with legend, readout, keyboard and forced colours.
   11. Pulse, numeric and weight value ticks; count and duration bars; sparklines;
-      remove Recharts (the `series*` tokens went with the one data-mark rule).
+      remove Recharts (the `series*` tokens went with the one data-mark rule) (done).
   12. Polish (buttons, fields, empty states, motion), full screenshots in en, de and
       en-XA, final `design-system.md`, STATUS and the final gates; delete
       `ui-rework.md`.

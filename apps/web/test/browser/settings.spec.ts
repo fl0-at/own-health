@@ -591,11 +591,9 @@ test('settings API-created weight displays lb and back in kg everywhere, custom 
     await page.getByRole('link', { name: 'View Weight', exact: true }).click();
     await expect(page.getByTestId('scalar-value')).toHaveText('180.5');
     await expect(page.getByTestId('scalar-mean')).toHaveText('178.4');
-    await expect(page.getByRole('img', { name: /^Weight points in lb/ })).toBeVisible();
+    await expect(page.getByRole('group', { name: /^Weight values in lb/ })).toBeVisible();
     await expect(page.getByRole('list', { name: 'Chart legend' })).toContainText('178.4 lb');
-    await expect(
-      page.getByTestId('scalar-chart').locator('svg text').filter({ hasText: /^lb$/ }),
-    ).toBeVisible();
+    await expect(page.getByTestId('scalar-chart').getByText('lb', { exact: true })).toBeVisible();
     await page.getByText('View data table', { exact: true }).click();
     await expect(page.getByRole('columnheader', { name: 'Value (lb)' })).toBeVisible();
     await expect(page.getByRole('cell').filter({ hasText: '180.5' })).toBeVisible();

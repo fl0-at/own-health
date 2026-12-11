@@ -254,10 +254,8 @@ export interface SourceMessages {
       readonly statusDaily: "Daily averages";
       readonly pressureTitle: "Blood pressure";
       readonly pulseTitle: "Pulse";
-      readonly descriptionRaw: "Individual readings. Points are not connected.";
-      readonly descriptionDaily: "Daily averages are placed at the start of each local date. Each day is measurement-weighted; points are not connected.";
-      readonly pressureDescriptionRaw: "A day's readings stand side by side, oldest first. Days without readings stay empty.";
-      readonly pressureDescriptionDaily: "Each day's average is measurement-weighted. Days without readings stay empty.";
+      readonly descriptionRaw: "A day's readings stand side by side, oldest first. Days without readings stay empty.";
+      readonly descriptionDaily: "Each day's average is measurement-weighted. Days without readings stay empty.";
       readonly noPressure: "No blood-pressure readings in this range.";
       readonly pressureLabel: "Systolic and diastolic blood-pressure {mode, select, raw {readings} other {daily averages}} for {from} through {through}.";
       readonly pulseLabel: "Pulse {mode, select, raw {readings} other {daily averages}} for {from} through {through}.";
@@ -283,35 +281,17 @@ export interface SourceMessages {
   };
   readonly chart: {
     readonly legend: "Chart legend";
-    readonly series: {
-      readonly systolic: {
-        readonly label: "Systolic";
-        readonly marker: "filled triangles";
-      };
-      readonly diastolic: {
-        readonly label: "Diastolic";
-        readonly marker: "hollow circles";
-      };
-      readonly pulse: {
-        readonly label: "Pulse";
-        readonly marker: "filled diamonds";
-      };
-    };
-    readonly legendSeries: "{series} <muted>({marker})</muted>";
-    readonly legendMean: "Mean {value} {unit} <muted>(n={count}, {line, select, dashed {dashed line} other {dotted line}})</muted>";
-    readonly measurementTime: "Measurement time";
-    readonly valueWithUnit: "{value} {unit}";
     readonly scalar: {
       readonly statusRaw: "Individual observations";
       readonly statusDaily: "Daily means";
       readonly statusTotals: "Daily totals";
-      readonly descriptionPoints: "Points are not connected. The axis spans the selected range.";
+      readonly descriptionPoints: "A day's values stand side by side, oldest first. Days without entries stay empty.";
       readonly descriptionTotals: "Bars show observed daily totals. No entries is not an observed zero.";
-      readonly legendSeries: "{name}: {marker, select, numeric {filled diamonds} count {solid bars, hollow circle at observed zero} other {outlined bars, square at observed zero}} ({unit}).";
+      readonly legendSeries: "{name}: {marker, select, numeric {short horizontal ticks} other {daily total bars}} ({unit}).";
       readonly legendMean: "Dashed period mean: {value} {unit}; {pounds, select, yes {stored kg sum} other {sum}} {sum} / {count, plural, one {# sample} other {# samples}} (measurement-weighted).";
-      readonly legendMissingGap: "No entries: gap. Observed zero: baseline marker.";
-      readonly legendMissingZero: "No entries: zero-height placeholder by explicit policy, not an observation. Observed zero: baseline marker.";
-      readonly label: "{name} {numeric, select, yes {points} other {daily totals}} in {unit}. View data table for exact values.";
+      readonly legendMissingGap: "No entries: nothing drawn. Observed zero: outlined square on the baseline.";
+      readonly legendMissingZero: "No entries: dotted placeholder by explicit policy, not an observation. Observed zero: outlined square on the baseline.";
+      readonly label: "{name} {numeric, select, yes {values} other {daily totals}} in {unit}. View data table for exact values.";
       readonly unitSeconds: "seconds";
       readonly unitCount: "count";
       readonly unitValue: "value";
@@ -331,6 +311,15 @@ export interface SourceMessages {
       readonly readoutReading: "{time} · <value>{systolic}/{diastolic}</value> {unit}{hasPulse, select, yes { · pulse {pulse} {pulseUnit}} other {}}";
       readonly readoutDay: "{date} · <value>{systolic}/{diastolic}</value> {unit} · {count, plural, one {# reading} other {# readings}}";
       readonly hint: "Arrow keys move between bars. Every value is in the data table.";
+    };
+    readonly ticks: {
+      readonly keyPulseReadings: "Each tick is one reading's pulse.";
+      readonly keyPulseDays: "Each tick is one day's average pulse.";
+      readonly meanPulse: "Mean {value} {unit} <muted>(n={count}, dashed line)</muted>";
+      readonly stacked: "This width cannot show a day's values side by side, so they stand one above the other. Every value is in the data table.";
+      readonly readoutPulseReading: "{time} · <value>{pulse}</value> {unit}";
+      readonly readoutPulseDay: "{date} · <value>{pulse}</value> {unit} · {count, plural, one {# reading} other {# readings}}";
+      readonly hint: "Arrow keys move between values. Every value is in the data table.";
     };
   };
   readonly recent: {

@@ -59,14 +59,11 @@ function paintedColors(chart: Locator): Promise<string[]> {
   });
 }
 
-/** Moves a Recharts keyboard selection right until a mark carries the ring. */
+/** Selects the latest mark from the keyboard; it then carries the ring. */
 async function selectFromKeyboard(page: Page, chart: Locator): Promise<void> {
-  await chart.locator('svg.recharts-surface').first().focus();
-  const ring = chart.getByTestId('selection-ring');
-  for (let step = 0; step < 40 && (await ring.count()) === 0; step += 1) {
-    await page.keyboard.press('ArrowRight');
-  }
-  await expect(ring).toHaveCount(1);
+  await chart.focus();
+  await page.keyboard.press('End');
+  await expect(chart.getByTestId('selection-ring')).toHaveCount(1);
 }
 
 async function addEntries(
@@ -197,25 +194,25 @@ for (const colorScheme of ['dark', 'light'] as const) {
       await shot(pressureCard, 'bp-bars-selected');
       await page.keyboard.press('Escape');
 
-      // Pulse (Recharts): diamonds and their legend swatch in dataInk, the mean line and
-      // its swatch neutral; the keyboard selection is full accent with a ring.
+      // Pulse: value ticks and their legend swatch in dataInk, the mean line and its
+      // swatch neutral; the keyboard selection is full accent with a ring.
       const pulseCard = page.getByRole('region', { name: 'Pulse', exact: true });
-      const pulse = pulseCard.getByRole('img', { name: /Pulse readings/ });
-      const diamonds = pulse.locator('.recharts-scatter-symbol path');
-      expect((await paint(diamonds.first())).fill).toBe(dataInk);
-      expect((await paint(pulse.locator('.recharts-reference-line line'))).stroke).toBe(meanLine);
+      const pulse = pulseCard.getByRole('group', { name: /Pulse readings/ });
+      const ticks = pulse.locator('[data-value] rect');
+      expect((await paint(ticks.first())).fill).toBe(dataInk);
+      expect((await paint(pulse.getByTestId('mean-pulse'))).stroke).toBe(meanLine);
       const swatches = pulseCard.getByRole('list', { name: 'Chart legend' }).locator('svg');
-      expect((await paint(swatches.nth(0).locator('path'))).fill).toBe(dataInk);
+      expect((await paint(swatches.nth(0).locator('rect'))).fill).toBe(dataInk);
       expect((await paint(swatches.nth(1).locator('line'))).stroke).toBe(meanLine);
       await selectFromKeyboard(page, pulse);
       const chosenPulse = pulse.getByTestId('selected-mark');
-      expect((await paint(chosenPulse.locator('path'))).fill).toBe(accent);
+      expect((await paint(chosenPulse.locator('rect:not([data-testid])'))).fill).toBe(accent);
       expect((await paint(pulse.getByTestId('selection-ring'))).stroke).toBe(accent);
       for (const color of await paintedColors(pulse)) expect(forbidden).not.toContain(color);
-      await shot(pulseCard, 'pulse-points-selected');
+      await shot(pulseCard, 'pulse-ticks-selected');
 
-      // Tracker pages (Recharts): numeric (weight-style) points, count bars, duration
-      // bars. Unselected marks in dataInk, the selected one in accent with a ring.
+      // Tracker pages: numeric (weight-style) ticks, count bars, duration bars. Unselected
+      // marks in dataInk, the selected one in accent with a ring.
       for (const kind of ['numeric', 'count', 'duration'] as const) {
         await page.goto(`/trackers/${byKind(kind).id}`);
         const chart = page.getByTestId('scalar-chart').filter({ visible: true });
@@ -224,29 +221,18 @@ for (const colorScheme of ['dark', 'light'] as const) {
         const card = page.locator('section', { has: chart }).filter({ visible: true }).last();
         const marks = chart.locator('[data-exact]');
         await expect(marks.first()).toBeVisible();
-        const plain =
-          kind === 'numeric'
-            ? marks.first()
-            : chart.locator('[data-observed="true"] rect[class*="bar"]').first();
-        const plainPaint = await paint(plain);
-        expect(kind === 'duration' ? plainPaint.stroke : plainPaint.fill).toBe(dataInk);
+        // The first mark of each kind is a filled tick or bar (the zero comes later).
+        expect((await paint(marks.first().locator('rect'))).fill).toBe(dataInk);
         if (kind === 'numeric') {
-          expect((await paint(chart.locator('.recharts-reference-line line'))).stroke).toBe(
-            meanLine,
-          );
+          expect((await paint(chart.getByTestId('mean-value'))).stroke).toBe(meanLine);
         }
         await selectFromKeyboard(page, chart);
         const chosen = chart.getByTestId('selected-mark');
         await expect(chosen).toHaveCount(1);
-        const shape = chosen
-          .locator('path, rect:not([data-testid]), circle:not([data-testid])')
-          .first();
-        const chosenPaint = await paint(shape);
-        if (kind === 'numeric') expect(chosenPaint.fill).toBe(accent);
-        else expect([chosenPaint.fill, chosenPaint.stroke]).toContain(accent);
+        expect((await paint(chosen.locator('rect:not([data-testid])'))).fill).toBe(accent);
         expect((await paint(chart.getByTestId('selection-ring'))).stroke).toBe(accent);
         for (const color of await paintedColors(chart)) expect(forbidden).not.toContain(color);
-        await shot(card, `${kind}-${kind === 'numeric' ? 'points' : 'bars'}-selected`);
+        await shot(card, `${kind}-${kind === 'numeric' ? 'ticks' : 'bars'}-selected`);
       }
     } finally {
       await context.close();

@@ -59,19 +59,20 @@ The summary cards report the latest reading in range (with pulse and time), exac
 systolic/diastolic/pulse means with their sample counts, the reading count and the days
 with readings out of the days in the range. Small trend graphics in the cards are
 decorative; each has a text equivalent. Missing readings are not treated as zero. Each
-vertical blood-pressure bar connects the diastolic and systolic values of one reading, or
-the two daily averages in daily mode. Separate readings or days are not connected or
-interpolated. Systolic and diastolic pressure share an mmHg chart; pulse is charted
-separately in bpm. Series differ by marker shape (filled triangles,
-hollow circles, filled diamonds) and the period means by line pattern, as described in each
-chart's legend, so colour is never needed to tell them apart. Both horizontal axes cover the
-entire selected local-date range, including dates without readings, using the same
-daylight-saving-aware boundaries as the filter.
+blood-pressure bar reaches from the diastolic to the systolic value of one reading, or of
+one day's averages; pulse is charted separately in bpm as a short tick per reading. Both
+charts have one slot per local day of the selected range, including days without
+readings, using the same daylight-saving-aware boundaries as the filter. A day's readings
+stand side by side; when they do not fit, blood pressure shows one bar per day's average
+and pulse ticks stand one above the other. Separate readings or days are not connected or
+interpolated. The period means are lines that differ by pattern (systolic dashed,
+diastolic dotted), as each chart's legend says, so colour is never needed to tell them
+apart. Above each chart a line names the latest value exactly; point at, tap or use the
+arrow keys on a mark to name that one instead.
 
 For ranges with up to 1,000 readings, charts show individual readings. Larger ranges switch
-to local-day, measurement-weighted means to keep the response bounded. Individual points
-retain their actual measurement instants; each daily mean is placed at the start of its local
-date, which is identified in the chart tooltip and data table. The dashboard labels which
+to local-day, measurement-weighted means to keep the response bounded. Each daily mean stands in
+the slot of its local date, which the chart readout and the data table name. The dashboard labels which
 mode is shown. Expand the accessible data table to inspect the same raw readings or daily
 means used by the chart, including sample counts for aggregated values.
 

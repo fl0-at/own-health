@@ -45,7 +45,11 @@ The React package carries all six weights in every icon component; the app uses 
   (`barLayout()`, day grouping, exact daily means). Day slots with a varying number of
   bars per day are awkward in Recharts, and the pure functions are a 1:1 template for
   the native renderer.
-- Recharts leaves the web bundle once every chart is converted.
+- Recharts leaves the web bundle once every chart is converted (done in step 11: the
+  signed-in pages went from 386–389 to 271–275 KiB gzip).
+- Value ticks (pulse, numeric) never need daily averaging on the client: when a day's
+  ticks do not fit side by side they stand one above the other in the day's slot
+  (`placeTicks()`), because ticks, unlike bars, do not hide each other.
 
 ## Consequences
 

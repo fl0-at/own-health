@@ -22,10 +22,11 @@ const staticDir = path.join(nextDir, 'static');
 // Client JavaScript budgets per page, in KiB after gzip: the framework, every
 // layout and the page itself. The longest matching route prefix applies.
 // Measured 2026-12-10 (milestone 2e baseline): signed-in pages 379-383 KiB,
-// sign-in 149 KiB. Lower a budget when a change shrinks the bundle; never raise
-// one to make a change pass.
+// sign-in 149 KiB. Removing Recharts (2e step 11, 2026-12-11) took the signed-in
+// pages to 271-275 KiB. Lower a budget when a change shrinks the bundle; never
+// raise one to make a change pass.
 const PAGE_BUDGETS_KIB = {
-  '(app)': 390,
+  '(app)': 285,
   '(public)/login': 155,
   '_not-found': 155,
   '_global-error': 140,

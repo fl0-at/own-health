@@ -1,6 +1,6 @@
 # Status
 
-Last updated: milestone 2e UI rework, step 8 (2026-12-11).
+Last updated: milestone 2e UI rework, step 11 (2026-12-11).
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
@@ -8,14 +8,15 @@ specification do not imply that a feature exists.
 
 ## Implemented
 
-### Milestone 2e UI rework, steps 1–10 (2026-12-10 to 2026-12-11)
+### Milestone 2e UI rework, steps 1–11 (2026-12-10 to 2026-12-11)
 
 Plan and decisions: [implementation plan 2e](implementation-plan.md#2e-ui-rework),
 [UI rework spec](ui-rework.md), [ADR 0023](adr/0023-icon-data-and-chart-rendering.md).
 
 - **Bundle budget (step 1):** `check:bundle` measures client JavaScript per page (gzip):
   baseline 379–383 KiB for signed-in pages, 149 KiB for sign-in; budgets 390 and 155 KiB.
-  After these steps: 385.7–389.0 KiB and 153.7 KiB. Baseline screenshots:
+  After step 8: 385.7–389.0 KiB and 153.7 KiB. After step 11 (Recharts removed):
+  271.2–274.6 KiB and 153.7 KiB; the signed-in budget is lowered to 285 KiB. Baseline screenshots:
   `apps/web/screenshots/rework-0` (608 PNGs, git-ignored).
 - **Colour (step 2):** neutral themes (white; off-black `#121212`), Iris accent
   `#4B4FC0` / `#A9ACFF`, new `hover` and `selected` roles; `accentSubtle`,
@@ -57,21 +58,34 @@ Plan and decisions: [implementation plan 2e](implementation-plan.md#2e-ui-rework
   bars where diastolic ≥ systolic; dashed and dotted mean lines; a readout row with
   keyboard navigation and a polite live region; forced-colour styles. `dataInk`
   (muted Iris, the shared data colour; the selected bar is full Iris plus a ring),
-  `meanLine` and `chartBaseline` (neutral) tokens. Pulse still uses the Recharts chart
-  (step 11).
+  `meanLine` and `chartBaseline` (neutral) tokens.
 - **One data-mark rule (2026-12-10):** every chart (BP bars, pulse and numeric points,
   count and duration bars, sparklines, legend swatches) draws data in `dataInk`; the
-  active mark is full accent plus a ring (`activeShape` / `activeBar` on the Recharts
-  charts); mean lines, baselines and grid stay neutral. The `series*` tokens are removed.
+  active mark is full accent plus a ring; mean lines, baselines and grid stay neutral. The
+  `series*` tokens are removed.
+- **Charts without Recharts (step 11):** every chart shares one SVG frame, `DayChart`
+  (`dashboard/day-chart.tsx`): day slots, value grid, mean lines, readout row, one tab stop
+  with arrow keys, live region and forced-colour styles, taken out of the BP chart. Pulse,
+  numeric and weight values are 2 px value ticks (a lone or stacked tick spans 70 % of its
+  day slot, 4 to 12 px); a day's ticks stand side by side or,
+  when they do not fit, one above the other with a note (`placeTicks()`, unit-tested), so
+  nothing is averaged on the client. Count and duration are zero-based filled bars (duration
+  was outlined) with a 4 px outlined square at an observed zero; the explicit
+  `missingDays: 'zero'` policy still draws a dotted placeholder that is never a data mark.
+  Tracker axes use round steps (`scalarAxis()`, unit-tested) and label widths that fit the
+  ticks. The readout replaces the Recharts tooltips; chart groups are named like the old
+  `role="img"` charts (numeric: "… values in …"). `MeasurementChart`, `ChartLegend` and
+  `chart-series.ts` are deleted, and Recharts is no longer a dependency. Sparklines already
+  followed the data-mark rule and are unchanged.
 
-Verification on 2026-12-11, same host, after step 8: `pnpm check` passed (unit tests: 188
+Verification on 2026-12-11, same host, after step 11: `pnpm check` passed (unit tests: 204
 web, 151 design-tokens, 3 icons, 173 domain, 48 i18n, 40 contracts); `pnpm build` and
-`pnpm check:bundle` passed. A full `OWNHEALTH_SCREENSHOTS=rework-5 pnpm test:integration`
-passed 18 bootstrap, 67 database and 122 HTTP tests and 131 of 132 browser tests; the
-failure was the en-XA 320 px reflow test (row-action icons squeezed to zero width). After
-the `.button > svg` fix and a rebuild, a rerun with
-`OWNHEALTH_BROWSER_GREP='accessibility\.spec'` passed all 17 tests in that file. Step 7 had
-passed the full suite (132 of 132, screenshots `rework-4`). This is not a full verification
+`pnpm check:bundle` passed. A full `OWNHEALTH_SCREENSHOTS=rework-6 pnpm test:integration`
+passed 18 bootstrap, 67 database and 122 HTTP tests and 132 of 132 browser tests. A first
+filtered run (chart, dashboard, diary, aggregation, settings and accessibility specs) also
+passed; its screenshots showed lone numeric ticks only 4 px wide on a 30-day phone range,
+which led to the slot-based tick width. Step 8 had passed 131 of 132 before its
+`.button > svg` fix and the accessibility spec after it. This is not a full verification
 gate: the final `pnpm verify`, `pnpm test:compose` and `pnpm test:restore` run at step 12.
 
 ### PR #5 catalogue directory in the container (Copilot claim)

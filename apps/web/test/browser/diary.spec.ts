@@ -57,27 +57,19 @@ async function barFractions(chart: Locator): Promise<number[]> {
   return centers.map((center) => (center - plot.left) / plot.width);
 }
 
-async function chartPointFractions(chart: Locator): Promise<number[]> {
-  const axis = await chart
-    .locator('.recharts-xAxis .recharts-cartesian-axis-line')
-    .evaluate((line) => {
-      const bounds = line.getBoundingClientRect();
-      return { left: bounds.left, width: bounds.width };
-    });
-  if (axis.width <= 0) {
-    throw new Error('The chart has no measurable horizontal axis.');
-  }
-  const centers = await chart
-    .locator('.recharts-scatter')
-    .first()
-    .locator('.recharts-scatter-symbol')
-    .evaluateAll((points) =>
-      points.map((point) => {
-        const bounds = point.getBoundingClientRect();
-        return bounds.left + bounds.width / 2;
-      }),
-    );
-  return centers.map((center) => (center - axis.left) / axis.width);
+/** Centres of the pulse ticks as fractions of the plot width (one slot per local day). */
+async function tickFractions(chart: Locator): Promise<number[]> {
+  const plot = await chart.getByTestId('pulse-baseline').evaluate((line) => {
+    const bounds = line.getBoundingClientRect();
+    return { left: bounds.left, width: bounds.width };
+  });
+  const centers = await chart.locator('[data-value] rect').evaluateAll((ticks) =>
+    ticks.map((tick) => {
+      const bounds = tick.getBoundingClientRect();
+      return bounds.left + bounds.width / 2;
+    }),
+  );
+  return centers.map((center) => (center - plot.left) / plot.width);
 }
 
 test('validates, creates, edits and deletes a blood-pressure reading', async ({ browser }) => {
@@ -548,17 +540,13 @@ test('charts span the selected 30 local days for single and boundary readings', 
   const pressure = page.getByRole('group', {
     name: /Systolic and diastolic blood-pressure readings/,
   });
-  const pulse = page.getByRole('img', { name: /Pulse readings/ });
+  const pulse = page.getByRole('group', { name: /Pulse readings/ });
   await expect(pressure.getByTestId('pressure-bar').first()).toBeVisible();
-  await expect(pulse.locator('.recharts-scatter-symbol').first()).toBeVisible();
-  const start = Date.parse('2026-02-28T23:00:00.000Z');
-  const end = Date.parse('2026-03-30T22:00:00.000Z');
-  const singlePosition = (Date.parse('2026-03-03T11:00:00.000Z') - start) / (end - start);
-  // The bar stands in the middle of its local day's slot (3 March is day 3 of 30).
+  await expect(pulse.locator('[data-value]').first()).toBeVisible();
+  // The bar and the pulse tick stand in the middle of their local day's slot (3 March is
+  // day 3 of 30).
   await expect.poll(async () => (await barFractions(pressure))[0]).toBeCloseTo(2.5 / 30, 2);
-  await expect
-    .poll(async () => (await chartPointFractions(pulse))[0])
-    .toBeCloseTo(singlePosition, 2);
+  await expect.poll(async () => (await tickFractions(pulse))[0]).toBeCloseTo(2.5 / 30, 2);
   await expect(pressure.getByText('Mar 1', { exact: true })).toBeVisible();
   await expect(pressure.getByText('Mar 30', { exact: true })).toBeVisible();
   await pressure.getByTestId('pressure-bar').first().hover();
@@ -573,17 +561,12 @@ test('charts span the selected 30 local days for single and boundary readings', 
   await expect.poll(async () => (await barFractions(pressure))[0]).toBeCloseTo(0.5 / 30, 2);
   await expect.poll(async () => (await barFractions(pressure))[1]).toBeCloseTo(2.5 / 30, 2);
   await expect.poll(async () => (await barFractions(pressure))[2]).toBeCloseTo(29.5 / 30, 2);
-  for (const chart of [pulse]) {
-    await expect(
-      chart.locator('.recharts-scatter').first().locator('.recharts-scatter-symbol'),
-    ).toHaveCount(3);
-    await expect.poll(async () => (await chartPointFractions(chart))[0]).toBeCloseTo(0, 2);
-    await expect
-      .poll(async () => (await chartPointFractions(chart))[1])
-      .toBeCloseTo(singlePosition, 2);
-    await expect.poll(async () => (await chartPointFractions(chart))[2]).toBeCloseTo(1, 2);
-    await expect(chart.locator('.recharts-scatter-line')).toHaveCount(0);
-  }
+  await expect(pulse.locator('[data-value]')).toHaveCount(3);
+  await expect.poll(async () => (await tickFractions(pulse))[0]).toBeCloseTo(0.5 / 30, 2);
+  await expect.poll(async () => (await tickFractions(pulse))[1]).toBeCloseTo(2.5 / 30, 2);
+  await expect.poll(async () => (await tickFractions(pulse))[2]).toBeCloseTo(29.5 / 30, 2);
+  // Nothing connects the values.
+  await expect(pulse.locator('svg path, svg polyline')).toHaveCount(0);
 
   await setRange(page, '2026-03-03', '2026-03-03');
   await expect(page.getByTestId('dashboard-reading-count')).toHaveText('1');
@@ -626,7 +609,11 @@ test('labels aggregate chart points with their local calendar date', async ({ br
     name: /Systolic and diastolic blood-pressure daily averages/,
   });
   await expect(chart.getByTestId('pressure-bar')).toHaveCount(1);
-  await expect(page.getByText(/Each day's average is measurement-weighted/)).toBeVisible();
+  await expect(
+    page
+      .getByRole('region', { name: 'Blood pressure', exact: true })
+      .getByText(/Each day's average is measurement-weighted/),
+  ).toBeVisible();
   const bar = chart.getByTestId('pressure-bar');
   await expect(bar).toHaveAttribute('data-systolic', '120.0');
   await expect(bar).toHaveAttribute('data-diastolic', '80.0');
