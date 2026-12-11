@@ -7,7 +7,9 @@ import { trackerDisplayName } from '../tracker-name';
 import { useMessageText } from '../i18n/formatters';
 
 import { StatePanel } from '../ui/state-panel';
-import { AlertIcon, EmptyIcon, LockIcon } from '../ui/icons';
+import { lockSimple, tray, warningCircle } from '@ownhealth/icons';
+
+import { Icon } from '../ui/icon';
 import { SettingsUnavailable } from '../settings/settings-unavailable';
 import { useDiary } from './diary-provider';
 import styles from './history-view.module.css';
@@ -68,7 +70,9 @@ export function HistoryView() {
       <StatePanel
         tone="error"
         testId="history-error"
-        icon={historyError.sessionExpired ? <LockIcon /> : <AlertIcon />}
+        icon={
+          historyError.sessionExpired ? <Icon icon={lockSimple} /> : <Icon icon={warningCircle} />
+        }
         title={
           historyError.sessionExpired
             ? t('common.sessionExpired')
@@ -102,7 +106,7 @@ export function HistoryView() {
     status = <LoadingRows />;
   } else if (!loadingEntries && entries.length === 0 && trackerReady) {
     status = (
-      <StatePanel testId="history-empty" icon={<EmptyIcon />} title={t('history.empty')}>
+      <StatePanel testId="history-empty" icon={<Icon icon={tray} />} title={t('history.empty')}>
         <p>{t('history.emptyHint')}</p>
       </StatePanel>
     );

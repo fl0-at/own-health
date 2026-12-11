@@ -13,7 +13,9 @@ import { useMessageText } from '../i18n/formatters';
 import { uiMessage } from '../i18n/ui-message';
 import { useDisplay } from '../shell/display-provider';
 import { ReadingRow } from '../diary/reading-row';
-import { AlertIcon, ArrowRightIcon, LockIcon } from '../ui/icons';
+import { arrowRight, lockSimple, warningCircle } from '@ownhealth/icons';
+
+import { Icon } from '../ui/icon';
 import { StatePanel } from '../ui/state-panel';
 import styles from './recent-readings-card.module.css';
 
@@ -102,7 +104,9 @@ export function RecentReadingsCard({ className }: { readonly className?: string 
       <StatePanel
         tone="error"
         testId="recent-readings-error"
-        icon={historyError.sessionExpired ? <LockIcon /> : <AlertIcon />}
+        icon={
+          historyError.sessionExpired ? <Icon icon={lockSimple} /> : <Icon icon={warningCircle} />
+        }
         title={historyError.sessionExpired ? t('common.sessionExpired') : t('recent.unavailable')}
         actions={
           <>
@@ -158,7 +162,7 @@ export function RecentReadingsCard({ className }: { readonly className?: string 
       <div className={styles.body}>{body}</div>
       <Link className={styles.link} href="/history">
         {t('recent.viewAll')}
-        <ArrowRightIcon />
+        <Icon icon={arrowRight} />
       </Link>
     </section>
   );

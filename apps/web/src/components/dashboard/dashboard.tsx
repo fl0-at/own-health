@@ -9,7 +9,9 @@ import { useFormatters } from '../i18n/formatters';
 import { unitLabel } from '../i18n/unit-label';
 import { SettingsUnavailable } from '../settings/settings-unavailable';
 import { useDisplay } from '../shell/display-provider';
-import { AlertIcon, LockIcon } from '../ui/icons';
+import { lockSimple, warningCircle } from '@ownhealth/icons';
+
+import { Icon } from '../ui/icon';
 import { StatePanel } from '../ui/state-panel';
 import { StatusChip } from '../ui/status-chip';
 import { ChartCard } from './chart-card';
@@ -327,7 +329,7 @@ export function Dashboard({ trackerId }: { readonly trackerId?: string }) {
           <StatePanel
             tone="error"
             testId="dashboard-error"
-            icon={sessionExpired ? <LockIcon /> : <AlertIcon />}
+            icon={sessionExpired ? <Icon icon={lockSimple} /> : <Icon icon={warningCircle} />}
             title={sessionExpired ? t('common.sessionExpired') : t('dashboard.unavailable')}
             actions={
               <>

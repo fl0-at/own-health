@@ -53,5 +53,13 @@ The React package carries all six weights in every icon component; the app uses 
   change plus a run, reviewed as a diff of path data.
 - `check:bundle` measures client JavaScript per page against budgets, so a regression
   such as switching to the React package (about +16.6 KB gzip) fails the check.
+- Turbopack tree-shakes by module, not by chunk: the one generated module keeps every icon
+  that any page imports, and each chunk that needs an icon carries that whole module.
+  After the icon swap (step 8) the sign-in page therefore carries the shell and tracker
+  icons it never draws (about 3 KiB gzip). Measured on 2026-12-11, one module per icon
+  behind a barrel fixes that (sign-in 153.7 → 150.7 KiB) but costs the signed-in pages
+  about 1.4 KiB (settings 389.0 → 390.4 KiB, over its 390 KiB budget): every module carries
+  its own wrapper, and gzip compresses the path data per chunk. The single module stays
+  until removing Recharts (step 11) frees room; then the split is worth measuring again.
 - The chart components own their accessibility (one tab stop, readout, data table)
   instead of inheriting Recharts' defaults.

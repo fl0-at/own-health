@@ -23,6 +23,14 @@
     border-color var(--duration-fast) var(--easing-standard);
 }
 
+/*
+ * An icon keeps its size beside a long label. Squeezed to zero width, an icon disappears,
+ * and Chromium reports its path unscaled, far past the button.
+ */
+.button > svg {
+  flex-shrink: 0;
+}
+
 .button:hover:not(:disabled) {
   border-color: var(--color-accent-hover);
   background: var(--color-accent-hover);

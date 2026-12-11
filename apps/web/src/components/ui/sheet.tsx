@@ -3,7 +3,9 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { CloseIcon } from './icons';
+import { x } from '@ownhealth/icons';
+
+import { Icon } from './icon';
 
 interface SheetProps {
   readonly open: boolean;
@@ -79,7 +81,7 @@ export function Sheet({
             aria-label={t('common.close')}
             onClick={onClose}
           >
-            <CloseIcon />
+            <Icon icon={x} />
           </button>
         </header>
         <div className="sheet-body">{children}</div>

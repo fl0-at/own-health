@@ -6,21 +6,24 @@ import { usePathname } from 'next/navigation';
 import { useTranslations } from 'use-intl';
 
 import { useDiary } from '../diary/diary-provider';
-import { GlobeIcon, PlusIcon, SettingsIcon } from '../ui/icons';
+import { gearSix, globe, plus } from '@ownhealth/icons';
+
+import { Icon } from '../ui/icon';
 import { useDisplay } from './display-provider';
 import styles from './top-bar-actions.module.css';
 
 export function SettingsLink() {
   const t = useTranslations();
   const pathname = usePathname();
+  const current = pathname === '/settings';
   return (
     <Link
       className={`button button-secondary ${styles.settings}`}
       href="/settings"
       aria-label={t('nav.settings')}
-      aria-current={pathname === '/settings' ? 'page' : undefined}
+      aria-current={current ? 'page' : undefined}
     >
-      <SettingsIcon />
+      <Icon icon={gearSix} weight={current ? 'fill' : 'regular'} />
     </Link>
   );
 }
@@ -31,7 +34,7 @@ export function AddReadingButton() {
   const { openSheet } = useDiary();
   return (
     <button className="button add-reading-button" type="button" onClick={openSheet}>
-      <PlusIcon />
+      <Icon icon={plus} />
       <span>{t('shell.addReading')}</span>
     </button>
   );
@@ -48,7 +51,7 @@ export function TimeZoneChip() {
       href="/settings"
       aria-current={pathname === '/settings' ? 'page' : undefined}
     >
-      <GlobeIcon />
+      <Icon icon={globe} />
       {t.rich('shell.timeZoneChip', {
         zone: timeZone ?? t('common.unavailable'),
         hidden: (chunks) => <span className="visually-hidden">{chunks}</span>,

@@ -433,10 +433,16 @@ Module and tokens only.
 | `SideNav` / `BottomNav` (`shell/navigation.tsx`)                      | Primary navigation                                            | none                                                                                                | current item                                                          | `nav` landmarks named "Main"; `aria-current="page"`; current item marked by fill and, in forced colours, border and underline             | Bottom navigation bar with Dashboard, Add reading, History                                                             |
 | `DateRangeSelector` (`shell/date-range-selector.tsx`)                 | Active date range (presets and custom)                        | none (uses `DisplayProvider`)                                                                       | preset, custom, invalid custom                                        | Disclosure panel; Escape closes; invalid dates set `aria-invalid` and show an error in text                                               | Top-app-bar action opening a picker sheet                                                                              |
 | `TimeZoneChip` / `AddReadingButton` (`shell/top-bar-actions.tsx`)     | Settings (display) time zone; primary add action              | none                                                                                                | zone; Unavailable; device-zone note when the device differs           | Chip is a link to Settings named "Display time zone: X (change in Settings)"; Add reading is a labelled button                            | Top-bar text and a floating or bar action button                                                                       |
-| `ThemeSelect` (`theme-select.tsx`)                                    | System, dark or light                                         | `initial`                                                                                           | —                                                                     | Labelled native `<select>`                                                                                                                | The same three choices, stored only in platform preferences (ADR 0009)                                                 |
+| `ThemeMenu` / `ThemeChoice` (`theme-control.tsx`)                     | System, dark or light                                         | `initial`                                                                                           | closed, open; current choice                                          | 44 px icon button named "Theme: X" with `aria-expanded`, opening a radio group; Escape and an outside press close it                      | The same three choices, stored only in platform preferences (ADR 0009)                                                 |
 
-Shared icons are inline SVGs in `ui/icons.tsx`: decorative, `aria-hidden`, and stroked
-with `currentColor`.
+Icons are Phosphor, from `@ownhealth/icons` (ADR 0023), drawn by `<Icon>` in
+`ui/icon.tsx`: inline, `aria-hidden`, filled with `currentColor`, 20 px by default
+(`iconSize`). Regular is the base weight; Fill marks only the current navigation item,
+the current Settings link and the chosen theme, always together with the pill, bar or
+check that marks the same state. The brand mark (`ui/brand-mark.tsx`) is our own heart and
+the only hand-authored icon. Tracker icons: blood pressure `Heartbeat`, weight `Scales`,
+coffee `Coffee`, cigarettes `Cigarette`, other numeric trackers `ChartLine`, count
+`Hash`, duration `Timer`.
 
 ### Multi-tracker component additions
 

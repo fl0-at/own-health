@@ -1,6 +1,6 @@
 # Status
 
-Last updated: milestone 2e UI rework, step 7 (2026-12-11).
+Last updated: milestone 2e UI rework, step 8 (2026-12-11).
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
@@ -8,14 +8,14 @@ specification do not imply that a feature exists.
 
 ## Implemented
 
-### Milestone 2e UI rework, steps 1–7 and 9–10 (2026-12-10 to 2026-12-11)
+### Milestone 2e UI rework, steps 1–10 (2026-12-10 to 2026-12-11)
 
 Plan and decisions: [implementation plan 2e](implementation-plan.md#2e-ui-rework),
 [UI rework spec](ui-rework.md), [ADR 0023](adr/0023-icon-data-and-chart-rendering.md).
 
 - **Bundle budget (step 1):** `check:bundle` measures client JavaScript per page (gzip):
   baseline 379–383 KiB for signed-in pages, 149 KiB for sign-in; budgets 390 and 155 KiB.
-  After these steps: 383.0–386.4 KiB and 150.6 KiB. Baseline screenshots:
+  After these steps: 385.7–389.0 KiB and 153.7 KiB. Baseline screenshots:
   `apps/web/screenshots/rework-0` (608 PNGs, git-ignored).
 - **Colour (step 2):** neutral themes (white; off-black `#121212`), Iris accent
   `#4B4FC0` / `#A9ACFF`, new `hover` and `selected` roles; `accentSubtle`,
@@ -28,7 +28,7 @@ Plan and decisions: [implementation plan 2e](implementation-plan.md#2e-ui-rework
 - **Icons foundation (step 5):** `@ownhealth/icons`, one named export per Phosphor icon
   (Regular, plus Fill for selected states), generated from `@phosphor-icons/core` 2.1.1
   with a freshness test; `<Icon>` in `components/ui/icon.tsx`; `iconSize` token; MIT
-  notice. Only the theme icons are in use so far; the hand-drawn icons remain (step 8).
+  notice.
 - **Header (step 6):** a 44 px theme button with a three-option panel on every layout; the
   same choice on the sign-in page and in Settings → Appearance. On desktops at least
   32 rem tall the signed-in identity sits at the bottom of the sidebar.
@@ -36,6 +36,21 @@ Plan and decisions: [implementation plan 2e](implementation-plan.md#2e-ui-rework
   32/40 on phones and `kpi` 40/44 from the tablet breakpoint; `caption` 13/16 at weight 400. The stressed phone banner stays at 107 px (390) and 101 px (320) in en, de and
   en-XA; the first stress leaving less than 10 px of headroom moved from 0.28em to
   0.22em (en-XA, 320 px).
+- **Icon swap (step 8):** every hand-drawn icon is replaced by Phosphor (Regular; Fill
+  only for the current navigation item, the current Settings link and the chosen theme);
+  tracker icons: heartbeat (blood pressure), scales (weight), coffee, cigarette, and by
+  kind chart-line, timer and hash. The heart brand mark is the only hand-authored icon
+  (`components/ui/brand-mark.tsx`). Icon sizes are unchanged. The icons module is one
+  module, so the sign-in page carries about 3 KiB of shell icons it does not draw; one
+  module per icon would have put Settings at 390.4 KiB, over budget
+  ([ADR 0023](adr/0023-icon-data-and-chart-rendering.md)). `check:bundle` now lists every
+  page also when one is over budget. An icon in a button no longer shrinks beside a long
+  label (`.button > svg`): under the en-XA stress the row actions squeezed theirs to zero
+  width, which the old icons also did, unseen.
+- **Measured after step 8 (en, de, en-XA; stressed shell text):** banner 107 px at 390 and
+  101 px at 320, unchanged from step 7; bottom bar at most 79 px, except en-XA at 320 px
+  (95 px, "Add reading" on three lines; 94 px was the estimate at step 7). The navigation
+  icons are 20 × 20 px as before.
 - **Chart foundation and BP chart (steps 9–10):** `dashboard/bar-layout.ts` (bar width,
   individual or daily, exact daily means; unit-tested) and `PressureChartCard`: one SVG
   bar per reading or, when a day's readings do not fit, per day's exact average; outlined
@@ -49,16 +64,15 @@ Plan and decisions: [implementation plan 2e](implementation-plan.md#2e-ui-rework
   active mark is full accent plus a ring (`activeShape` / `activeBar` on the Recharts
   charts); mean lines, baselines and grid stay neutral. The `series*` tokens are removed.
 
-Verification on 2026-12-10, same host: `pnpm check` passed (unit tests: 188 web, 175
-design-tokens, 3 icons, 173 domain, 48 i18n, 40 contracts); `pnpm build` and
-`pnpm check:bundle` passed. A full `OWNHEALTH_SCREENSHOTS=rework-1 pnpm test:integration`
-passed 18 bootstrap, 67 database and 122 HTTP tests and 105 of 130 browser tests. The 25
-failures were outdated test expectations (the old Recharts BP symbols, the 30-day default,
-seven date-panel controls) and one outside-click target in the new theme test; after fixing
-the tests, a rerun with
-`OWNHEALTH_BROWSER_GREP='(accessibility|dashboard|header-regression|language-screenshots|shell|time-zones)\.spec'`
-passed all 61 tests in those files. This is not a full verification gate: the final
-`pnpm verify`, `pnpm test:compose` and `pnpm test:restore` run at step 12.
+Verification on 2026-12-11, same host, after step 8: `pnpm check` passed (unit tests: 188
+web, 151 design-tokens, 3 icons, 173 domain, 48 i18n, 40 contracts); `pnpm build` and
+`pnpm check:bundle` passed. A full `OWNHEALTH_SCREENSHOTS=rework-5 pnpm test:integration`
+passed 18 bootstrap, 67 database and 122 HTTP tests and 131 of 132 browser tests; the
+failure was the en-XA 320 px reflow test (row-action icons squeezed to zero width). After
+the `.button > svg` fix and a rebuild, a rerun with
+`OWNHEALTH_BROWSER_GREP='accessibility\.spec'` passed all 17 tests in that file. Step 7 had
+passed the full suite (132 of 132, screenshots `rework-4`). This is not a full verification
+gate: the final `pnpm verify`, `pnpm test:compose` and `pnpm test:restore` run at step 12.
 
 ### PR #5 catalogue directory in the container (Copilot claim)
 

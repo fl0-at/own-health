@@ -4,7 +4,9 @@ import { useLocale, useTranslations } from 'use-intl';
 
 import { formatInstant } from '../format';
 import type { Translator } from '../i18n/formatters';
-import { EditIcon, TrashIcon } from '../ui/icons';
+import { pencilSimple, trash } from '@ownhealth/icons';
+
+import { Icon } from '../ui/icon';
 import styles from './reading-row.module.css';
 
 export interface ReadingRowProps {
@@ -83,7 +85,7 @@ export function EditReadingButton({ entry, timeZone, disabled, onClick }: Readin
       disabled={disabled}
       onClick={onClick}
     >
-      <EditIcon />
+      <Icon icon={pencilSimple} />
       {t.rich('entry.row.edit', { name: readingName(entry, timeZone, locale, t), hidden })}
     </button>
   );
@@ -99,7 +101,7 @@ export function DeleteReadingButton({ entry, timeZone, disabled, onClick }: Read
       disabled={disabled}
       onClick={onClick}
     >
-      <TrashIcon />
+      <Icon icon={trash} />
       {t.rich('entry.row.delete', { name: readingName(entry, timeZone, locale, t), hidden })}
     </button>
   );

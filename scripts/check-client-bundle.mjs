@@ -161,13 +161,14 @@ if (pages.length === 0) {
   process.stderr.write('No page client reference manifests found; cannot measure page sizes.\n');
   process.exit(1);
 }
+// Every page is listed, also when one is over budget, so a regression shows its context.
+process.stdout.write(`Client JavaScript per page:\n${pages.sort().join('\n')}\n`);
 if (overBudget.length > 0) {
   process.stderr.write(
     `Client JavaScript over budget:\n${overBudget.map((line) => `  - ${line}`).join('\n')}\n`,
   );
   process.exit(1);
 }
-process.stdout.write(`Client JavaScript per page:\n${pages.sort().join('\n')}\n`);
 process.stdout.write(
   `Client bundle is clean: ${files} files, ${Math.round(bytes / 1024)} KiB, ${MARKERS.length} markers checked.\n`,
 );

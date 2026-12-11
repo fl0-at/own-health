@@ -15,7 +15,7 @@ import {
   TimeZoneChip,
 } from '@/components/shell/top-bar-actions';
 import { ThemeMenu } from '@/components/theme-control';
-import { BrandMark } from '@/components/ui/icons';
+import { BrandMark } from '@/components/ui/brand-mark';
 import { ConfirmProvider } from '@/components/ui/confirm-dialog';
 import { requireSession } from '@/server/auth/current-session';
 import { getTranslator } from '@/server/i18n/request-locale';

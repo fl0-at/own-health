@@ -3,7 +3,9 @@
 import { useTranslations } from 'use-intl';
 
 import { useMessageText } from '../i18n/formatters';
-import { CloseIcon } from '../ui/icons';
+import { x } from '@ownhealth/icons';
+
+import { Icon } from '../ui/icon';
 import { useDiary } from './diary-provider';
 
 /**
@@ -54,7 +56,7 @@ export function DiaryNotice() {
             aria-label={t('common.dismiss')}
             onClick={dismissNotice}
           >
-            <CloseIcon />
+            <Icon icon={x} />
           </button>
         </div>
       ) : null}

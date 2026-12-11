@@ -13,7 +13,9 @@ import {
 import { useTranslations } from 'use-intl';
 
 import { useFormatters } from '../i18n/formatters';
-import { CalendarIcon, ChevronDownIcon } from '../ui/icons';
+import { calendarBlank, caretDown } from '@ownhealth/icons';
+
+import { Icon } from '../ui/icon';
 import { RANGE_PRESET_DAYS, useDisplay, type RangeProblem } from './display-provider';
 import styles from './date-range-selector.module.css';
 
@@ -128,7 +130,7 @@ export function DateRangeSelector() {
         disabled={!range}
         onClick={() => (open ? close() : openPanel())}
       >
-        <CalendarIcon className={styles.icon} />
+        <Icon className={styles.icon} icon={calendarBlank} />
         {t.rich('range.trigger', {
           span: range
             ? fmt.localDateSpan(range.fromDate, range.throughDate)
@@ -136,7 +138,7 @@ export function DateRangeSelector() {
           hidden: (chunks) => <span className="visually-hidden">{chunks}</span>,
           label: (chunks) => <span className={styles.label}>{chunks}</span>,
         })}
-        <ChevronDownIcon className={styles.chevron} />
+        <Icon className={styles.chevron} icon={caretDown} />
       </button>
 
       <div id={panelId} ref={panelRef} className={styles.panel} hidden={!open}>
