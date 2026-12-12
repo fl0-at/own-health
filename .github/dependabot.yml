@@ -3,9 +3,8 @@
 #
 # Ecosystems: npm (the pnpm workspace), GitHub Actions, Dockerfiles and Compose files.
 # Packages released together share one pull request. Other minor and patch updates are
-# grouped into one pull request per ecosystem; any other major update gets its own. A
-# dependency goes into the first group it matches. Security updates are not grouped and
-# skip the cooldown.
+# grouped into one pull request per ecosystem; any other major update gets its own.
+# Security updates are not grouped and skip the cooldown.
 #
 # The ignore rules are the version exclusions of ADR 0001: change both together.
 version: 2
@@ -35,17 +34,20 @@ updates:
       - dependency-name: typescript
         versions: ['>=6.1.0']
     groups:
-      # Released together; updated one by one, they fail CI or drift apart.
+      # Released together; updated one by one, they fail CI or drift apart. List exact
+      # names, never wildcards: Dependabot puts a package in the group it finds most
+      # specific, and it ranks npm-minor-and-patch above a wildcard such as '@next/*'
+      # (the first run put @next/eslint-plugin-next there). Add new family members here.
       prisma:
-        patterns: [prisma, '@prisma/*']
+        patterns: [prisma, '@prisma/client', '@prisma/adapter-pg']
       next:
-        patterns: [next, '@next/*']
+        patterns: [next, '@next/eslint-plugin-next']
       react:
         patterns: [react, react-dom, '@types/react', '@types/react-dom']
       # The parser must stay at the version intl-messageformat (via use-intl) uses;
       # scripts/check-catalog-sync.test.mjs enforces it.
       intl:
-        patterns: [use-intl, '@formatjs/*']
+        patterns: [use-intl, '@formatjs/icu-messageformat-parser']
       npm-minor-and-patch:
         update-types:
           - minor
