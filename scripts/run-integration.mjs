@@ -13,6 +13,11 @@
 //      behind a local TLS-terminating forwarder that plays the reverse proxy,
 //   6. removes the container and its data.
 //
+// CI runs the suites in separate jobs, each with its own throwaway PostgreSQL:
+// OWNHEALTH_INTEGRATION_PART=database runs steps 1-4 and 6, and
+// OWNHEALTH_INTEGRATION_PART=browser runs steps 1, 2, 5 and 6. Unset, every suite
+// runs; `pnpm verify` refuses the variable.
+//
 // Requires Docker and a prior `pnpm generate && pnpm build`; it refuses to run
 // against a production build that is older than the sources it was built from.
 // SIGINT and SIGTERM tear down everything this run created (its own Compose
@@ -318,14 +323,54 @@ for (const signal of Object.keys(SIGNAL_EXIT_CODES)) {
   });
 }
 
+const PARTS = ['database', 'browser'];
+
+/**
+ * Chromium against the production build behind a local TLS forwarder, on the
+ * already migrated database. Returns whether every browser test passed.
+ */
+async function browserSuite(testEnv, composeEnv, browserArgs) {
+  const appPort = await freePort();
+  const tlsPort = await freePort();
+  const browserEnv = {
+    ...testEnv,
+    NODE_OPTIONS: [process.env.NODE_OPTIONS, '--conditions=react-server'].filter(Boolean).join(' '),
+    // What the browser sees; 'localhost' resolves locally without host rules.
+    OWNHEALTH_ORIGIN: `https://localhost:${tlsPort}`,
+    OWNHEALTH_BROWSER_PORT: String(appPort),
+  };
+  step('Browser: Chromium against the production build behind a local TLS forwarder');
+  created.forwarder = await startTlsForwarder(
+    await localhostCertificate(composeArgs(), composeEnv),
+    tlsPort,
+    appPort,
+  );
+  const result = await run(
+    process.execPath,
+    [path.join(webDir, 'node_modules', '@playwright', 'test', 'cli.js'), 'test', ...browserArgs],
+    { cwd: webDir, env: browserEnv },
+  );
+  return result.code === 0;
+}
+
 async function main() {
   const browserArgs = [];
-  for (const variable of ['OWNHEALTH_BROWSER_GREP', 'OWNHEALTH_BROWSER_REPEAT']) {
+  const part = process.env.OWNHEALTH_INTEGRATION_PART;
+  if (part !== undefined && !PARTS.includes(part)) {
+    throw new Error(`OWNHEALTH_INTEGRATION_PART must be one of: ${PARTS.join(', ')}.`);
+  }
+  const runDatabaseSuites = part !== 'browser';
+  const runBrowserSuite = part !== 'database';
+  for (const variable of [
+    'OWNHEALTH_BROWSER_GREP',
+    'OWNHEALTH_BROWSER_REPEAT',
+    'OWNHEALTH_INTEGRATION_PART',
+  ]) {
     if (Object.hasOwn(process.env, variable)) {
       process.stderr.write(
         '\n!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n' +
-          `WARNING: ${variable} is set. This is NOT full browser verification.\n` +
-          'Unset it before the final gate; pnpm verify rejects browser overrides.\n' +
+          `WARNING: ${variable} is set. This is NOT full verification.\n` +
+          'Unset it before the final gate; pnpm verify rejects these overrides.\n' +
           '!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n',
       );
     }
@@ -438,15 +483,17 @@ async function main() {
       throw new Error('the committed migrations and schema.prisma have drifted apart');
     }
 
-    const suites = [
-      ['Bootstrap: empty database, administrative CLI', webDir, ['--project', 'bootstrap']],
-      ['Database: constraints, ownership, privileges, fidelity', databaseDir, []],
-      [
-        'HTTP: authentication, origin checks, caching, isolation',
-        webDir,
-        ['--project', 'integration'],
-      ],
-    ];
+    const suites = runDatabaseSuites
+      ? [
+          ['Bootstrap: empty database, administrative CLI', webDir, ['--project', 'bootstrap']],
+          ['Database: constraints, ownership, privileges, fidelity', databaseDir, []],
+          [
+            'HTTP: authentication, origin checks, caching, isolation',
+            webDir,
+            ['--project', 'integration'],
+          ],
+        ]
+      : [];
     for (const [title, dir, args] of suites) {
       step(title);
       const result = await run(process.execPath, [vitest(dir), 'run', ...args, ...forwarded], {
@@ -459,29 +506,7 @@ async function main() {
       }
     }
 
-    const appPort = await freePort();
-    const tlsPort = await freePort();
-    const browserEnv = {
-      ...testEnv,
-      NODE_OPTIONS: [process.env.NODE_OPTIONS, '--conditions=react-server']
-        .filter(Boolean)
-        .join(' '),
-      // What the browser sees; 'localhost' resolves locally without host rules.
-      OWNHEALTH_ORIGIN: `https://localhost:${tlsPort}`,
-      OWNHEALTH_BROWSER_PORT: String(appPort),
-    };
-    step('Browser: Chromium against the production build behind a local TLS forwarder');
-    created.forwarder = await startTlsForwarder(
-      await localhostCertificate(composeArgs(), composeEnv),
-      tlsPort,
-      appPort,
-    );
-    const browserResult = await run(
-      process.execPath,
-      [path.join(webDir, 'node_modules', '@playwright', 'test', 'cli.js'), 'test', ...browserArgs],
-      { cwd: webDir, env: browserEnv },
-    );
-    if (browserResult.code !== 0) {
+    if (runBrowserSuite && !(await browserSuite(testEnv, composeEnv, browserArgs))) {
       failed = true;
       process.stdout.write('\nFAILED: Browser authentication and navigation\n');
     }
@@ -495,7 +520,7 @@ async function main() {
   if (process.exitCode) {
     throw new Error('integration tests passed, but the throwaway resources were not removed');
   }
-  process.stdout.write('\nAll integration suites passed.\n');
+  process.stdout.write(`\nAll integration suites${part ? ` of the ${part} part` : ''} passed.\n`);
 }
 
 main().catch((error) => {

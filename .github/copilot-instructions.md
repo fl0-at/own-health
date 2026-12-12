@@ -95,7 +95,7 @@ pnpm openapi             # regenerate packages/contracts/openapi/openapi.v1.json
 
 - Use one branch per milestone or checkpoint group, named `milestone-<id>-<slug>`.
 - Never push to main. Merge through a pull request with a merge commit only after
-  both CI jobs are green. Delete the branch afterwards, then tag the merge commit
+  the "CI result" check is green. Delete the branch afterwards, then tag the merge commit
   `milestone-<id>`.
 - Run `pnpm check` before every push. Before declaring a checkpoint done, unset
   `OWNHEALTH_BROWSER_GREP` and run `pnpm verify`, `pnpm test:compose` and
