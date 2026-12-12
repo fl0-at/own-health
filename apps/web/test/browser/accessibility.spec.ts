@@ -51,6 +51,9 @@ async function layoutFaults(page: Page, state: string): Promise<string[]> {
 
 test.describe('every page and state', () => {
   test.setTimeout(180_000);
+  // Each walk creates its own account and browser context, so with more than one worker
+  // (OWNHEALTH_BROWSER_WORKERS) the walks can run side by side instead of in one worker.
+  test.describe.configure({ mode: 'parallel' });
   // The full walk with axe and reflow in every shipped release language, both themes.
   for (const tag of ['en', 'de']) {
     const language = uiLanguage(tag);

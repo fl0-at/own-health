@@ -55,6 +55,18 @@ test('integration runner rejects an invalid browser shard before starting resour
   }
 });
 
+test('integration runner rejects invalid browser worker counts before starting resources', () => {
+  for (const value of ['', '0', '5', '1.5', '2x', ' 2']) {
+    const result = spawnSync(process.execPath, ['scripts/run-integration.mjs'], {
+      env: { ...process.env, OWNHEALTH_BROWSER_WORKERS: value },
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /OWNHEALTH_BROWSER_WORKERS must be a whole number from 1 to 4/);
+    assert.doesNotMatch(result.stdout, /Starting throwaway PostgreSQL/);
+  }
+});
+
 test('integration runner rejects invalid browser repeat counts before starting resources', () => {
   for (const value of ['', '0', '-1', '1.5', '20x', '1e2', '9007199254740992']) {
     const result = spawnSync(process.execPath, ['scripts/run-integration.mjs'], {
