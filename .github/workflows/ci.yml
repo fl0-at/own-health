@@ -94,6 +94,16 @@ jobs:
       - name: Generate Prisma Client
         run: pnpm generate
 
+      # Turbopack's build cache, from the latest run that saved one. Only this job saves
+      # it (once per commit); the browser shards restore it. The sentinel build in the
+      # verify job always starts without it.
+      - name: Next.js build cache (restored now, saved after the job)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/web/.next/cache
+          key: next-build-${{ runner.os }}-node${{ env.NODE_VERSION }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: next-build-${{ runner.os }}-node${{ env.NODE_VERSION }}-${{ hashFiles('pnpm-lock.yaml') }}-
+
       - name: Production build without any secret
         run: pnpm build
 
@@ -129,6 +139,13 @@ jobs:
 
       - name: Generate Prisma Client
         run: pnpm generate
+
+      - name: Restore the Next.js build cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/web/.next/cache
+          key: next-build-${{ runner.os }}-node${{ env.NODE_VERSION }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: next-build-${{ runner.os }}-node${{ env.NODE_VERSION }}-${{ hashFiles('pnpm-lock.yaml') }}-
 
       - name: Production build without any secret
         run: pnpm build
