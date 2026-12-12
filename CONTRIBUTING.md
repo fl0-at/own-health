@@ -34,11 +34,23 @@ pnpm test:restore           # encrypted backup and restore drill
 `pnpm check` must pass before every commit. A change is done when `pnpm verify`,
 `pnpm test:compose` and `pnpm test:restore` pass and CI's "CI result" check is green.
 
+## Branches
+
+- Name a branch after the kind of change, with a short, lowercase, hyphenated name:
+  - `fix/<name-of-fix>` for a bug fix, for example `fix/theme-panel-focus`;
+  - `feat/<name-of-feature>` for a new feature;
+  - `docs/<title>` for a change to documentation only.
+- Nothing is pushed to `main` directly. Every change is merged through a pull request with
+  a merge commit once "CI result" is green.
+- **Milestones until 1.0:** until the 1.0 release (milestone 4d of the
+  [implementation plan](docs/implementation-plan.md)), the maintainer builds each milestone
+  or checkpoint group on one branch named `milestone-<id>-<slug>` and tags its merge
+  commit `milestone-<id>`, so that every step towards 1.0 stays documented and aligned with
+  the plan. How work is organised after 1.0 is not decided yet; this file will say so when
+  it changes.
+
 ## Rules
 
-- **One branch per milestone or checkpoint group**, named `milestone-<id>-<slug>`.
-  Nothing is pushed to `main` directly; it is merged through a pull request with a merge
-  commit once "CI result" is green, and the merge commit is tagged `milestone-<id>`.
 - Follow the specification, the ADRs in [`docs/adr/`](docs/adr) and the rules in
   [`.github/copilot-instructions.md`](.github/copilot-instructions.md). Record a changed
   decision in an ADR, and keep [`docs/STATUS.md`](docs/STATUS.md) accurate: nothing is

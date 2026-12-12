@@ -26,6 +26,10 @@ Preparation for making the repository public. No product behaviour changes.
   the threat model's residual risks, response times for a one-person project) and
   [`CONTRIBUTING.md`](../CONTRIBUTING.md) (issues welcome, pull requests after discussion,
   the same checks for AI-assisted contributions), both linked from the README.
+- **Branch names:** `fix/<name-of-fix>`, `feat/<name-of-feature>` and `docs/<title>`, in
+  `CONTRIBUTING.md` and the agent instructions. `milestone-<id>-<slug>` branches with a
+  `milestone-<id>` tag on the merge commit apply to milestones until the 1.0 release
+  (milestone 4d); the workflow after 1.0 is undecided.
 - **AI note:** the README and this file state that the project is developed with heavy AI
   assistance and that the product contains no AI features.
 - **Third-party notices:** the Phosphor entry points to the design system and ADR 0023
