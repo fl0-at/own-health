@@ -44,22 +44,19 @@ export function parseShard(value) {
   return { current, total };
 }
 
-/**
- * Test identifiers ("file › describe › title") from the JSON report of
- * `playwright test --list --reporter=json`, in report order.
- */
-export function listedTests(report) {
+/** Every spec of a Playwright JSON report with its identifier ("file › describe › title"). */
+function specsOf(report) {
   if (report.errors?.length) {
-    throw new Error(`Listing the browser tests failed: ${report.errors[0].message}`);
+    throw new Error(`The browser test report has errors: ${report.errors[0].message}`);
   }
-  const ids = [];
+  const specs = [];
   const visit = (suite, titles) => {
     for (const spec of suite.specs ?? []) {
       const path = [spec.file, ...titles, spec.title];
       if (path.some((part) => part.includes(SEPARATOR.trim()))) {
         throw new Error(`A browser test title contains "›": ${path.join(' / ')}`);
       }
-      ids.push(path.join(SEPARATOR));
+      specs.push({ id: path.join(SEPARATOR), spec });
     }
     for (const child of suite.suites ?? []) {
       visit(child, [...titles, child.title]);
@@ -68,6 +65,15 @@ export function listedTests(report) {
   for (const file of report.suites ?? []) {
     visit(file, []);
   }
+  return specs;
+}
+
+/**
+ * Test identifiers from the JSON report of `playwright test --list --reporter=json`, in
+ * report order.
+ */
+export function listedTests(report) {
+  const ids = specsOf(report).map(({ id }) => id);
   if (new Set(ids).size !== ids.length) {
     throw new Error('Two browser tests have the same file and title path.');
   }
@@ -98,4 +104,61 @@ export function planShards(ids, total) {
 /** The --test-list file for one shard. */
 export function testListFile(tests) {
   return `${tests.join('\n')}\n`;
+}
+
+/**
+ * Checks the shards of one CI run against each other and against their merged JSON
+ * report: every shard listed the same tests, each test was assigned to exactly one shard,
+ * and each ran exactly once and passed or was skipped by the test itself. Returns
+ * counts; throws on the first problem.
+ */
+export function checkShardResults(manifests, mergedReport) {
+  const total = manifests.length;
+  if (total === 0) {
+    throw new Error('No browser shard manifests found.');
+  }
+  const shards = manifests.map((manifest) => parseShard(manifest.shard));
+  if (shards.some((shard) => shard.total !== total)) {
+    throw new Error(`Expected ${shards[0].total} shard manifests, found ${total}.`);
+  }
+  if (new Set(shards.map((shard) => shard.current)).size !== total) {
+    throw new Error('Two manifests are for the same shard.');
+  }
+  const tests = [...manifests[0].tests].sort();
+  for (const manifest of manifests) {
+    const listed = [...manifest.tests].sort();
+    if (listed.length !== tests.length || listed.some((id, index) => id !== tests[index])) {
+      throw new Error(`Shard ${manifest.shard} listed different browser tests.`);
+    }
+  }
+  const assigned = manifests.flatMap((manifest) => manifest.assigned);
+  const unique = new Set(assigned);
+  if (unique.size !== assigned.length) {
+    throw new Error('A browser test was assigned to more than one shard.');
+  }
+  const unassigned = tests.filter((id) => !unique.has(id));
+  if (unassigned.length > 0 || unique.size !== tests.length) {
+    throw new Error(`Browser tests in no shard: ${unassigned.join('; ') || 'unknown tests'}`);
+  }
+
+  const ran = new Map();
+  for (const { id, spec } of specsOf(mergedReport)) {
+    const results = spec.tests.flatMap((test) => test.results.map(() => test.status));
+    ran.set(id, [...(ran.get(id) ?? []), ...results]);
+  }
+  const counts = { tests: tests.length, shards: total, passed: 0, skipped: 0 };
+  for (const id of tests) {
+    const statuses = ran.get(id) ?? [];
+    if (statuses.length !== 1) {
+      throw new Error(`Browser test ran ${statuses.length} times, not once: ${id}`);
+    }
+    if (statuses[0] === 'expected') counts.passed += 1;
+    else if (statuses[0] === 'skipped') counts.skipped += 1;
+    else throw new Error(`Browser test did not pass (${statuses[0]}): ${id}`);
+  }
+  const extra = [...ran.keys()].filter((id) => !unique.has(id));
+  if (extra.length > 0) {
+    throw new Error(`Browser tests ran outside the shard plan: ${extra.join('; ')}`);
+  }
+  return counts;
 }

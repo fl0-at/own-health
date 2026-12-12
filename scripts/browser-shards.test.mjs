@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
+  checkShardResults,
   estimatedSeconds,
   listedTests,
   parseShard,
@@ -120,5 +121,92 @@ test('the planned shards of the real browser suite cover every test once', () =>
   );
   for (const total of [2, 3, 4]) {
     assertPartition(ids, planShards(ids, total));
+  }
+});
+
+/** A merged JSON report in which each listed test ran once with the given status. */
+function mergedReport(runs) {
+  return {
+    errors: [],
+    suites: [
+      {
+        title: 'a.spec.ts',
+        file: 'a.spec.ts',
+        specs: runs.map(([title, status, times = 1]) => ({
+          title,
+          file: 'a.spec.ts',
+          tests: [{ status, results: Array.from({ length: times }, () => ({})) }],
+        })),
+      },
+    ],
+  };
+}
+
+test('the CI result check accepts shards that ran every test once', () => {
+  const tests = ['a.spec.ts › one', 'a.spec.ts › two', 'a.spec.ts › three'];
+  const manifests = [
+    { shard: '1/2', tests, assigned: [tests[0], tests[2]] },
+    { shard: '2/2', tests: [...tests].reverse(), assigned: [tests[1]] },
+  ];
+  const report = mergedReport([
+    ['one', 'expected'],
+    ['two', 'skipped'],
+    ['three', 'expected'],
+  ]);
+  assert.deepEqual(checkShardResults(manifests, report), {
+    tests: 3,
+    shards: 2,
+    passed: 2,
+    skipped: 1,
+  });
+});
+
+test('the CI result check rejects missing, repeated, failed or unplanned tests', () => {
+  const tests = ['a.spec.ts › one', 'a.spec.ts › two'];
+  const good = () => [
+    { shard: '1/2', tests, assigned: [tests[0]] },
+    { shard: '2/2', tests, assigned: [tests[1]] },
+  ];
+  const passed = mergedReport([
+    ['one', 'expected'],
+    ['two', 'expected'],
+  ]);
+  const cases = [
+    [[], passed, /No browser shard manifests/],
+    [good().slice(0, 1), passed, /Expected 2 shard manifests, found 1/],
+    [[good()[0], { ...good()[0] }], passed, /same shard/],
+    [[good()[0], { ...good()[1], tests: [tests[0]] }], passed, /listed different/],
+    [[good()[0], { ...good()[1], assigned: tests }], passed, /more than one shard/],
+    [[good()[0], { ...good()[1], assigned: [] }], passed, /in no shard: a\.spec\.ts › two/],
+    [good(), mergedReport([['one', 'expected']]), /ran 0 times, not once: a\.spec\.ts › two/],
+    [
+      good(),
+      mergedReport([
+        ['one', 'expected'],
+        ['two', 'expected', 2],
+      ]),
+      /ran 2 times/,
+    ],
+    [
+      good(),
+      mergedReport([
+        ['one', 'expected'],
+        ['two', 'unexpected'],
+      ]),
+      /did not pass \(unexpected\)/,
+    ],
+    [
+      good(),
+      mergedReport([
+        ['one', 'expected'],
+        ['two', 'expected'],
+        ['three', 'expected'],
+      ]),
+      /outside the shard plan: a\.spec\.ts › three/,
+    ],
+    [good(), { errors: [{ message: 'merge failed' }], suites: [] }, /merge failed/],
+  ];
+  for (const [manifests, report, error] of cases) {
+    assert.throws(() => checkShardResults(manifests, report), error);
   }
 });
