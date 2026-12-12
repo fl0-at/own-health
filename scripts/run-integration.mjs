@@ -17,7 +17,8 @@
 // OWNHEALTH_INTEGRATION_PART=database runs steps 1-4 and 6, and
 // OWNHEALTH_INTEGRATION_PART=browser runs steps 1, 2, 5 and 6. Unset, every suite
 // runs; `pnpm verify` refuses the variable. OWNHEALTH_BROWSER_SHARD=2/4 runs the second of
-// four browser shards of about equal duration (scripts/browser-shards.mjs).
+// four browser shards of about equal duration (scripts/browser-shards.mjs); it cannot be
+// combined with the database part or with OWNHEALTH_BROWSER_REPEAT.
 //
 // Requires Docker and a prior `pnpm generate && pnpm build`; it refuses to run
 // against a production build that is older than the sources it was built from.
@@ -34,6 +35,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { listedTests, parseShard, planShards, testListFile } from './browser-shards.mjs';
+import { INTEGRATION_PARTS } from './integration-parts.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const webDir = path.join(root, 'apps', 'web');
@@ -326,12 +328,6 @@ for (const signal of Object.keys(SIGNAL_EXIT_CODES)) {
   });
 }
 
-const PARTS = ['database', 'browser'];
-
-/**
- * Chromium against the production build behind a local TLS forwarder, on the
- * already migrated database. Returns whether every browser test passed.
- */
 /**
  * Lists every browser test, plans the shards (scripts/browser-shards.mjs) and writes
  * this shard's --test-list file and a manifest for the CI result job's completeness check.
@@ -368,6 +364,10 @@ function planBrowserShard(shard, playwright, browserEnv) {
   return listFile;
 }
 
+/**
+ * Chromium against the production build behind a local TLS forwarder, on the
+ * already migrated database. Returns whether every browser test passed.
+ */
 async function browserSuite(testEnv, composeEnv, browserArgs, shard) {
   const appPort = await freePort();
   const tlsPort = await freePort();
@@ -400,14 +400,23 @@ async function browserSuite(testEnv, composeEnv, browserArgs, shard) {
 async function main() {
   const browserArgs = [];
   const part = process.env.OWNHEALTH_INTEGRATION_PART;
-  if (part !== undefined && !PARTS.includes(part)) {
-    throw new Error(`OWNHEALTH_INTEGRATION_PART must be one of: ${PARTS.join(', ')}.`);
+  if (part !== undefined && !INTEGRATION_PARTS.includes(part)) {
+    throw new Error(`OWNHEALTH_INTEGRATION_PART must be one of: ${INTEGRATION_PARTS.join(', ')}.`);
   }
   const runDatabaseSuites = part !== 'browser';
   const runBrowserSuite = part !== 'database';
   const shard = Object.hasOwn(process.env, 'OWNHEALTH_BROWSER_SHARD')
     ? parseShard(process.env.OWNHEALTH_BROWSER_SHARD)
     : null;
+  if (shard && part === 'database') {
+    throw new Error(
+      'OWNHEALTH_BROWSER_SHARD needs the browser part: the database part runs no browser tests.',
+    );
+  }
+  if (shard && Object.hasOwn(process.env, 'OWNHEALTH_BROWSER_REPEAT')) {
+    // A shard's manifest lists each test once; repeated runs would fail the completeness check.
+    throw new Error('OWNHEALTH_BROWSER_SHARD and OWNHEALTH_BROWSER_REPEAT cannot be combined.');
+  }
   for (const variable of [
     'OWNHEALTH_BROWSER_GREP',
     'OWNHEALTH_BROWSER_REPEAT',

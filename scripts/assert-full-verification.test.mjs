@@ -55,6 +55,21 @@ test('integration runner rejects an invalid browser shard before starting resour
   }
 });
 
+test('integration runner rejects a browser shard with the database part or repeats', () => {
+  for (const [variables, message] of [
+    [{ OWNHEALTH_INTEGRATION_PART: 'database' }, /OWNHEALTH_BROWSER_SHARD needs the browser part/],
+    [{ OWNHEALTH_BROWSER_REPEAT: '3' }, /cannot be combined/],
+  ]) {
+    const result = spawnSync(process.execPath, ['scripts/run-integration.mjs'], {
+      env: { ...process.env, OWNHEALTH_BROWSER_SHARD: '1/4', ...variables },
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, message);
+    assert.doesNotMatch(result.stdout, /Starting throwaway PostgreSQL/);
+  }
+});
+
 test('integration runner rejects invalid browser repeat counts before starting resources', () => {
   for (const value of ['', '0', '-1', '1.5', '20x', '1e2', '9007199254740992']) {
     const result = spawnSync(process.execPath, ['scripts/run-integration.mjs'], {

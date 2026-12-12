@@ -95,8 +95,9 @@ jobs:
         run: pnpm generate
 
       # Turbopack's build cache, from the latest run that saved one. Only this job saves
-      # it (once per commit); the browser shards restore it. The sentinel build in the
-      # verify job always starts without it.
+      # it (once per commit). The browser shards start while it is still running, so they
+      # restore the latest cache an earlier run saved. The sentinel build in the verify
+      # job always starts without it.
       - name: Next.js build cache (restored now, saved after the job)
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
