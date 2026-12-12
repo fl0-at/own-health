@@ -6,10 +6,12 @@
 # Nothing here needs a secret: the build runs without DATABASE_URL or any
 # other credential, and no .env file is part of the build context.
 
-ARG NODE_IMAGE=node:24.22.3-trixie-slim@sha256:4d00acb4bcc42c454c4eb801526f7ad7f772ea3bd4fd168c5cc2e384abcbb9d4
+# Base images are written out in each FROM line, not taken from an ARG, so that
+# Dependabot can update them (it does not resolve ARG defaults). Both stages use the
+# same image; ci.yml NODE_VERSION must match its Node.js version.
 
 # ---------------------------------------------------------------------------
-FROM ${NODE_IMAGE} AS base
+FROM node:24.22.3-trixie-slim@sha256:4d00acb4bcc42c454c4eb801526f7ad7f772ea3bd4fd168c5cc2e384abcbb9d4 AS base
 ENV NEXT_TELEMETRY_DISABLED=1 \
     CHECKPOINT_DISABLE=1 \
     CI=1
@@ -58,7 +60,7 @@ USER node
 ENTRYPOINT ["sh", "/repo/infra/docker/tools-entrypoint.sh"]
 
 # ---------------------------------------------------------------------------
-FROM ${NODE_IMAGE} AS web
+FROM node:24.22.3-trixie-slim@sha256:4d00acb4bcc42c454c4eb801526f7ad7f772ea3bd4fd168c5cc2e384abcbb9d4 AS web
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     HOSTNAME=0.0.0.0 \
