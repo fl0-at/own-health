@@ -31,7 +31,7 @@ versions live in the `catalog` of `pnpm-workspace.yaml`.
 
 | Component         | Version                          | Why this one                                                                        |
 | ----------------- | -------------------------------- | ----------------------------------------------------------------------------------- |
-| Node.js (target)  | 24 LTS (image `24.22.3`)         | Newest LTS line Prisma ORM 7 documents as supported (`^20.19`, `^22.12`, `^24.0`)   |
+| Node.js (target)  | 24 LTS (image `24.23.0`)         | Newest LTS line Prisma ORM 7 documents as supported (`^20.19`, `^22.12`, `^24.0`)   |
 | pnpm              | 12.23.0                          | Current stable                                                                      |
 | TypeScript        | 6.0.3                            | `typescript-eslint` 8 supports `<6.1.0`; TypeScript 7 is not supported by it yet    |
 | Next.js / React   | 16.4.6 / 19.3.1                  | Current stable                                                                      |

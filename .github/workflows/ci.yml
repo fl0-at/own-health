@@ -16,7 +16,7 @@ env:
   NEXT_TELEMETRY_DISABLED: '1'
   CHECKPOINT_DISABLE: '1'
   # Target runtime: the newest Node.js LTS line that Prisma ORM 7 supports.
-  NODE_VERSION: '24.22.3'
+  NODE_VERSION: '24.23.0'
   PNPM_VERSION: '12.23.0'
 
 # The jobs run in parallel; "CI result" passes only if all of them passed. The
