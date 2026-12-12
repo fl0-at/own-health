@@ -1,0 +1,81 @@
+# Dependabot version updates. How to review the pull requests it opens:
+# docs/dependency-updates.md.
+#
+# Ecosystems: npm (the pnpm workspace), GitHub Actions, Dockerfiles and Compose files.
+# Minor and patch updates are grouped into one pull request per ecosystem; a major update
+# matches no group and gets its own pull request. Security updates are not grouped and
+# ignore the cooldown.
+version: 2
+
+updates:
+  # The pnpm workspace is handled from the root: pnpm-lock.yaml and the catalog in
+  # pnpm-workspace.yaml cover every package under apps/ and packages/.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    # Must stay at least as long as pnpm's minimumReleaseAge (4320 minutes, three days,
+    # in pnpm-workspace.yaml), or `pnpm install --frozen-lockfile` rejects the update.
+    cooldown:
+      default-days: 7
+    labels:
+      - dependencies
+    groups:
+      npm-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  # Actions in .github/workflows are pinned to commit SHAs; Dependabot updates the SHA and
+  # the release comment next to it.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    labels:
+      - dependencies
+    groups:
+      github-actions-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  # Base images of infra/docker/*Dockerfile, pinned by tag and digest. Dependabot reads
+  # only literal FROM lines, not ARG defaults, and only the directory given here.
+  - package-ecosystem: docker
+    directory: /infra/docker
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    labels:
+      - dependencies
+    groups:
+      docker-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  # Images in infra/compose*.yaml. The ownhealth-* images are built locally from the
+  # Dockerfiles above and exist in no registry.
+  - package-ecosystem: docker-compose
+    directory: /infra
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    labels:
+      - dependencies
+    ignore:
+      - dependency-name: ownhealth-*
+    groups:
+      docker-compose-minor-and-patch:
+        update-types:
+          - minor
+          - patch
