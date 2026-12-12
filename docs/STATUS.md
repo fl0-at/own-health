@@ -1,6 +1,6 @@
 # Status
 
-Last updated: public readiness, branch `public-readiness` (2026-12-12).
+Last updated: public readiness, PR #21 (2026-12-12).
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
@@ -12,7 +12,7 @@ AI features. An MCP server may be added in the future; that is undecided.
 
 ## Implemented
 
-### Public readiness (branch `public-readiness`, 2026-12-12)
+### Public readiness (PR #21, 2026-12-12)
 
 Preparation for making the repository public. No product behaviour changes.
 
@@ -46,10 +46,22 @@ Preparation for making the repository public. No product behaviour changes.
   in `pnpm-workspace.yaml`: `@prisma/config` 7.10.1 pins 3.20.0 exactly, and no stable
   Prisma 7 release after 7.10.1 exists (Prisma 8 is excluded, ADR 0001). Remove the
   override when Prisma is upgraded past it. `pnpm audit` now reports no known
-  vulnerabilities. Verified on 2026-12-12 with `pnpm verify` (Windows host): unit tests,
-  build, bundle check (sign-in 150.8 KiB, signed-in pages up to 276.2 KiB gzip),
-  migrations with the seeded upgrade and no drift, bootstrap 18, database 67, HTTP 122,
-  browser 121 passed and 11 screenshot-only tests skipped.
+  vulnerabilities. An automated audit is tracked in
+  [#22](https://github.com/fl0-at/own-health/issues/22).
+- **Verification** (2026-12-12, Windows host):
+  - `pnpm check` passed before every commit.
+  - `pnpm verify` on `19590ca`: unit tests, build, bundle check (sign-in 150.8 KiB,
+    signed-in pages up to 276.2 KiB gzip), migrations with the seeded upgrade and no drift,
+    bootstrap 18, database 67, HTTP 122, browser 121 passed and 11 screenshot-only tests
+    skipped. The review fixes after it change only documentation, the Dockerfile's tools
+    stage and the Compose smoke test, which the two runs below cover.
+  - `pnpm test:compose` with the review fixes: 56 of 56 checks passed, including the
+    `LICENSE` and notices checks for both images (54 before they were added).
+  - `pnpm test:restore` with the review fixes: passed.
+  - Secret scans over all refs on `19590ca`: gitleaks found no leaks in 152 commits with
+    content; trufflehog found 0 verified secrets and 105 unverified hits, all deliberate
+    fixtures (the CI bundle-leak sentinel on `db.invalid`, test URLs on `db` and
+    `health.example.test`). `.env` has never been committed.
 
 ### CI performance (PR #18, 2026-12-12)
 
