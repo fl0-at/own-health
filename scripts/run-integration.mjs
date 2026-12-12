@@ -430,15 +430,6 @@ async function main() {
     }
     browserArgs.push('--repeat-each', repeat);
   }
-  if (Object.hasOwn(process.env, 'OWNHEALTH_BROWSER_WORKERS')) {
-    // More workers share one server and database; every test has its own account and
-    // client address, so they do not interfere. The tests run unchanged.
-    const workers = process.env.OWNHEALTH_BROWSER_WORKERS;
-    if (!/^[1-4]$/.test(workers)) {
-      throw new Error('OWNHEALTH_BROWSER_WORKERS must be a whole number from 1 to 4.');
-    }
-    browserArgs.push('--workers', workers);
-  }
   assertCurrentProductionBuild();
   const port = await freePort();
   const passwords = { superuser: secret(), migrator: secret(), app: secret(), backup: secret() };

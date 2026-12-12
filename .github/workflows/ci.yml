@@ -112,8 +112,8 @@ jobs:
           OWNHEALTH_INTEGRATION_PART: database
         run: pnpm test:integration
 
-  # Shards of about equal duration (scripts/browser-shards.mjs), two Playwright workers
-  # each; the CI result job checks that together they ran every browser test exactly once.
+  # Shards of about equal duration (scripts/browser-shards.mjs); the CI result job
+  # checks that together they ran every browser test exactly once.
   browser:
     name: Browser tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-24.04
@@ -121,7 +121,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -157,7 +157,6 @@ jobs:
         env:
           OWNHEALTH_INTEGRATION_PART: browser
           OWNHEALTH_BROWSER_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-          OWNHEALTH_BROWSER_WORKERS: '2'
         run: pnpm test:integration
 
       - name: Upload the shard's report and test list
