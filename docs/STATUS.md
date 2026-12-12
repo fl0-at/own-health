@@ -26,6 +26,12 @@ Preparation for making the repository public. No product behaviour changes.
   the same checks for AI-assisted contributions), both linked from the README.
 - **AI note:** the README and this file state that the project is developed with heavy AI
   assistance and that the product contains no AI features.
+- **Third-party notices:** the Phosphor entry points to the design system and ADR 0023
+  instead of the deleted `ui-rework.md`. A new section says which npm dependencies are
+  compiled into the client and server (React, Next.js, use-intl with intl-messageformat;
+  d3 and visx are only in the Prisma CLI, not in the client bundle), where their licences
+  are, and which further notices a published container image would need (`sharp`/libvips,
+  `elkjs`, the Debian base image).
 
 ### CI performance (PR #18, 2026-12-12)
 

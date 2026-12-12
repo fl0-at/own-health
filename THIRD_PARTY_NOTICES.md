@@ -1,8 +1,25 @@
 # Third-party notices
 
-OwnHealth bundles the following third-party material in what it serves to browsers or ships
-in the container image. Each entry names the material, its licence and where it is used.
-Update this file whenever such material is added, upgraded or removed.
+OwnHealth itself is licensed under the MIT License ([`LICENSE`](LICENSE)). This file lists
+the third-party material it copies into its own source or serves as a separate asset: the
+UI font and the icon path data below. Each entry names the material, its licence and where
+it is used. Update this file whenever such material is added, upgraded or removed.
+
+## Dependencies compiled into the application
+
+The JavaScript the web app serves to browsers, and the server in the container image, are
+also built from npm dependencies, chiefly React, React DOM and Next.js (MIT) and use-intl
+with intl-messageformat and other FormatJS packages (MIT, BSD-3-Clause). They are not
+copied into this repository: they are installed at build time from the lockfile, each with
+its own licence file, and `pnpm licenses list --prod` lists them. The production tree is
+under permissive licences, apart from the two packages named below. The project publishes
+no built bundles or container images; whoever distributes a build should include the
+notices of these dependencies with it.
+
+If container images are ever published, their notices must also cover `sharp` and the
+libvips binary it loads (Apache-2.0 and LGPL-3.0-or-later; a Next.js dependency), `elkjs`
+(EPL-2.0; part of the Prisma CLI in the tools image) and the Debian packages of the base
+image ([ADR 0024](docs/adr/0024-project-licence.md)).
 
 ## Source Sans 3 (UI font)
 
@@ -124,7 +141,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 | Licence          | MIT License (`MIT`), full text below                                                                                                                                                 |
 | Package          | [`@phosphor-icons/core`](https://github.com/phosphor-icons/core) 2.1.1, a development dependency of the generator only; it is not shipped                                            |
 | Files shipped    | The path data, copied unmodified into one module per icon under `packages/icons/src/generated/` and rendered as inline SVG in the HTML and JavaScript the web app serves same-origin |
-| Where it is used | `apps/web/src/components/ui/icon.tsx`; see `docs/ui-rework.md`, “Icons”                                                                                                              |
+| Where it is used | `apps/web/src/components/ui/icon.tsx`; see `docs/design-system.md`, “Icons”, and ADR 0023                                                                                            |
 
 The licence text below is copied verbatim from the package's `LICENSE` file.
 
