@@ -1,6 +1,6 @@
 # Status
 
-Last updated: public readiness, PR #21 (2026-12-12).
+Last updated: Dependabot, PR #23 (2026-12-13).
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
@@ -11,6 +11,37 @@ review; the entries below record what was checked and how. The product itself co
 AI features. An MCP server may be added in the future; that is undecided.
 
 ## Implemented
+
+### Dependabot (PR #23, 2026-12-13)
+
+- **Configuration:** [`.github/dependabot.yml`](../.github/dependabot.yml) checks npm (the
+  pnpm workspace, from the root), GitHub Actions, the Dockerfiles in `infra/docker` and the
+  Compose files in `infra` weekly, with at most five open pull requests per ecosystem, the
+  label `dependencies`, and a cooldown of seven days, which is longer than pnpm's
+  `minimumReleaseAge` of three days.
+- **Groups:** packages released together share one pull request, majors included
+  (`prisma` and `@prisma/*`, `next` and `@next/*`, React, `use-intl` and
+  `@formatjs/*`). Other minor and patch updates are grouped per ecosystem; other majors get
+  one pull request each.
+- **Exclusions:** ADR 0001's version exclusions are `ignore` rules: Prisma 8, TypeScript
+  6.1 and later (`typescript-eslint` 8 supports `<6.1.0`), Node.js 25 and later,
+  PostgreSQL 19 and later. The locally built `ownhealth-*` images are ignored too.
+- **Catalog sync test:** `scripts/check-catalog-sync.test.mjs` (in `pnpm test:unit`)
+  fails if the lockfile holds any `@formatjs/icu-messageformat-parser` other than the
+  catalog's version, which `intl-messageformat` uses, or if `next` and
+  `@next/eslint-plugin-next` differ.
+- **Literal base images:** Dependabot does not resolve `ARG` defaults, so
+  `infra/docker/Dockerfile` names the Node.js image in one `node-runtime` stage that
+  `base` and `web` start from, and `caddy.Dockerfile` names Caddy in its `FROM` line.
+  Nothing passed those build arguments, so the images built are unchanged.
+- **CI on Dependabot pull requests:** the workflow runs on `pull_request` and reads no
+  secret (the build uses literal sentinel values), so Dependabot's read-only token is
+  enough. CI passed on the first version of PR #23.
+- **Review:** [`dependency-updates.md`](dependency-updates.md): "CI result" green with the
+  full browser suite, one merge at a time, changelog and full verification for majors,
+  versions repeated outside Dependabot's files (Node.js, PostgreSQL, Caddy, pnpm), and
+  release-age failures, including a temporary exact-version exception for urgent security
+  fixes.
 
 ### Public readiness (PR #21, 2026-12-12)
 
@@ -1389,6 +1420,8 @@ New coverage and results:
 | Linux and macOS hosts                             | Only Docker Desktop on Windows was used.                                                                                                                                 |
 | Argon2id cost on the deployment host              | Parameters are fixed; no benchmark was run.                                                                                                                              |
 | Concurrent runs of `admin create-user`            | The single-account check is not atomic.                                                                                                                                  |
+| Dependabot pull requests                          | Not on `main` yet, so Dependabot has not run: finding every Dockerfile and Compose file, and CI on its pull requests, are unconfirmed.                                   |
+| Dependabot's pnpm and Docker version rules        | Unconfirmed: that Dependabot runs pnpm 12.23.0 and honours `allowBuilds` and `minimumReleaseAge`, and that `ignore` versions apply to tags like `24.22.3-trixie-slim`.   |
 
 ## Planned
 

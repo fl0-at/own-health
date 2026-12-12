@@ -1,0 +1,114 @@
+# Dependabot version updates. How to review the pull requests it opens:
+# docs/dependency-updates.md.
+#
+# Ecosystems: npm (the pnpm workspace), GitHub Actions, Dockerfiles and Compose files.
+# Packages released together share one pull request. Other minor and patch updates are
+# grouped into one pull request per ecosystem; any other major update gets its own. A
+# dependency goes into the first group it matches. Security updates are not grouped and
+# skip the cooldown.
+#
+# The ignore rules are the version exclusions of ADR 0001: change both together.
+version: 2
+
+updates:
+  # The pnpm workspace is handled from the root: pnpm-lock.yaml and the catalog in
+  # pnpm-workspace.yaml cover every package under apps/ and packages/.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    # Must stay at least as long as pnpm's minimumReleaseAge (4320 minutes, three days,
+    # in pnpm-workspace.yaml), or `pnpm install --frozen-lockfile` rejects the update.
+    cooldown:
+      default-days: 7
+    labels:
+      - dependencies
+    ignore:
+      # Prisma 8 is excluded (ADR 0001, ADR 0002).
+      - dependency-name: prisma
+        update-types: [version-update:semver-major]
+      - dependency-name: '@prisma/*'
+        update-types: [version-update:semver-major]
+      # typescript-eslint 8 supports TypeScript <6.1.0 only. 6.1 is a minor update, so
+      # ignoring majors would not be enough.
+      - dependency-name: typescript
+        versions: ['>=6.1.0']
+    groups:
+      # Released together; updated one by one, they fail CI or drift apart.
+      prisma:
+        patterns: [prisma, '@prisma/*']
+      next:
+        patterns: [next, '@next/*']
+      react:
+        patterns: [react, react-dom, '@types/react', '@types/react-dom']
+      # The parser must stay at the version intl-messageformat (via use-intl) uses;
+      # scripts/check-catalog-sync.test.mjs enforces it.
+      intl:
+        patterns: [use-intl, '@formatjs/*']
+      npm-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  # Actions in .github/workflows are pinned to commit SHAs; Dependabot updates the SHA and
+  # the release comment next to it.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    labels:
+      - dependencies
+    groups:
+      github-actions-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  # Base images of infra/docker/*Dockerfile, pinned by tag and digest. Dependabot reads
+  # only literal FROM lines, not ARG defaults, and only the directory given here.
+  - package-ecosystem: docker
+    directory: /infra/docker
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    labels:
+      - dependencies
+    ignore:
+      # Node.js 24 LTS and PostgreSQL 18 (ADR 0001). >=25 also skips odd, non-LTS lines.
+      - dependency-name: node
+        versions: ['>=25']
+      - dependency-name: postgres
+        versions: ['>=19']
+    groups:
+      docker-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  # Images in infra/compose*.yaml. The ownhealth-* images are built locally from the
+  # Dockerfiles above and exist in no registry.
+  - package-ecosystem: docker-compose
+    directory: /infra
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    labels:
+      - dependencies
+    ignore:
+      - dependency-name: ownhealth-*
+      # PostgreSQL 18 (ADR 0001), as in the Dockerfiles.
+      - dependency-name: postgres
+        versions: ['>=19']
+    groups:
+      docker-compose-minor-and-patch:
+        update-types:
+          - minor
+          - patch
