@@ -46,22 +46,36 @@ Measured on GitHub-hosted `ubuntu-24.04` runners (2 vCPUs; speed varies by up to
 between runs). "Time to result" runs from the first job's start to the last job's end;
 billed minutes round each job up to the minute.
 
-|                                                                      | Runs                                  | Time to result (min / median / max) | Billed minutes per run (min / median / max) |
-| -------------------------------------------------------------------- | ------------------------------------- | ----------------------------------- | ------------------------------------------- |
-| Before: one verify job + deployment                                  | 13 (2026-12-08 to 12-12, PR and main) | 23.0 / 27.6 / 34.1 min              | 28 / 34 / 40                                |
-| Parallel jobs, one browser job (`010a5ec`)                           | 1                                     | 20.8 min                            | 33                                          |
-| Four shards + build cache (`066afd1`, `c7345ad`, `b1ee778`; same CI) | 6 (5 passed)                          | 7.7 / 9.4 / 10.3 min                | 41 / 46 / 48                                |
-| Two shards × two workers (`4914b7f`, reverted)                       | 1 (failed)                            | 12.2 min                            | 36                                          |
+|                                                                                 | Runs                                  | Time to result (min / median / max) | Billed minutes per run (min / median / max) |
+| ------------------------------------------------------------------------------- | ------------------------------------- | ----------------------------------- | ------------------------------------------- |
+| Before: one verify job + deployment                                             | 13 (2026-12-08 to 12-12, PR and main) | 23.0 / 27.6 / 34.1 min              | 28 / 34 / 40                                |
+| Parallel jobs, one browser job (`010a5ec`)                                      | 1                                     | 20.8 min                            | 33                                          |
+| Four shards + build cache (`066afd1`, `c7345ad`, `b1ee778`, `01a7116`; same CI) | 7 (6 passed)                          | 7.7 / 9.3 / 10.3 min                | 41 / 46 / 48                                |
+| Two shards × two workers (`4914b7f`, reverted)                                  | 1 (failed)                            | 12.2 min                            | 36                                          |
 
-Five of the six runs of the final setup passed, with 121 browser tests passed and 11
-screenshot-only tests skipped, each exactly once; shards took 6.9–9.8 min. The sixth
-(run 48981818908) failed in the known intermittent forced-colours focus check at phone
-width (the Tracker select was not focused after Shift+Tab, Tab, in the
-"history with every tracker archived" state), recorded above since 2d.7 from serial runs.
-Sharding does not change the test or its single worker; the intermittent remains open.
+The counts run through the run on `01a7116` (48982887369); later runs on this PR are not
+included. Six of the seven runs of the final setup passed, with 121 browser tests passed
+and 11 screenshot-only tests skipped, each exactly once; shards took 6.9–9.8 min. The run
+on `b1ee778` (48981818908) failed in the known intermittent forced-colours focus check at
+phone width (the Tracker select was not focused after Shift+Tab, Tab, in the
+"history with every tracker archived" state), recorded under milestone 2d below since 2d.7
+from serial runs. Sharding does not change the test or its single worker; the intermittent
+remains open and is tracked in
+[#19](https://github.com/fl0-at/own-health/issues/19).
 
-The cost is about 12 more billed minutes per run (46 instead of 34): at the last 30 days'
-pace (41 runs) about 1,900 of the 2,000 minutes GitHub Free includes per month.
+The cost is about 12 more billed minutes per run (46 instead of 34), about 490 more a
+month: at the last 30 days' pace (41 runs) about 1,890 of the 2,000 minutes GitHub Free
+includes per month, up from about 1,390. Per-job rounding adds about 4 minutes per run (on
+48982887369 the eight jobs ran 41.9 minutes and were billed 46). Once the allowance is used
+up, no job runs (including "CI result") until the month resets; there is no extra charge.
+
+Decision (2026-12-12): accept the narrow headroom and watch usage under Settings → Billing
+rather than skip jobs for documentation-only changes. None of the PRs in those 30 days was
+documentation-only, so a skip decided on the whole PR would have saved nothing while its
+detection job adds a billed minute to every run. A skip decided per push would only be
+safe if it also checked that the previous commit's CI result passed; otherwise a
+documentation-only push after a failed run would turn CI green. The limit goes away when
+the repository becomes public after the trackers milestone.
 
 ### Milestone 2e UI rework, steps 1–12 (2026-12-10 to 2026-12-11)
 
@@ -596,7 +610,7 @@ German are shipped.
   - "Add reading" wraps to two lines in the bottom navigation.
 - Known intermittent: the forced-colours focus check at phone width (the Tracker
   select was not focused after Shift+Tab, Tab). It was seen once in 2d.7 and passed on
-  rerun. The German weight test race (a late wait after a reload) was fixed in the
+  rerun; tracked in [#19](https://github.com/fl0-at/own-health/issues/19). The German weight test race (a late wait after a reload) was fixed in the
   PR #5 follow-up below.
 - Verification for 2d.8 (2026-12-08, Windows, Docker Desktop; run one after another
   with `OWNHEALTH_BROWSER_GREP`, `OWNHEALTH_BROWSER_REPEAT` and `OWNHEALTH_SCREENSHOTS`
