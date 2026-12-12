@@ -1,12 +1,62 @@
 # Status
 
-Last updated: milestone 2e UI rework, step 12 (2026-12-11).
+Last updated: CI performance, PR #18 (2026-12-12).
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
 specification do not imply that a feature exists.
 
 ## Implemented
+
+### CI performance (PR #18, 2026-12-12)
+
+Goal: faster CI without removing, skipping or loosening any check. The single verify job
+spent about 24 of its 28 minutes in the browser suite (`accessibility.spec.ts` alone
+15–22 min), with every other step queued in front of it.
+
+- **Parallel jobs:** `verify` (generate, lint, format, types, boundaries, unit tests,
+  sentinel build and bundle check; unchanged order, so the CI sync guard still applies),
+  `integration` (migrations, bootstrap, database, HTTP), four `browser` shards and
+  `deployment` (unchanged). The integration job and each shard build without any secret
+  and start their own throwaway PostgreSQL. `scripts/run-integration.mjs` selects the part
+  with `OWNHEALTH_INTEGRATION_PART` (`database` or `browser`); unset, it runs every suite.
+- **Browser shards of equal duration:** Playwright's `--shard` splits by test count in file
+  order and would put every accessibility walk into one shard. With
+  `OWNHEALTH_BROWSER_SHARD=k/n` the runner lists all tests (`playwright test --list`),
+  assigns each to one shard from estimated durations (`scripts/browser-shards.mjs`) and
+  runs shard k with `--test-list`. `pnpm verify` refuses both variables. When slow tests are
+  added, update the estimates there: a missing estimate makes shards uneven, never
+  incomplete.
+- **CI result:** one aggregate check that fails unless every job passed and the merged blob
+  reports show that every listed browser test was assigned to exactly one shard and ran
+  exactly once, passing or skipped by the test itself. Branch protection is not available
+  for this private repository on GitHub Free; "CI result" is the check to require if that
+  changes.
+- **Next.js build cache:** the integration job restores and saves `apps/web/.next/cache`
+  (key: OS, Node, lockfile, commit); the shards only restore it. Builds there take 4–8 s
+  instead of 24–32 s. The sentinel build in `verify` stays a cold build.
+- **Not adopted:** two Playwright workers per 2-vCPU runner (2 shards × 2 workers): each
+  shard was only about 1.2 times faster, CI took 12.2 min, and a 5 s visibility assertion
+  in `header-regression.spec.ts` timed out under the CPU contention (reverted; raising
+  timeouts would loosen the tests). Caching Playwright browsers (the download is about
+  8.5 s; the 19 s of apt packages would not be cached) and Docker layers for the Compose
+  smoke test (never on the critical path) were not added.
+
+Measured on GitHub-hosted `ubuntu-24.04` runners (2 vCPUs; speed varies by up to 1.5×
+between runs). "Time to result" runs from the first job's start to the last job's end;
+billed minutes round each job up to the minute.
+
+|                                                             | Runs                                  | Time to result (min / median / max) | Billed minutes per run (min / median / max) |
+| ----------------------------------------------------------- | ------------------------------------- | ----------------------------------- | ------------------------------------------- |
+| Before: one verify job + deployment                         | 13 (2026-12-08 to 12-12, PR and main) | 23.0 / 27.6 / 34.1 min              | 28 / 34 / 40                                |
+| Parallel jobs, one browser job (`010a5ec`)                  | 1                                     | 20.8 min                            | 33                                          |
+| Four shards + build cache (`066afd1`, `c7345ad`; same tree) | 5                                     | 7.7 / 9.7 / 10.3 min                | 41 / 46 / 48                                |
+| Two shards × two workers (`4914b7f`, reverted)              | 1 (failed)                            | 12.2 min                            | 36                                          |
+
+All five runs of the final setup passed: 121 browser tests passed and 11 screenshot-only
+tests skipped in every run, each test exactly once; shards took 6.9–9.8 min. The cost is
+about 12 more billed minutes per run (46 instead of 34): at the last 30 days' pace (41 runs)
+about 1,900 of the 2,000 minutes GitHub Free includes per month.
 
 ### Milestone 2e UI rework, steps 1–12 (2026-12-10 to 2026-12-11)
 
