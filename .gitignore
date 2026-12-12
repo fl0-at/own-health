@@ -32,6 +32,8 @@ coverage/
 .eslintcache
 apps/web/test-results/
 apps/web/playwright-report/
+apps/web/blob-report/
+apps/web/browser-shard/
 apps/web/screenshots/
 
 # Native mobile build output (apps/mobile is not implemented yet)

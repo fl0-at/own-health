@@ -16,21 +16,24 @@
 // CI runs the suites in separate jobs, each with its own throwaway PostgreSQL:
 // OWNHEALTH_INTEGRATION_PART=database runs steps 1-4 and 6, and
 // OWNHEALTH_INTEGRATION_PART=browser runs steps 1, 2, 5 and 6. Unset, every suite
-// runs; `pnpm verify` refuses the variable.
+// runs; `pnpm verify` refuses the variable. OWNHEALTH_BROWSER_SHARD=2/4 runs the second of
+// four browser shards of about equal duration (scripts/browser-shards.mjs).
 //
 // Requires Docker and a prior `pnpm generate && pnpm build`; it refuses to run
 // against a production build that is older than the sources it was built from.
 // SIGINT and SIGTERM tear down everything this run created (its own Compose
 // project with its containers, network and volumes, the TLS forwarder and the
 // child processes) and nothing else.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import { createServer } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { listedTests, parseShard, planShards, testListFile } from './browser-shards.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const webDir = path.join(root, 'apps', 'web');
@@ -329,7 +332,43 @@ const PARTS = ['database', 'browser'];
  * Chromium against the production build behind a local TLS forwarder, on the
  * already migrated database. Returns whether every browser test passed.
  */
-async function browserSuite(testEnv, composeEnv, browserArgs) {
+/**
+ * Lists every browser test, plans the shards (scripts/browser-shards.mjs) and writes
+ * this shard's --test-list file and a manifest for the CI result job's completeness check.
+ */
+function planBrowserShard(shard, playwright, browserEnv) {
+  const listing = spawnSync(process.execPath, [playwright, 'test', '--list', '--reporter=json'], {
+    cwd: webDir,
+    env: browserEnv,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    windowsHide: true,
+  });
+  if (listing.status !== 0) {
+    process.stderr.write(listing.stderr);
+    throw new Error('Could not list the browser tests');
+  }
+  const tests = listedTests(JSON.parse(listing.stdout));
+  const shards = planShards(tests, shard.total);
+  const assigned = shards[shard.current - 1].tests;
+  const name = `${shard.current}-of-${shard.total}`;
+  const folder = path.join(webDir, 'browser-shard');
+  mkdirSync(folder, { recursive: true });
+  const listFile = path.join(folder, `tests-${name}.txt`);
+  writeFileSync(listFile, testListFile(assigned));
+  writeFileSync(
+    path.join(folder, `manifest-${name}.json`),
+    `${JSON.stringify({ shard: `${shard.current}/${shard.total}`, tests, assigned }, null, 2)}\n`,
+  );
+  const estimates = shards.map(({ seconds }) => `${Math.round(seconds)} s`).join(', ');
+  process.stdout.write(
+    `Shard ${shard.current}/${shard.total}: ${assigned.length} of ${tests.length} tests ` +
+      `(estimated per shard: ${estimates}).\n`,
+  );
+  return listFile;
+}
+
+async function browserSuite(testEnv, composeEnv, browserArgs, shard) {
   const appPort = await freePort();
   const tlsPort = await freePort();
   const browserEnv = {
@@ -339,17 +378,22 @@ async function browserSuite(testEnv, composeEnv, browserArgs) {
     OWNHEALTH_ORIGIN: `https://localhost:${tlsPort}`,
     OWNHEALTH_BROWSER_PORT: String(appPort),
   };
-  step('Browser: Chromium against the production build behind a local TLS forwarder');
+  step(
+    `Browser: Chromium against the production build behind a local TLS forwarder${
+      shard ? ` (shard ${shard.current}/${shard.total})` : ''
+    }`,
+  );
+  const playwright = path.join(webDir, 'node_modules', '@playwright', 'test', 'cli.js');
+  const args = [playwright, 'test', ...browserArgs];
+  if (shard) {
+    args.push('--test-list', planBrowserShard(shard, playwright, browserEnv));
+  }
   created.forwarder = await startTlsForwarder(
     await localhostCertificate(composeArgs(), composeEnv),
     tlsPort,
     appPort,
   );
-  const result = await run(
-    process.execPath,
-    [path.join(webDir, 'node_modules', '@playwright', 'test', 'cli.js'), 'test', ...browserArgs],
-    { cwd: webDir, env: browserEnv },
-  );
+  const result = await run(process.execPath, args, { cwd: webDir, env: browserEnv });
   return result.code === 0;
 }
 
@@ -361,10 +405,14 @@ async function main() {
   }
   const runDatabaseSuites = part !== 'browser';
   const runBrowserSuite = part !== 'database';
+  const shard = Object.hasOwn(process.env, 'OWNHEALTH_BROWSER_SHARD')
+    ? parseShard(process.env.OWNHEALTH_BROWSER_SHARD)
+    : null;
   for (const variable of [
     'OWNHEALTH_BROWSER_GREP',
     'OWNHEALTH_BROWSER_REPEAT',
     'OWNHEALTH_INTEGRATION_PART',
+    'OWNHEALTH_BROWSER_SHARD',
   ]) {
     if (Object.hasOwn(process.env, variable)) {
       process.stderr.write(
@@ -506,7 +554,7 @@ async function main() {
       }
     }
 
-    if (runBrowserSuite && !(await browserSuite(testEnv, composeEnv, browserArgs))) {
+    if (runBrowserSuite && !(await browserSuite(testEnv, composeEnv, browserArgs, shard))) {
       failed = true;
       process.stdout.write('\nFAILED: Browser authentication and navigation\n');
     }

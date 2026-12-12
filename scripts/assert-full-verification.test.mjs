@@ -6,6 +6,7 @@ const OVERRIDES = [
   'OWNHEALTH_BROWSER_GREP',
   'OWNHEALTH_BROWSER_REPEAT',
   'OWNHEALTH_INTEGRATION_PART',
+  'OWNHEALTH_BROWSER_SHARD',
 ];
 
 for (const variable of OVERRIDES) {
@@ -38,6 +39,18 @@ test('integration runner rejects an unknown part before starting resources', () 
     });
     assert.equal(result.status, 1);
     assert.match(result.stderr, /OWNHEALTH_INTEGRATION_PART must be one of: database, browser/);
+    assert.doesNotMatch(result.stdout, /Starting throwaway PostgreSQL/);
+  }
+});
+
+test('integration runner rejects an invalid browser shard before starting resources', () => {
+  for (const value of ['', '0/4', '5/4', '1', '1/0', '2/4/6', 'a/b', ' 1/4']) {
+    const result = spawnSync(process.execPath, ['scripts/run-integration.mjs'], {
+      env: { ...process.env, OWNHEALTH_BROWSER_SHARD: value },
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /OWNHEALTH_BROWSER_SHARD must be "current\/total"/);
     assert.doesNotMatch(result.stdout, /Starting throwaway PostgreSQL/);
   }
 });

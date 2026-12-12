@@ -2,6 +2,7 @@ for (const variable of [
   'OWNHEALTH_BROWSER_GREP',
   'OWNHEALTH_BROWSER_REPEAT',
   'OWNHEALTH_INTEGRATION_PART',
+  'OWNHEALTH_BROWSER_SHARD',
 ]) {
   if (Object.hasOwn(process.env, variable)) {
     process.stderr.write(
