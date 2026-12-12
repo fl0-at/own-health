@@ -39,7 +39,13 @@ pnpm test:restore           # encrypted backup and restore drill
 - Name a branch after the kind of change, with a short, lowercase, hyphenated name:
   - `fix/<name-of-fix>` for a bug fix, for example `fix/theme-panel-focus`;
   - `feat/<name-of-feature>` for a new feature;
-  - `docs/<title>` for a change to documentation only.
+  - `docs/<title>` for a change to documentation only;
+  - `refactor/<name>` for restructuring code without changing behaviour;
+  - `test/<name>` for adding or fixing tests only;
+  - `chore/<name>` for maintenance: build, CI, dependency updates, tooling and repository
+    housekeeping, for example `chore/ci-performance`.
+- If a change fits more than one prefix, use the one for its main purpose: a bug fix with
+  its regression test is `fix/`, a dependency update for a security advisory is `chore/`.
 - Nothing is pushed to `main` directly. Every change is merged through a pull request with
   a merge commit once "CI result" is green.
 - **Milestones until 1.0:** until the 1.0 release (milestone 4d of the

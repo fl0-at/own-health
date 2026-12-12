@@ -94,7 +94,9 @@ pnpm openapi             # regenerate packages/contracts/openapi/openapi.v1.json
 ## Branches and checkpoints
 
 - Name a branch `fix/<name-of-fix>` for a bug fix, `feat/<name-of-feature>` for a new
-  feature or `docs/<title>` for a documentation-only change.
+  feature, `docs/<title>` for a documentation-only change, `refactor/<name>` for a change
+  without behaviour change, `test/<name>` for tests only, or `chore/<name>` for build, CI,
+  dependencies, tooling and housekeeping. Use the prefix of the change's main purpose.
 - Until the 1.0 release (milestone 4d of `docs/implementation-plan.md`), build each
   milestone or checkpoint group on one branch named `milestone-<id>-<slug>`. The workflow
   after 1.0 is undecided; do not anticipate it.
