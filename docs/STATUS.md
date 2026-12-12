@@ -32,6 +32,18 @@ Preparation for making the repository public. No product behaviour changes.
   d3 and visx are only in the Prisma CLI, not in the client bundle), where their licences
   are, and which further notices a published container image would need (`sharp`/libvips,
   `elkjs`, the Debian base image).
+- **Dependency audit:** `pnpm audit` reported one critical, three high and one low
+  advisory, all in development or CLI tooling. `cross-spawn` 7.0.6 → 7.1.2 (via
+  `foreground-child` in the Prisma CLI) and `minimatch` 11.0.9 → 11.0.12 (via ESLint)
+  resolve within ranges their parents already declare, so only the lockfile changed.
+  `effect` (via `@prisma/config`) needs the only override, `'@prisma/config>effect': 3.22.6`
+  in `pnpm-workspace.yaml`: `@prisma/config` 7.10.1 pins 3.20.0 exactly, and no stable
+  Prisma 7 release after 7.10.1 exists (Prisma 8 is excluded, ADR 0001). Remove the
+  override when Prisma is upgraded past it. `pnpm audit` now reports no known
+  vulnerabilities. Verified on 2026-12-12 with `pnpm verify` (Windows host): unit tests,
+  build, bundle check (sign-in 150.8 KiB, signed-in pages up to 276.2 KiB gzip),
+  migrations with the seeded upgrade and no drift, bootstrap 18, database 67, HTTP 122,
+  browser 121 passed and 11 screenshot-only tests skipped.
 
 ### CI performance (PR #18, 2026-12-12)
 

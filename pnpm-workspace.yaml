@@ -53,6 +53,15 @@ catalog:
 
 saveExact: true
 
+# Security overrides, used only when no fixed parent release exists. Remove each one as
+# soon as its parent is upgraded past it.
+overrides:
+  # GHSA-7589-6fvf-x4pw (ReDoS in Schema.TemplateLiteral, effect <= 3.22.0).
+  # @prisma/config 7.10.1 pins effect 3.20.0 exactly, and no stable Prisma 7 release
+  # after 7.10.1 exists (Prisma 8 is excluded, see ADR 0001). Same major version; Prisma
+  # uses effect only to load prisma.config.ts.
+  '@prisma/config>effect': 3.22.6
+
 # Supply-chain hygiene: never resolve a release younger than three days.
 minimumReleaseAge: 4320
 
