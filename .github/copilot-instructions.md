@@ -93,10 +93,16 @@ pnpm openapi             # regenerate packages/contracts/openapi/openapi.v1.json
 
 ## Branches and checkpoints
 
-- Use one branch per milestone or checkpoint group, named `milestone-<id>-<slug>`.
+- Name a branch `fix/<name-of-fix>` for a bug fix, `feat/<name-of-feature>` for a new
+  feature, `docs/<title>` for a documentation-only change, `refactor/<name>` for a change
+  without behaviour change, `test/<name>` for tests only, or `chore/<name>` for build, CI,
+  dependencies, tooling and housekeeping. Use the prefix of the change's main purpose.
+- Until the 1.0 release (milestone 4d of `docs/implementation-plan.md`), build each
+  milestone or checkpoint group on one branch named `milestone-<id>-<slug>`. The workflow
+  after 1.0 is undecided; do not anticipate it.
 - Never push to main. Merge through a pull request with a merge commit only after
-  the "CI result" check is green. Delete the branch afterwards, then tag the merge commit
-  `milestone-<id>`.
+  the "CI result" check is green. Delete the branch afterwards; for a milestone branch,
+  tag the merge commit `milestone-<id>`.
 - Run `pnpm check` before every push. Before declaring a checkpoint done, unset
   `OWNHEALTH_BROWSER_GREP` and run `pnpm verify`, `pnpm test:compose` and
   `pnpm test:restore` one after another.

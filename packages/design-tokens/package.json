@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "Platform-neutral OwnHealth design tokens (colour themes, spacing, radii, type, elevation, motion). The web app consumes them as CSS variables; React Native can consume the same values as numbers.",
+  "license": "MIT",
   "type": "module",
   "sideEffects": [
     "*.css"

@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "Platform-neutral OwnHealth message catalogues (ICU MessageFormat), catalogue validation, locale negotiation, pseudo-locale and plural test locale. Shared by the web UI, the PDF renderer and, later, the Android app.",
+  "license": "MIT",
   "type": "module",
   "sideEffects": false,
   "exports": {

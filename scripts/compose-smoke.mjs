@@ -576,6 +576,35 @@ async function main() {
       'the web image contains neither the Prisma CLI nor migration files',
       tooling.stdout.trim() === '',
     );
+    // Both images redistribute OwnHealth and bundled third-party material (ADR 0024).
+    const licenceFiles = 'test -s LICENSE && test -s THIRD_PARTY_NOTICES.md && echo present';
+    const webLicence = await exec('web', ['sh', '-c', licenceFiles]);
+    check(
+      'the web image carries LICENSE and THIRD_PARTY_NOTICES.md',
+      webLicence.stdout.trim() === 'present',
+      `${webLicence.stdout}${webLicence.stderr}`.trim(),
+    );
+    const toolsLicence = await runWithTimeout(
+      [
+        'run',
+        '--rm',
+        '--name',
+        `${project}-licence-probe`,
+        '--network',
+        'none',
+        '--entrypoint',
+        'sh',
+        images.tools,
+        '-c',
+        licenceFiles,
+      ],
+      60_000,
+    );
+    check(
+      'the tools image carries LICENSE and THIRD_PARTY_NOTICES.md',
+      toolsLicence.stdout.trim() === 'present' && !toolsLicence.timedOut,
+      `${toolsLicence.stdout}${toolsLicence.stderr}`.trim(),
+    );
     const egress = await exec('web', [
       'node',
       '-e',

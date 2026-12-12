@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "Platform-neutral OwnHealth icon data: SVG path data copied from Phosphor Icons (MIT) for the icons the apps use, in the Regular weight and, for selected states, Fill. No DOM, no React: the web app and, later, the Android app render the same paths.",
+  "license": "MIT",
   "type": "module",
   "sideEffects": false,
   "exports": {

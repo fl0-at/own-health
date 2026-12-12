@@ -11,6 +11,12 @@ analytics, no third-party services.
 
 It is a diary, not a medical device: it records what you enter and never diagnoses.
 
+**About AI:** this project is developed with heavy use of AI for programming, auditing
+and review. The product itself contains no AI features: it uses no AI models or services
+and sends none of your data to one. An MCP server, which would let an AI assistant of your
+choice read or write your diary, may be added in the future; that is undecided, and this
+note will say so before it happens.
+
 > **Status: BP web diary available.** You can add, edit and delete blood-pressure readings,
 > review history, and view timezone-aware summaries and charts. Other trackers, reports,
 > synchronisation and the Android app are not implemented. See the [BP diary guide](docs/blood-pressure-diary.md)
@@ -93,6 +99,7 @@ The database, including that account, is removed when the shell exits.
 - [`docs/operations/`](docs/operations) — first run, HTTPS, database roles, backup and recovery
 - [`packages/contracts/openapi/openapi.v1.json`](packages/contracts/openapi/openapi.v1.json) — API description
 - [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) — bundled third-party material and its licences
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — issues, pull requests and the checks every change must pass
 
 ## Security
 
@@ -100,3 +107,12 @@ OwnHealth is self-hosted, not end-to-end encrypted: the server can read what it 
 Authentication is password-only at this stage, which is why the default deployment is
 reachable from the local machine only. Do not expose it to a network you do not control.
 See the [threat model](docs/threat-model.md) for the residual risks.
+
+To report a vulnerability, use GitHub's private vulnerability reporting, not a public
+issue. [`SECURITY.md`](SECURITY.md) explains how, what is in scope and what to expect.
+
+## Licence
+
+[MIT](LICENSE). Bundled third-party material (the Source Sans 3 font and Phosphor icon
+data) keeps its own licence; see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and
+[ADR 0024](docs/adr/0024-project-licence.md).

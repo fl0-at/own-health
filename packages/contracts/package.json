@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "Runtime request/response schemas for the OwnHealth /api/v1 API and the OpenAPI document generated from them.",
+  "license": "MIT",
   "type": "module",
   "sideEffects": false,
   "exports": {
