@@ -67,8 +67,9 @@ COPY --from=build --chown=node:node /repo/apps/web/.next/static ./apps/web/.next
 # Message catalogues are read at start-up from OWNHEALTH_CATALOGUE_DIR (set above, so
 # the path does not depend on the working directory), read-only for node.
 COPY --from=build /repo/packages/i18n/catalogues ./packages/i18n/catalogues
-# The image redistributes the bundled font; its licence (OFL-1.1) travels with it.
-COPY THIRD_PARTY_NOTICES.md ./
+# The image redistributes OwnHealth (MIT) and the bundled font and icon data; their
+# licences travel with it (ADR 0024).
+COPY LICENSE THIRD_PARTY_NOTICES.md ./
 USER node
 EXPOSE 3000
 CMD ["node", "apps/web/server.js"]

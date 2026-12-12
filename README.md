@@ -100,3 +100,9 @@ OwnHealth is self-hosted, not end-to-end encrypted: the server can read what it 
 Authentication is password-only at this stage, which is why the default deployment is
 reachable from the local machine only. Do not expose it to a network you do not control.
 See the [threat model](docs/threat-model.md) for the residual risks.
+
+## Licence
+
+[MIT](LICENSE). Bundled third-party material (the Source Sans 3 font and Phosphor icon
+data) keeps its own licence; see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and
+[ADR 0024](docs/adr/0024-project-licence.md).

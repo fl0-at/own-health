@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "OwnHealth - Your health. Your data. A private, self-hosted personal health diary.",
+  "license": "MIT",
   "type": "module",
   "packageManager": "pnpm@12.23.0",
   "engines": {
