@@ -101,6 +101,9 @@ Authentication is password-only at this stage, which is why the default deployme
 reachable from the local machine only. Do not expose it to a network you do not control.
 See the [threat model](docs/threat-model.md) for the residual risks.
 
+To report a vulnerability, use GitHub's private vulnerability reporting, not a public
+issue. [`SECURITY.md`](SECURITY.md) explains how, what is in scope and what to expect.
+
 ## Licence
 
 [MIT](LICENSE). Bundled third-party material (the Source Sans 3 font and Phosphor icon
