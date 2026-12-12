@@ -1,6 +1,6 @@
 # Status
 
-Last updated: public readiness, PR #21 (2026-12-12).
+Last updated: Dependabot configuration (2026-12-12).
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
@@ -11,6 +11,25 @@ review; the entries below record what was checked and how. The product itself co
 AI features. An MCP server may be added in the future; that is undecided.
 
 ## Implemented
+
+### Dependabot (2026-12-12)
+
+- **Configuration:** [`.github/dependabot.yml`](../.github/dependabot.yml) checks npm (the
+  pnpm workspace, from the root), GitHub Actions, the Dockerfiles in `infra/docker` and the
+  Compose files in `infra` weekly. Each ecosystem gets one grouped
+  pull request for minor and patch updates, one pull request per major, at most five open
+  pull requests, the label `dependencies`, and a cooldown of seven days, which is longer
+  than pnpm's `minimumReleaseAge` of three days. The locally built `ownhealth-*` images
+  in the Compose files are ignored.
+- **Literal base images:** `infra/docker/Dockerfile` and `caddy.Dockerfile` name their
+  base image in each `FROM` line instead of an `ARG` default, because Dependabot does not
+  resolve `ARG`. Nothing passed those build arguments, so the images built are unchanged.
+- **CI on Dependabot pull requests:** the workflow runs on `pull_request` and reads no
+  secret (the build uses literal sentinel values), so Dependabot's read-only token is
+  enough.
+- **Review:** [`dependency-updates.md`](dependency-updates.md) covers the steps: "CI result"
+  green with the full browser suite, the changelog and full verification for majors, and
+  what to do when a transitive release is younger than three days.
 
 ### Public readiness (PR #21, 2026-12-12)
 
@@ -1389,6 +1408,7 @@ New coverage and results:
 | Linux and macOS hosts                             | Only Docker Desktop on Windows was used.                                                                                                                                 |
 | Argon2id cost on the deployment host              | Parameters are fixed; no benchmark was run.                                                                                                                              |
 | Concurrent runs of `admin create-user`            | The single-account check is not atomic.                                                                                                                                  |
+| Dependabot pull requests                          | Not on `main` yet, so Dependabot has not run: finding every Dockerfile and Compose file, and CI on its pull requests, are unconfirmed.                                   |
 
 ## Planned
 

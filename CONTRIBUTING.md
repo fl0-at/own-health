@@ -62,7 +62,8 @@ pnpm test:restore           # encrypted backup and restore drill
   decision in an ADR, and keep [`docs/STATUS.md`](docs/STATUS.md) accurate: nothing is
   claimed without a test or a recorded verification.
 - Dependencies are pinned exactly in the `catalog` of `pnpm-workspace.yaml`; explain any
-  addition or upgrade.
+  addition or upgrade. Dependabot pull requests are reviewed as described in
+  [`docs/dependency-updates.md`](docs/dependency-updates.md).
 
 ## AI-assisted contributions
 
