@@ -472,6 +472,8 @@ accent with a 2 px ring at 3 px offset; a hollow mark stays hollow.
   nothing is clamped to zero. Totals include the zero baseline. Duration has a seconds
   axis, not a mixed-unit axis; text shows hours/minutes/seconds and exact integer seconds.
   Compact chart ticks and numeric mean display rounding never replace exact values.
+  Every tick label is exact and so distinct: from 10,000 on, compact labels keep as many
+  significant digits as the axis step needs (`10.5K`, `12.5K`), in any locale.
 - **Scalar readouts and tables:** both consume the same projected rows. Each row retains
   its exact decimal or total, rational mean inputs, sample count and observed status.
   The KPIs consume the same response summary. Daily mean tables retain exact sum/count

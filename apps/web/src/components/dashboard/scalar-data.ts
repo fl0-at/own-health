@@ -206,3 +206,28 @@ export function scalarAxis(values: readonly number[], totals = false): ScalarAxi
   }
   return { domain: [low, high], ticks, decimals };
 }
+
+/** From this magnitude on, axis labels use compact notation (10K, 1.2M). */
+const COMPACT_FROM = 10_000;
+
+/**
+ * The label of each tick of `axis`, exact and so distinct. Compact notation gets as many
+ * significant digits as its largest tick needs down to the axis step, which holds for any
+ * locale's compact unit (K, Mio., 万) or none.
+ */
+export function axisTickFormatter(axis: ScalarAxis, locale: string): (value: number) => string {
+  const largest = Math.max(...axis.domain.map(Math.abs));
+  if (largest < COMPACT_FROM) {
+    const format = new Intl.NumberFormat(locale, {
+      minimumFractionDigits: axis.decimals,
+      maximumFractionDigits: axis.decimals,
+    });
+    return (value) => format.format(value);
+  }
+  const digits = Math.floor(Math.log10(largest) + 1e-9) + 1 + axis.decimals;
+  const format = new Intl.NumberFormat(locale, {
+    notation: 'compact',
+    maximumSignificantDigits: Math.min(21, digits),
+  });
+  return (value) => format.format(value);
+}

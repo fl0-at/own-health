@@ -74,7 +74,10 @@ Plan and decisions: [implementation plan 2e](implementation-plan.md#2e-ui-rework
   was outlined) with a 4 px outlined square at an observed zero; the explicit
   `missingDays: 'zero'` policy still draws a dotted placeholder that is never a data mark.
   Tracker axes use round steps (`scalarAxis()`, unit-tested) and label widths that fit the
-  ticks. The readout replaces the Recharts tooltips; chart groups are named like the old
+  ticks. Review fix (PR #10): from 10,000 on, compact labels rounded to whole thousands
+  (`10K, 11K, 11K`, and `13K` for 12,500); `axisTickFormatter()` now keeps the
+  significant digits the step needs, and a unit test checks that the labels are exact and
+  distinct in en, de and en-XA. The readout replaces the Recharts tooltips; chart groups are named like the old
   `role="img"` charts (numeric: "… values in …"). `MeasurementChart`, `ChartLegend` and
   `chart-series.ts` are deleted, and Recharts is no longer a dependency. Sparklines already
   followed the data-mark rule and are unchanged.
@@ -1276,11 +1279,10 @@ entries below for implemented work, verification and outstanding checkpoints.
 1. **Review fixes:** close any remaining findings; observe a real CI run, add the update
    and rollback guide (SPEC §12), and add `jsx-a11y` linting when compatible with the
    pinned ESLint version.
-2. **Multi-tracker preparation:** generalise the UI; add settings and optional profile,
-   then the German localisation foundation (2d).
-   The generic typed/versioned entry model and shared
-   mutation core are implemented in milestone 2a.
-3. **Trackers:** implement cigarettes, weight, mood, coffee and custom trackers, including
+2. **Multi-tracker preparation:** complete. The generic typed/versioned entry model and
+   shared mutation core (2a), UI generalisation (2b), settings and optional profile (2c),
+   the German localisation foundation (2d) and the UI rework (2e) are implemented.
+3. **Trackers (next):** implement cigarettes, weight, mood, coffee and custom trackers, including
    tracker management and shared aggregation.
 4. **Android, synchronisation, reports/exports, hardening and release:** deliver the
    Android offline app, then synchronisation/enrolment, then PDF/CSV/JSON, then hardening

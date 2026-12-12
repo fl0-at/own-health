@@ -4,6 +4,7 @@ import { aggregateTrackerRange, aggregateTrackerDays, fillTrackerDays } from '@o
 
 import { englishFormatters, englishT } from '../../../test/support/english';
 import {
+  axisTickFormatter,
   scalarDataFor as project,
   scalarTooltip as tooltip,
   scalarAxis,
@@ -160,5 +161,40 @@ describe('scalar response projections', () => {
     const axis = scalarAxis(values, totals);
     expect(axis.ticks).toEqual(ticks);
     expect(axis.decimals).toBe(decimals);
+  });
+  it.each([
+    // values, totals, English labels
+    [[10_550, 10_850], false, ['10.5K', '10.6K', '10.7K', '10.8K', '10.9K']],
+    [[10_200, 11_800], false, ['10K', '10.5K', '11K', '11.5K', '12K']],
+    [[0, 12_000], true, ['0', '2.5K', '5K', '7.5K', '10K', '12.5K']],
+    [[1800, 3600], true, ['0', '1,000', '2,000', '3,000', '4,000']],
+    [[0, 11], true, ['0.0', '2.5', '5.0', '7.5', '10.0', '12.5']],
+  ] as const)('labels %j (totals %s) exactly', (values, totals, labels) => {
+    const axis = scalarAxis(values, totals);
+    expect(axis.ticks.map(axisTickFormatter(axis, 'en'))).toEqual(labels);
+  });
+  it('gives every tick of an axis its own label in every locale', () => {
+    const ranges = [
+      [10_500, 10_900],
+      [10_200, 11_800],
+      [0, 12_000],
+      [8_000, 31_000],
+      [99_000, 101_000],
+      [1_234_000, 1_236_000],
+      [10_000.1, 10_000.3],
+      [-15_000, 15_000],
+      [999_999_999_999],
+      [0.1, 0.35],
+      [70.2, 71.5],
+    ];
+    for (const locale of ['en', 'de', 'en-XA']) {
+      for (const values of ranges) {
+        for (const totals of [false, true]) {
+          const axis = scalarAxis(values, totals);
+          const labels = axis.ticks.map(axisTickFormatter(axis, locale));
+          expect(new Set(labels).size, `${locale} ${JSON.stringify(values)}`).toBe(labels.length);
+        }
+      }
+    }
   });
 });

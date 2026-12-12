@@ -25,6 +25,7 @@ import {
   ValueTick,
 } from './day-chart';
 import {
+  axisTickFormatter,
   scalarAxis,
   scalarDataFor,
   scalarTooltip,
@@ -85,14 +86,7 @@ function Frame({
     ],
     !numeric,
   );
-  const compact = Math.max(...axis.domain.map(Math.abs)) >= 10_000;
-  const formatTick = (value: number) =>
-    value.toLocaleString(fmt.locale, {
-      notation: compact ? 'compact' : 'standard',
-      ...(compact
-        ? {}
-        : { minimumFractionDigits: axis.decimals, maximumFractionDigits: axis.decimals }),
-    });
+  const formatTick = axisTickFormatter(axis, fmt.locale);
   const labelWidth = Math.min(
     LABEL_WIDTH.max,
     Math.max(
