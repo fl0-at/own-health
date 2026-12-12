@@ -11,6 +11,7 @@ const baseURL = process.env['OWNHEALTH_ORIGIN'];
 if (!baseURL?.startsWith('https://')) {
   throw new Error('Run the browser tests through `pnpm test:integration` (needs an https origin).');
 }
+const shard = process.env['OWNHEALTH_BROWSER_SHARD'];
 const nextBin = path.join(process.cwd(), 'node_modules', 'next', 'dist', 'bin', 'next');
 
 // The test process imports server modules (`server-only`) to create accounts.
@@ -26,7 +27,13 @@ export default defineConfig({
   ...(process.env['OWNHEALTH_BROWSER_GREP']
     ? { grep: new RegExp(process.env['OWNHEALTH_BROWSER_GREP']) }
     : {}),
-  reporter: process.env['CI'] ? [['list'], ['github']] : 'list',
+  reporter: [
+    ['list'],
+    ...(process.env['CI'] ? [['github'] as const] : []),
+    // One shard of the CI matrix (scripts/run-integration.mjs validates the value); the CI
+    // result job merges the blob reports and checks that every test ran exactly once.
+    ...(shard ? [['blob', { fileName: `report-${shard.replace('/', '-of-')}.zip` }] as const] : []),
+  ],
   use: {
     baseURL,
     browserName: 'chromium',
