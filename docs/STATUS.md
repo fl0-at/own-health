@@ -1,12 +1,31 @@
 # Status
 
-Last updated: CI performance, PR #18 (2026-12-12).
+Last updated: public readiness, branch `public-readiness` (2026-12-12).
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
 specification do not imply that a feature exists.
 
+**About AI:** this project is developed with heavy use of AI for programming, auditing and
+review; the entries below record what was checked and how. The product itself contains no
+AI features. An MCP server may be added in the future; that is undecided.
+
 ## Implemented
+
+### Public readiness (branch `public-readiness`, 2026-12-12)
+
+Preparation for making the repository public. No product behaviour changes.
+
+- **Licence:** MIT ([`LICENSE`](../LICENSE), [ADR 0024](adr/0024-project-licence.md)),
+  declared in the root and every workspace `package.json`. Compatible with the bundled
+  Source Sans 3 (OFL-1.1) and the Phosphor icon data (MIT). The web image now copies
+  `LICENSE` next to `THIRD_PARTY_NOTICES.md`.
+- **Policies:** [`SECURITY.md`](../SECURITY.md) (private vulnerability reporting, scope,
+  the threat model's residual risks, response times for a one-person project) and
+  [`CONTRIBUTING.md`](../CONTRIBUTING.md) (issues welcome, pull requests after discussion,
+  the same checks for AI-assisted contributions), both linked from the README.
+- **AI note:** the README and this file state that the project is developed with heavy AI
+  assistance and that the product contains no AI features.
 
 ### CI performance (PR #18, 2026-12-12)
 
@@ -29,9 +48,8 @@ spent about 24 of its 28 minutes in the browser suite (`accessibility.spec.ts` a
   incomplete.
 - **CI result:** one aggregate check that fails unless every job passed and the merged blob
   reports show that every listed browser test was assigned to exactly one shard and ran
-  exactly once, passing or skipped by the test itself. Branch protection is not available
-  for this private repository on GitHub Free; "CI result" is the check to require if that
-  changes.
+  exactly once, passing or skipped by the test itself. It is the only check the `main`
+  ruleset requires.
 - **Next.js build cache:** the integration job restores and saves `apps/web/.next/cache`
   (key: OS, Node, lockfile, commit); the shards only restore it. Builds there take 4–8 s
   instead of 24–32 s. The sentinel build in `verify` stays a cold build.
@@ -63,19 +81,14 @@ from serial runs. Sharding does not change the test or its single worker; the in
 remains open and is tracked in
 [#19](https://github.com/fl0-at/own-health/issues/19).
 
-The cost is about 12 more billed minutes per run (46 instead of 34), about 490 more a
-month: at the last 30 days' pace (41 runs) about 1,890 of the 2,000 minutes GitHub Free
-includes per month, up from about 1,390. Per-job rounding adds about 4 minutes per run (on
-48982887369 the eight jobs ran 41.9 minutes and were billed 46). Once the allowance is used
-up, no job runs (including "CI result") until the month resets; there is no extra charge.
-
-Decision (2026-12-12): accept the narrow headroom and watch usage under Settings → Billing
-rather than skip jobs for documentation-only changes. None of the PRs in those 30 days was
-documentation-only, so a skip decided on the whole PR would have saved nothing while its
-detection job adds a billed minute to every run. A skip decided per push would only be
-safe if it also checked that the previous commit's CI result passed; otherwise a
-documentation-only push after a failed run would turn CI green. The limit goes away when
-the repository becomes public after the trackers milestone.
+Historical note: the runs above were measured while the repository was private, when
+Actions minutes counted against a monthly allowance. The parallel setup costs about 12 more
+runner minutes per run (46 instead of 34, including about 4 from per-job rounding), and
+skipping jobs for documentation-only changes was rejected: no recent PR was
+documentation-only, and a per-push skip would have to check that the previous commit's CI
+result passed, or a documentation-only push after a failed run would turn CI green. Public
+repositories run on standard runners free of charge and with 4 vCPUs instead of 2, so the
+shard and worker split can be measured again there.
 
 ### Milestone 2e UI rework, steps 1–12 (2026-12-10 to 2026-12-11)
 
@@ -1126,7 +1139,7 @@ their Android mirror, layout, chart conventions and accessibility rules.
 
 ### Documentation and CI
 
-- README, BP diary guide, design-system guide, nine ADRs, threat model, implementation plan, operator guides
+- README, licence, security policy, contribution guide, BP diary guide, design-system guide, ADRs, threat model, implementation plan, operator guides
   (first run, local HTTPS, database roles and migrations, backup and recovery), `.env.example`,
   agent instructions.
 - GitHub Actions workflow definition (`.github/workflows/ci.yml`) includes a disposable

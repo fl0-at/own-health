@@ -11,6 +11,12 @@ analytics, no third-party services.
 
 It is a diary, not a medical device: it records what you enter and never diagnoses.
 
+**About AI:** this project is developed with heavy use of AI for programming, auditing
+and review. The product itself contains no AI features: it uses no AI models or services
+and sends none of your data to one. An MCP server, which would let an AI assistant of your
+choice read or write your diary, may be added in the future; that is undecided, and this
+note will say so before it happens.
+
 > **Status: BP web diary available.** You can add, edit and delete blood-pressure readings,
 > review history, and view timezone-aware summaries and charts. Other trackers, reports,
 > synchronisation and the Android app are not implemented. See the [BP diary guide](docs/blood-pressure-diary.md)
