@@ -51,6 +51,9 @@ RUN pnpm --filter @ownhealth/web build
 # migration files, which the web image deliberately does not.
 FROM source AS tools
 ENV NODE_ENV=production
+# The image contains OwnHealth's source (MIT), the Phosphor icon data and the font
+# package; their licences travel with it, as in the web image (ADR 0024).
+COPY LICENSE THIRD_PARTY_NOTICES.md ./
 USER node
 ENTRYPOINT ["sh", "/repo/infra/docker/tools-entrypoint.sh"]
 

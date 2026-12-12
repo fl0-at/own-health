@@ -18,8 +18,10 @@ Preparation for making the repository public. No product behaviour changes.
 
 - **Licence:** MIT ([`LICENSE`](../LICENSE), [ADR 0024](adr/0024-project-licence.md)),
   declared in the root and every workspace `package.json`. Compatible with the bundled
-  Source Sans 3 (OFL-1.1) and the Phosphor icon data (MIT). The web image now copies
-  `LICENSE` next to `THIRD_PARTY_NOTICES.md`.
+  Source Sans 3 (OFL-1.1) and the Phosphor icon data (MIT). The web and tools images now
+  both carry `LICENSE` and `THIRD_PARTY_NOTICES.md` (the tools image had neither, although
+  it contains the source, the icon data and the font package); two new Compose smoke
+  checks assert this for each image.
 - **Policies:** [`SECURITY.md`](../SECURITY.md) (private vulnerability reporting, scope,
   the threat model's residual risks, response times for a one-person project) and
   [`CONTRIBUTING.md`](../CONTRIBUTING.md) (issues welcome, pull requests after discussion,

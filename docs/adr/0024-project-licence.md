@@ -29,7 +29,8 @@ Studio).
 - The MIT licence covers the project's own code and documentation. Third-party material
   keeps its own licence and notice, listed in
   [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md).
-- The web image copies both `LICENSE` and `THIRD_PARTY_NOTICES.md`.
+- The web and tools images both copy `LICENSE` and `THIRD_PARTY_NOTICES.md`: each
+  contains OwnHealth's code together with the font, the icon data or both.
 
 ### Compatibility
 
