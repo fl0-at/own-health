@@ -11,8 +11,12 @@ them as to any other upgrade.
 
 - **Weekly**, at most five open pull requests per ecosystem, each labelled `dependencies`.
 - **Packages released together share one pull request**, majors included: `prisma` with
-  `@prisma/*`, `next` with `@next/*`, `react` with `react-dom` and their types, `use-intl`
-  with `@formatjs/*`. Updated one by one, they fail CI or drift apart.
+  `@prisma/client` and `@prisma/adapter-pg`, `next` with `@next/eslint-plugin-next`,
+  `react` with `react-dom` and their types, `use-intl` with
+  `@formatjs/icu-messageformat-parser`. Updated one by one, they fail CI or drift apart.
+  The groups list exact package names: Dependabot ranks the catch-all minor and patch
+  group above a wildcard pattern, so a wildcard would not keep a family together. A new
+  package of a family must be added to its group by name.
 - **One grouped pull request per ecosystem for the other minor and patch updates.** It can
   touch several catalog entries in `pnpm-workspace.yaml` and the lockfile at once.
 - **One pull request for each other major update.**
