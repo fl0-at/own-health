@@ -2,9 +2,12 @@
 # docs/dependency-updates.md.
 #
 # Ecosystems: npm (the pnpm workspace), GitHub Actions, Dockerfiles and Compose files.
-# Minor and patch updates are grouped into one pull request per ecosystem; a major update
-# matches no group and gets its own pull request. Security updates are not grouped and
-# ignore the cooldown.
+# Packages released together share one pull request. Other minor and patch updates are
+# grouped into one pull request per ecosystem; any other major update gets its own. A
+# dependency goes into the first group it matches. Security updates are not grouped and
+# skip the cooldown.
+#
+# The ignore rules are the version exclusions of ADR 0001: change both together.
 version: 2
 
 updates:
@@ -21,7 +24,28 @@ updates:
       default-days: 7
     labels:
       - dependencies
+    ignore:
+      # Prisma 8 is excluded (ADR 0001, ADR 0002).
+      - dependency-name: prisma
+        update-types: [version-update:semver-major]
+      - dependency-name: '@prisma/*'
+        update-types: [version-update:semver-major]
+      # typescript-eslint 8 supports TypeScript <6.1.0 only. 6.1 is a minor update, so
+      # ignoring majors would not be enough.
+      - dependency-name: typescript
+        versions: ['>=6.1.0']
     groups:
+      # Released together; updated one by one, they fail CI or drift apart.
+      prisma:
+        patterns: [prisma, '@prisma/*']
+      next:
+        patterns: [next, '@next/*']
+      react:
+        patterns: [react, react-dom, '@types/react', '@types/react-dom']
+      # The parser must stay at the version intl-messageformat (via use-intl) uses;
+      # scripts/check-catalog-sync.test.mjs enforces it.
+      intl:
+        patterns: [use-intl, '@formatjs/*']
       npm-minor-and-patch:
         update-types:
           - minor
@@ -55,6 +79,12 @@ updates:
       default-days: 7
     labels:
       - dependencies
+    ignore:
+      # Node.js 24 LTS and PostgreSQL 18 (ADR 0001). >=25 also skips odd, non-LTS lines.
+      - dependency-name: node
+        versions: ['>=25']
+      - dependency-name: postgres
+        versions: ['>=19']
     groups:
       docker-minor-and-patch:
         update-types:
@@ -74,6 +104,9 @@ updates:
       - dependencies
     ignore:
       - dependency-name: ownhealth-*
+      # PostgreSQL 18 (ADR 0001), as in the Dockerfiles.
+      - dependency-name: postgres
+        versions: ['>=19']
     groups:
       docker-compose-minor-and-patch:
         update-types:
