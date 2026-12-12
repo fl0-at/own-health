@@ -13,7 +13,7 @@
 
 .brand-mark {
   flex: none;
-  color: var(--color-accent);
+  color: var(--color-text);
 }
 
 .app-shell {
@@ -144,10 +144,6 @@
     clip-path: inset(50%);
   }
 
-  .top-bar-actions .select-compact {
-    font-size: var(--font-size-caption);
-  }
-
   .time-zone-chip {
     max-inline-size: 25%;
   }
@@ -170,9 +166,9 @@
 }
 
 .page-title {
-  font-size: var(--font-size-title);
-  font-weight: var(--font-weight-title);
-  line-height: var(--line-height-title);
+  font-size: var(--font-size-page-title);
+  font-weight: var(--font-weight-page-title);
+  line-height: var(--line-height-page-title);
 }
 
 .page-subtitle {
@@ -199,8 +195,7 @@
   z-index: 20;
   padding-bottom: env(safe-area-inset-bottom);
   border-top: 1px solid var(--color-border);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-2);
+  background: var(--color-bg);
 }
 
 .bottom-nav-list {
@@ -234,8 +229,24 @@
   cursor: pointer;
 }
 
+/* The current destination: a filled accent icon, a 2 px accent line on the top edge and
+   the label in text colour, so it never rests on colour alone. */
+.bottom-nav-link {
+  position: relative;
+}
+
 .bottom-nav-link[aria-current='page'] {
   color: var(--color-text);
+}
+
+.bottom-nav-link[aria-current='page']::before {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 30%;
+  block-size: 2px;
+  border-radius: 0 0 2px 2px;
+  background: var(--color-accent);
+  content: '';
 }
 
 .bottom-nav-link > span,
@@ -247,15 +258,7 @@
   text-align: center;
 }
 
-/* The current destination is marked by shape (a pill behind the icon), not only colour. */
-.bottom-nav-link svg {
-  box-sizing: content-box;
-  padding: 2px var(--space-4);
-  border-radius: var(--radius-pill);
-}
-
 .bottom-nav-link[aria-current='page'] svg {
-  background: var(--color-accent-subtle);
   color: var(--color-accent);
 }
 
@@ -266,8 +269,8 @@
 .bottom-nav-add-icon {
   display: grid;
   place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 2rem;
+  height: 2rem;
   border-radius: var(--radius-pill);
   background: var(--color-accent);
   color: var(--color-text-on-accent);
@@ -292,16 +295,15 @@
   color: var(--color-text-muted);
   font-weight: 600;
   text-decoration: none;
-  transition: background-color var(--duration-fast) var(--easing-standard);
 }
 
 .nav-link:hover {
-  background: var(--color-surface-raised);
+  background: var(--color-hover);
   color: var(--color-text);
 }
 
 .nav-link[aria-current='page'] {
-  background: var(--color-accent-subtle);
+  background: var(--color-selected);
   box-shadow: inset 3px 0 0 var(--color-accent);
   color: var(--color-text);
 }
@@ -314,7 +316,7 @@
   .sidebar {
     display: block;
     border-right: 1px solid var(--color-border);
-    background: var(--color-surface);
+    background: var(--color-bg);
   }
 
   /* The aside spans the full page height (for its background); its content stays in view. */
@@ -433,6 +435,21 @@
     overflow-wrap: anywhere;
   }
 
+  /* Tall enough for the sidebar footer: the identity leaves the header area and sits
+     at the bottom of the sidebar (it stays in the reading order after the top bar). */
+  @media (min-height: 32rem) {
+    .account {
+      position: fixed;
+      inset-block-end: 0;
+      inset-inline-start: 0;
+      z-index: 1;
+      inline-size: calc(var(--sidebar-width) - 1px);
+      padding: var(--space-4) var(--space-6) var(--space-6);
+      border-block-start: 1px solid var(--color-border);
+      background: var(--color-bg);
+    }
+  }
+
   .top-bar-context {
     flex-shrink: 0;
   }
@@ -491,9 +508,9 @@
   border: 1px solid var(--color-border);
   border-bottom: 0;
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-  background: var(--color-surface);
+  background: var(--color-surface-raised);
   color: var(--color-text);
-  box-shadow: var(--shadow-3);
+  --field-fill: var(--color-surface-sunken);
 }
 
 .sheet[open] {
@@ -549,10 +566,36 @@
   margin-inline: calc(-1 * var(--space-6));
   padding: var(--space-3) var(--space-6) calc(var(--space-3) + env(safe-area-inset-bottom));
   border-top: 1px solid var(--color-border);
-  background: var(--color-surface);
+  background: var(--color-surface-raised);
+}
+
+/* The sheet rises from the bottom edge on phones and slides in from the side beside it;
+   only opacity and transform move, and not at all under reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .sheet[open] {
+    animation: sheet-in var(--duration-slow) var(--easing-standard);
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+}
+
+@keyframes sheet-in-side {
+  from {
+    opacity: 0;
+    transform: translateX(1.5rem);
+  }
 }
 
 @media (min-width: 40rem) {
+  .sheet[open] {
+    animation-name: sheet-in-side;
+  }
+
   .sheet {
     inset: 0 0 0 auto;
     width: min(var(--sheet-width), 100vw);
@@ -576,6 +619,11 @@
   .nav-link[aria-current='page'],
   .bottom-nav-link[aria-current='page'] svg {
     border-color: Highlight;
+  }
+
+  .bottom-nav-link[aria-current='page']::before {
+    background: Highlight;
+    forced-color-adjust: none;
   }
 
   .nav-link[aria-current='page'],

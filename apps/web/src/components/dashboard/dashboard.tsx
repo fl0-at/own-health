@@ -9,24 +9,22 @@ import { useFormatters } from '../i18n/formatters';
 import { unitLabel } from '../i18n/unit-label';
 import { SettingsUnavailable } from '../settings/settings-unavailable';
 import { useDisplay } from '../shell/display-provider';
-import { AlertIcon, LockIcon } from '../ui/icons';
+import { lockSimple, warningCircle } from '@ownhealth/icons';
+
+import { Icon } from '../ui/icon';
 import { StatePanel } from '../ui/state-panel';
-import { StatusChip } from '../ui/status-chip';
-import { ChartCard } from './chart-card';
-import { ChartLegend, type LegendEntry } from './chart-legend';
-import { SERIES } from './chart-series';
 import {
   chartAxisFor,
   chartDataFor,
   meanLineValue,
   readingsPerDay,
   seriesExtremes,
-  type SeriesKey,
 } from './dashboard-data';
 import styles from './dashboard.module.css';
 import { DataTable } from './data-table';
 import { KpiCard } from './kpi-card';
-import { MeasurementChart } from './measurement-chart';
+import { PressureChartCard } from './pressure-bar-chart';
+import { PulseChartCard } from './pulse-chart';
 import { RecentReadingsCard } from './recent-readings-card';
 import { Sparkline, type SparkSeries } from './sparkline';
 import { useDashboard } from './use-dashboard';
@@ -43,25 +41,6 @@ function longestGap(days: readonly { count: number }[]): number {
     longest = Math.max(longest, current);
   }
   return longest;
-}
-
-function legendEntries(dashboard: DashboardResponse, keys: readonly SeriesKey[]): LegendEntry[] {
-  const means = {
-    systolic: dashboard.summary.systolicMean,
-    diastolic: dashboard.summary.diastolicMean,
-    pulse: dashboard.summary.pulseMean,
-  };
-  return keys.map((key) => {
-    const mean = means[key];
-    const text = formatExactMean(mean);
-    return {
-      series: SERIES[key],
-      mean:
-        mean !== null && text !== null && meanLineValue(mean) !== null
-          ? { text, sampleCount: mean.sampleCount }
-          : null,
-    };
-  });
 }
 
 function KpiRow({ dashboard }: { readonly dashboard: DashboardResponse }) {
@@ -84,7 +63,7 @@ function KpiRow({ dashboard }: { readonly dashboard: DashboardResponse }) {
   const trend: SparkSeries[] = (['systolic', 'diastolic'] as const).map((key) => ({
     tone: key,
     marker: key === 'systolic' ? 'round' : 'square',
-    meanLine: SERIES[key].meanLine,
+    meanLine: key === 'systolic' ? 'dashed' : 'dotted',
     points: data.map((datum) => ({ x: position(datum.x), y: datum[key] })),
     mean: meanLineValue(key === 'systolic' ? summary.systolicMean : summary.diastolicMean),
   }));
@@ -220,91 +199,10 @@ function KpiRow({ dashboard }: { readonly dashboard: DashboardResponse }) {
 }
 
 function Charts({ dashboard }: { readonly dashboard: DashboardResponse }) {
-  const t = useTranslations();
-  const fmt = useFormatters();
-  const data = chartDataFor(dashboard);
-  const axis = chartAxisFor(dashboard);
-  const mode = dashboard.chart.mode;
-  const from = fmt.localDate(dashboard.fromDate);
-  const through = fmt.localDate(dashboard.throughDate);
-  const raw = mode === 'raw';
-  const description = raw
-    ? t('dashboard.chart.descriptionRaw')
-    : t('dashboard.chart.descriptionDaily');
-  const pressureDescription = raw
-    ? t('dashboard.chart.pressureDescriptionRaw')
-    : t('dashboard.chart.pressureDescriptionDaily');
-  const chip = (
-    <StatusChip>
-      {raw ? t('dashboard.chart.statusRaw') : t('dashboard.chart.statusDaily')}
-    </StatusChip>
-  );
-  const hasPulse = data.some((datum) => datum.pulse !== null);
-  const means = {
-    systolic: meanLineValue(dashboard.summary.systolicMean),
-    diastolic: meanLineValue(dashboard.summary.diastolicMean),
-    pulse: meanLineValue(dashboard.summary.pulseMean),
-  };
-
   return (
     <>
-      <ChartCard
-        className={styles.pressure}
-        title={t('dashboard.chart.pressureTitle')}
-        status={chip}
-        description={data.length > 0 ? pressureDescription : undefined}
-        legend={
-          data.length > 0 ? (
-            <ChartLegend entries={legendEntries(dashboard, ['systolic', 'diastolic'])} />
-          ) : undefined
-        }
-      >
-        {data.length === 0 ? (
-          <p>{t('dashboard.chart.noPressure')}</p>
-        ) : (
-          <MeasurementChart
-            data={data}
-            axis={axis}
-            series={['systolic', 'diastolic']}
-            means={means}
-            mode={dashboard.chart.mode}
-            timeZone={dashboard.timeZone}
-            unit="mmHg"
-            height={300}
-            label={t('dashboard.chart.pressureLabel', { mode, from, through })}
-          />
-        )}
-      </ChartCard>
-
-      <ChartCard
-        className={styles.pulse}
-        title={t('dashboard.chart.pulseTitle')}
-        status={chip}
-        description={hasPulse ? description : undefined}
-        legend={
-          hasPulse ? <ChartLegend entries={legendEntries(dashboard, ['pulse'])} /> : undefined
-        }
-      >
-        {hasPulse ? (
-          <MeasurementChart
-            data={data}
-            axis={axis}
-            series={['pulse']}
-            means={means}
-            mode={dashboard.chart.mode}
-            timeZone={dashboard.timeZone}
-            unit="bpm"
-            height={220}
-            label={t('dashboard.chart.pulseLabel', { mode, from, through })}
-          />
-        ) : (
-          <p>
-            {data.length === 0
-              ? t('dashboard.chart.noPulse')
-              : t('dashboard.chart.noPulseOptional')}
-          </p>
-        )}
-      </ChartCard>
+      <PressureChartCard dashboard={dashboard} className={styles.pressure} />
+      <PulseChartCard dashboard={dashboard} className={styles.pulse} />
     </>
   );
 }
@@ -355,7 +253,7 @@ export function Dashboard({ trackerId }: { readonly trackerId?: string }) {
           <StatePanel
             tone="error"
             testId="dashboard-error"
-            icon={sessionExpired ? <LockIcon /> : <AlertIcon />}
+            icon={sessionExpired ? <Icon icon={lockSimple} /> : <Icon icon={warningCircle} />}
             title={sessionExpired ? t('common.sessionExpired') : t('dashboard.unavailable')}
             actions={
               <>

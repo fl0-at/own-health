@@ -32,7 +32,7 @@ export function StatePanel({
   testId,
   className,
 }: StatePanelProps) {
-  const classes = [styles.panel, tone === 'error' ? styles.error : styles.neutral, className]
+  const classes = [styles.panel, tone === 'error' && styles.error, className]
     .filter(Boolean)
     .join(' ');
   return (

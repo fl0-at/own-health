@@ -1,102 +1,59 @@
-.chart {
-  width: 100%;
-  min-width: 0;
-  color: var(--color-series-systolic);
-}
-
-.count {
-  color: var(--color-series-diastolic);
-}
-
-.duration {
-  color: var(--color-series-pulse);
-}
-
-.chart :global(.recharts-cartesian-grid line) {
-  stroke: var(--color-chart-grid);
-}
-
-.chart :global(.recharts-cartesian-axis-line) {
-  stroke: var(--color-chart-axis);
-}
-
-.chart :global(text) {
-  fill: var(--color-text-muted);
-  font-size: var(--font-size-caption);
-  font-variant-numeric: var(--font-numeric);
-}
-
-.mean :global(line) {
-  stroke: currentColor;
-  stroke-dasharray: 6 4;
-}
+/* Tracker chart marks (scalar-chart.tsx); the frame and value ticks are in
+   day-chart.module.css. Count and duration bars use `dataInk`; the selected mark is full
+   accent plus a ring. An observed zero is an outlined square, which stays hollow when
+   selected. */
 
 .bar {
-  fill: currentColor;
+  fill: var(--color-data-ink);
 }
 
-.duration .bar,
 .zero {
   fill: var(--color-surface);
-  stroke: currentColor;
-  stroke-width: 2;
+  stroke: var(--color-data-ink);
+  stroke-width: 1.5px;
 }
 
+.bar.chosen {
+  fill: var(--color-accent);
+}
+
+.zero.chosen {
+  stroke: var(--color-accent);
+  stroke-width: 2px;
+}
+
+/* A day without entries under the explicit zero policy: not a data mark. */
 .placeholder {
-  stroke: currentColor;
+  stroke: var(--color-border-strong);
   stroke-dasharray: 1 4;
 }
 
 .legend {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-2);
+  gap: var(--space-3);
   overflow-wrap: anywhere;
-}
-
-.legend ul {
-  margin: 0;
-  padding-left: var(--space-4);
-}
-
-.tooltip {
-  max-width: var(--kpi-min-width);
-  padding: var(--space-3);
-  background: var(--color-surface-raised);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  color: var(--color-text);
-  overflow-wrap: anywhere;
-}
-
-.chart :global(.recharts-surface:focus-visible) {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
 }
 
 @media (forced-colors: active) {
-  .chart {
-    color: CanvasText;
-  }
-
-  .chart :global(text) {
+  .bar {
     fill: CanvasText;
   }
 
-  .chart :global(.recharts-cartesian-grid line) {
-    stroke: GrayText;
-  }
-
-  .chart :global(.recharts-cartesian-axis-line) {
+  .zero {
+    fill: Canvas;
     stroke: CanvasText;
   }
 
-  .duration .bar,
-  .zero {
-    fill: Canvas;
+  .bar.chosen {
+    fill: Highlight;
   }
 
-  .chart :global(.recharts-surface:focus-visible) {
-    outline-color: Highlight;
+  .zero.chosen {
+    stroke: Highlight;
+  }
+
+  .placeholder {
+    stroke: GrayText;
   }
 }

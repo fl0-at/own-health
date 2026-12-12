@@ -18,6 +18,9 @@ catalog:
   '@js-temporal/polyfill': 0.5.1
   '@next/eslint-plugin-next': 16.4.6
   '@node-rs/argon2': 2.2.2
+  # Icon source for the generator of @ownhealth/icons only (dev dependency); MIT.
+  # The generated path data is committed. See THIRD_PARTY_NOTICES.md.
+  '@phosphor-icons/core': 2.1.1
   '@playwright/test': 1.65.1
   '@prisma/adapter-pg': 7.10.1
   '@prisma/client': 7.10.1
@@ -36,7 +39,6 @@ catalog:
   pg: 8.23.1
   prettier: 3.10.1
   prisma: 7.10.1
-  recharts: 3.10.0
   react: 19.3.1
   react-dom: 19.3.1
   server-only: 0.0.1

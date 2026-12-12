@@ -9,6 +9,8 @@ import { entrySummary } from './entry-summary';
 import { useFormatters, useMessageText } from '../i18n/formatters';
 import { useSettings } from '../settings/settings-provider';
 import { useDisplay } from '../shell/display-provider';
+import { checkCircle, warningCircle } from '@ownhealth/icons';
+import { Icon } from '../ui/icon';
 
 /** The blood-pressure entry form. Behaviour lives in DiaryProvider. */
 export function EntryForm({
@@ -218,7 +220,10 @@ export function EntryForm({
 
       {error ? (
         <div className="callout callout-error" role="alert">
-          <p className="callout-title">{message(error)}</p>
+          <p className="callout-title">
+            <Icon icon={warningCircle} size="sm" />
+            <span>{message(error)}</span>
+          </p>
           {error.sessionExpired ? (
             <a href="/login" target="_blank" rel="noreferrer">
               {t('common.openSignIn')}
@@ -330,8 +335,9 @@ export function EntryForm({
         </div>
       ) : null}
       {success ? (
-        <p className="callout callout-success" role="status">
-          {message(success)}
+        <p className="callout callout-success callout-title" role="status">
+          <Icon icon={checkCircle} size="sm" />
+          <span>{message(success)}</span>
         </p>
       ) : null}
 

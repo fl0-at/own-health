@@ -51,6 +51,7 @@ const nextConfig: NextConfig = {
     '@ownhealth/design-tokens',
     '@ownhealth/domain',
     '@ownhealth/i18n',
+    '@ownhealth/icons',
   ],
   // Native addon; must be loaded from node_modules, not bundled.
   serverExternalPackages: ['@node-rs/argon2'],

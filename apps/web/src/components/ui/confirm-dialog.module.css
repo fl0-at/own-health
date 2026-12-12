@@ -8,8 +8,8 @@
   border-radius: var(--radius-lg);
   background: var(--color-surface-raised);
   color: var(--color-text);
-  box-shadow: var(--shadow-3);
   overscroll-behavior: contain;
+  --field-fill: var(--color-surface-sunken);
 }
 
 .dialog::backdrop {

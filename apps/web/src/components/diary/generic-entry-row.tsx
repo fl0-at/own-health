@@ -6,7 +6,9 @@ import { useTranslations } from 'use-intl';
 import { formatInstant } from '../format';
 import { useFormatters } from '../i18n/formatters';
 import { trackerDisplayName } from '../tracker-name';
-import { EditIcon, TrashIcon } from '../ui/icons';
+import { pencilSimple, trash } from '@ownhealth/icons';
+
+import { Icon } from '../ui/icon';
 import { bloodPressureEntry } from './blood-pressure-adapter';
 import { entrySummary } from './entry-summary';
 import styles from './generic-entry-row.module.css';
@@ -102,7 +104,7 @@ export function GenericEntryRow({
         disabled={disabled}
         onClick={onEdit}
       >
-        <EditIcon />
+        <Icon icon={pencilSimple} />
         {t.rich('entry.row.edit', { name, hidden })}
       </button>
       <button
@@ -111,7 +113,7 @@ export function GenericEntryRow({
         disabled={disabled}
         onClick={onDelete}
       >
-        <TrashIcon />
+        <Icon icon={trash} />
         {t.rich('entry.row.delete', { name, hidden })}
       </button>
     </>

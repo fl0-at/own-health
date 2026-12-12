@@ -169,7 +169,7 @@ export async function walkEveryState(
 
   await goTo(page, 'dashboard', language);
   await expect(page.getByTestId('dashboard-reading-count')).toHaveText('3');
-  await expect(page.locator('.recharts-scatter-symbol').first()).toBeVisible();
+  await expect(page.getByTestId('pressure-bar').first()).toBeVisible();
   await page.getByText(text('dashboard.table.summary', { count: 3 })).click();
   await visit('dashboard with readings');
   await rangeTrigger(page, language).click();

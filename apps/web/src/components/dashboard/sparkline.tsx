@@ -5,8 +5,8 @@ import styles from './sparkline.module.css';
  * assistive technology; `summary` is its text equivalent and is always
  * rendered (visually hidden). Missing days stay visible as gaps or baseline
  * ticks, nothing is interpolated, and every distinction is made by shape
- * (bar height, round versus square markers, dashed versus dotted lines) as
- * well as colour.
+ * (bar height, round versus square markers, dashed versus dotted lines):
+ * marks use the one data colour, mean lines the neutral mean-line colour.
  */
 
 export interface SparkPoint {

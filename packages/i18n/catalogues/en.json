@@ -35,6 +35,7 @@
     "deviceTimeZone": "This device is in {deviceZone}. Dates and days are shown in {zone}, the zone in Settings; new entries record the device zone.",
     "theme": {
       "label": "Theme",
+      "current": "Theme: {theme}",
       "system": "System theme",
       "light": "Light theme",
       "dark": "Dark theme"
@@ -197,7 +198,7 @@
       "time": "Measurement date and time",
       "zoneOriginal": "Time in {zone} (original zone of this entry). {editingTime, select, yes {The correction is saved in this zone.} other {The original time and zone are preserved.}}",
       "zoneDevice": "Time in {zone} (this device).",
-      "zoneLoading": "Reading this device’s time zone…",
+      "zoneLoading": "Reading this device's time zone…",
       "arm": "Arm (optional)",
       "posture": "Posture (optional)",
       "notRecorded": "Not recorded",
@@ -257,10 +258,8 @@
       "statusDaily": "Daily averages",
       "pressureTitle": "Blood pressure",
       "pulseTitle": "Pulse",
-      "descriptionRaw": "Individual readings. Points are not connected.",
-      "descriptionDaily": "Daily averages are placed at the start of each local date. Each day is measurement-weighted; points are not connected.",
-      "pressureDescriptionRaw": "Each bar connects the diastolic and systolic values of one reading. Separate readings are not connected.",
-      "pressureDescriptionDaily": "Each bar connects the daily diastolic and systolic averages at the start of the local date. Daily averages are measurement-weighted; separate days are not connected.",
+      "descriptionRaw": "A day's readings stand side by side, oldest first. Days without readings stay empty.",
+      "descriptionDaily": "Each day's average is measurement-weighted. Days without readings stay empty.",
       "noPressure": "No blood-pressure readings in this range.",
       "pressureLabel": "Systolic and diastolic blood-pressure {mode, select, raw {readings} other {daily averages}} for {from} through {through}.",
       "pulseLabel": "Pulse {mode, select, raw {readings} other {daily averages}} for {from} through {through}.",
@@ -286,40 +285,45 @@
   },
   "chart": {
     "legend": "Chart legend",
-    "series": {
-      "systolic": {
-        "label": "Systolic",
-        "marker": "filled triangles"
-      },
-      "diastolic": {
-        "label": "Diastolic",
-        "marker": "hollow circles"
-      },
-      "pulse": {
-        "label": "Pulse",
-        "marker": "filled diamonds"
-      }
-    },
-    "legendSeries": "{series} <muted>({marker})</muted>",
-    "legendMean": "Mean {value} {unit} <muted>(n={count}, {line, select, dashed {dashed line} other {dotted line}})</muted>",
-    "measurementTime": "Measurement time",
-    "valueWithUnit": "{value} {unit}",
     "scalar": {
       "statusRaw": "Individual observations",
       "statusDaily": "Daily means",
       "statusTotals": "Daily totals",
-      "descriptionPoints": "Points are not connected. The axis spans the selected range.",
+      "descriptionPoints": "A day's values stand side by side, oldest first. Days without entries stay empty.",
       "descriptionTotals": "Bars show observed daily totals. No entries is not an observed zero.",
-      "legendSeries": "{name}: {marker, select, numeric {filled diamonds} count {solid bars, hollow circle at observed zero} other {outlined bars, square at observed zero}} ({unit}).",
+      "legendSeries": "{name}: {marker, select, numeric {short horizontal ticks} other {daily total bars}} ({unit}).",
       "legendMean": "Dashed period mean: {value} {unit}; {pounds, select, yes {stored kg sum} other {sum}} {sum} / {count, plural, one {# sample} other {# samples}} (measurement-weighted).",
-      "legendMissingGap": "No entries: gap. Observed zero: baseline marker.",
-      "legendMissingZero": "No entries: zero-height placeholder by explicit policy, not an observation. Observed zero: baseline marker.",
-      "label": "{name} {numeric, select, yes {points} other {daily totals}} in {unit}. View data table for exact values.",
+      "legendMissingGap": "No entries: nothing drawn. Observed zero: outlined square on the baseline.",
+      "legendMissingZero": "No entries: dotted placeholder by explicit policy, not an observation. Observed zero: outlined square on the baseline.",
+      "label": "{name} {numeric, select, yes {values} other {daily totals}} in {unit}. View data table for exact values.",
       "unitSeconds": "seconds",
       "unitCount": "count",
       "unitValue": "value",
       "noEntries": "No entries",
       "tooltip": "{date}: {observed, select, yes {{withUnit, select, yes {{value} {unit}} other {{value}}}} other {No entries}}; {samples, plural, one {# sample} other {# samples}}{exact, select, storedKg {; stored kg {exactValue}} seconds {; exact {exactValue} seconds} yes {; exact {exactValue}} other {}}"
+    },
+    "bars": {
+      "keyReadings": "Each bar is one reading: top systolic, bottom diastolic.",
+      "keyDays": "Each bar is one day's average: top systolic, bottom diastolic.",
+      "meanSystolic": "Systolic mean {value} {unit} <muted>(n={count}, dashed line)</muted>",
+      "meanDiastolic": "Diastolic mean {value} {unit} <muted>(n={count}, dotted line)</muted>",
+      "outlinedReading": "Outlined bar: diastolic is equal to or above systolic in this reading.",
+      "outlinedDay": "Outlined bar: the diastolic average is equal to or above the systolic average on this day.",
+      "dailyFallback": "This width cannot show every reading side by side, so each bar is one day's average. Every reading is in the data table.",
+      "latest": "Latest",
+      "selected": "Selected",
+      "readoutReading": "{time} · <value>{systolic}/{diastolic}</value> {unit}{hasPulse, select, yes { · pulse {pulse} {pulseUnit}} other {}}",
+      "readoutDay": "{date} · <value>{systolic}/{diastolic}</value> {unit} · {count, plural, one {# reading} other {# readings}}",
+      "hint": "Arrow keys move between bars. Every value is in the data table."
+    },
+    "ticks": {
+      "keyPulseReadings": "Each tick is one reading's pulse.",
+      "keyPulseDays": "Each tick is one day's average pulse.",
+      "meanPulse": "Mean {value} {unit} <muted>(n={count}, dashed line)</muted>",
+      "stacked": "This width cannot show a day's values side by side, so they stand one above the other. Every value is in the data table.",
+      "readoutPulseReading": "{time} · <value>{pulse}</value> {unit}",
+      "readoutPulseDay": "{date} · <value>{pulse}</value> {unit} · {count, plural, one {# reading} other {# readings}}",
+      "hint": "Arrow keys move between values. Every value is in the data table."
     }
   },
   "recent": {
@@ -532,6 +536,10 @@
   },
   "settings": {
     "subtitle": "Display preferences and optional profile data.",
+    "appearance": {
+      "title": "Appearance",
+      "help": "Applies at once and is stored only on this device."
+    },
     "retry": "Retry",
     "retrying": "Retrying…",
     "conflict": {

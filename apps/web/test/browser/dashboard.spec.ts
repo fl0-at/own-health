@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 
 import AxeBuilder from '@axe-core/playwright';
-import type { Page, Request } from '@playwright/test';
+import type { Locator, Page, Request } from '@playwright/test';
 
 import {
   closeBrowserTestDb,
@@ -15,6 +15,12 @@ import { expect, test } from './support/fixtures';
 
 const DESKTOP = { width: 1440, height: 900 } as const;
 const PHONE = { width: 390, height: 844 } as const;
+
+/** Whether a computed `rgb(r, g, b)` colour is a neutral grey (R = G = B). */
+function isNeutral(color: string): boolean {
+  const channels = color.match(/\d+(\.\d+)?/g)?.slice(0, 3) ?? [];
+  return channels.length === 3 && new Set(channels).size === 1;
+}
 
 test.afterAll(async () => {
   await closeBrowserTestDb();
@@ -75,7 +81,7 @@ test('KPI cards follow their definitions and sparklines have text equivalents', 
     await expect(kpi(page, 'Readings').getByTestId('dashboard-reading-count')).toHaveText('3');
     const days = kpi(page, 'Days logged');
     await expect(days.getByTestId('dashboard-days-logged')).toHaveText('2');
-    await expect(days).toContainText('of 30 days');
+    await expect(days).toContainText('of 14 days');
 
     // Sparklines are decorative for assistive technology; each has a text equivalent.
     for (const name of ['Period mean', 'Readings', 'Days logged']) {
@@ -88,16 +94,16 @@ test('KPI cards follow their definitions and sparklines have text equivalents', 
     );
     await expect(kpi(page, 'Readings')).toContainText('Readings per day: at most 2');
     await expect(days).toContainText(
-      '2 days with readings and 28 days without. Longest stretch without readings:',
+      '2 days with readings and 12 days without. Longest stretch without readings:',
     );
-    // Days without readings stay visible as baseline ticks (30 slots, 28 of them empty).
-    await expect(kpi(page, 'Days logged').locator('svg rect')).toHaveCount(30);
+    // Days without readings stay visible as baseline ticks (14 slots, 12 of them empty).
+    await expect(kpi(page, 'Days logged').locator('svg rect')).toHaveCount(14);
   } finally {
     await context.close();
   }
 });
 
-test('pressure bars join each paired reading and preserve distinct series and means', async ({
+test('pressure bars draw each reading from diastolic to systolic, with means and a readout', async ({
   browser,
 }) => {
   const account = await createBrowserAccount('dash-chart');
@@ -114,88 +120,111 @@ test('pressure bars join each paired reading and preserve distinct series and me
     const pressure = page.getByRole('region', { name: 'Blood pressure', exact: true });
     await expect(pressure).toContainText('Individual readings');
     const legend = pressure.getByRole('list', { name: 'Chart legend' });
-    await expect(legend).toContainText('Systolic (filled triangles)');
-    await expect(legend).toContainText('Diastolic (hollow circles)');
-    await expect(legend).toContainText('Mean 106.3 mmHg (n=4, dashed line)');
-    await expect(legend).toContainText('Mean 88.5 mmHg (n=4, dotted line)');
+    await expect(legend).toContainText('Each bar is one reading: top systolic, bottom diastolic.');
+    await expect(legend).toContainText('Systolic mean 106.3 mmHg (n=4, dashed line)');
+    await expect(legend).toContainText('Diastolic mean 88.5 mmHg (n=4, dotted line)');
+    // Reversed and equal pairs are stored as entered; an outlined bar says so.
+    await expect(legend).toContainText(
+      'Outlined bar: diastolic is equal to or above systolic in this reading.',
+    );
 
-    const chart = pressure.getByRole('img', {
+    const chart = pressure.getByRole('group', {
       name: /Systolic and diastolic blood-pressure readings/,
     });
-    const scatters = chart.locator('.recharts-scatter');
-    await expect(scatters).toHaveCount(2);
-    // Systolic: filled symbol paths; diastolic: outlined circles.
-    await expect(scatters.nth(0).locator('.recharts-scatter-symbol path')).toHaveCount(4);
-    await expect(scatters.nth(1).locator('.recharts-scatter-symbol circle')).toHaveCount(4);
-    const ranges = chart.getByTestId('pressure-range');
-    await expect(ranges).toHaveCount(4);
-    const positions = await chart.evaluate((element) => {
-      const bars = [...element.querySelectorAll<SVGLineElement>('[data-testid="pressure-range"]')];
-      const groups = element.querySelectorAll('.recharts-scatter');
-      const upper = groups[0]!.querySelectorAll<SVGGraphicsElement>('.recharts-scatter-symbol');
-      const lower = groups[1]!.querySelectorAll<SVGCircleElement>('circle');
-      return bars.map((bar, index) => {
-        const transform = bar.getScreenCTM()!;
-        const x = transform.a * bar.x1.baseVal.value + transform.e;
-        const y1 = transform.d * bar.y1.baseVal.value + transform.f;
-        const y2 = transform.d * bar.y2.baseVal.value + transform.f;
-        const top = upper[index]!.getBoundingClientRect();
-        const bottom = lower[index]!.getBoundingClientRect();
+    const bars = chart.getByTestId('pressure-bar');
+    await expect(bars).toHaveCount(4);
+    const geometry = await bars.evaluateAll((rects) =>
+      rects.map((rect) => {
+        const box = rect.getBoundingClientRect();
         return {
-          x,
-          y1,
-          y2,
-          upperX: top.x + top.width / 2,
-          upperMin: top.top,
-          upperMax: top.bottom,
-          lowerX: bottom.x + bottom.width / 2,
-          lowerY: bottom.y + bottom.height / 2,
+          systolic: rect.getAttribute('data-systolic'),
+          diastolic: rect.getAttribute('data-diastolic'),
+          left: box.left,
+          right: box.right,
+          top: box.top,
+          bottom: box.bottom,
+          fill: getComputedStyle(rect).fill,
         };
-      });
-    });
-    for (const point of positions) {
-      expect(point.x).toBeCloseTo(point.upperX, 1);
-      expect(point.x).toBeCloseTo(point.lowerX, 1);
-      expect(point.y1).toBeGreaterThanOrEqual(point.upperMin);
-      expect(point.y1).toBeLessThanOrEqual(point.upperMax);
-      expect(point.y2).toBeCloseTo(point.lowerY, 1);
-    }
-    expect(positions[0]!.y1).toBeLessThan(positions[0]!.y2);
-    expect(positions[2]!.y1).toBeGreaterThan(positions[2]!.y2);
-    expect(positions[3]!.y1).toBeCloseTo(positions[3]!.y2, 5);
-    const diastolicFill = await scatters
-      .nth(1)
-      .locator('circle')
-      .first()
-      .evaluate((circle) => getComputedStyle(circle).fill);
-    const systolicFill = await scatters
-      .nth(0)
-      .locator('path')
-      .first()
-      .evaluate((path) => getComputedStyle(path).fill);
-    expect(diastolicFill).not.toBe(systolicFill);
+      }),
+    );
+    expect(geometry.map((bar) => `${bar.systolic}/${bar.diastolic}`)).toEqual([
+      '120/80',
+      '130/84',
+      '75/90',
+      '100/100',
+    ]);
+    // Higher values sit higher: 130/84 reaches above 120/80, and its bottom is higher too.
+    expect(geometry[1]!.top).toBeLessThan(geometry[0]!.top);
+    expect(geometry[1]!.bottom).toBeLessThan(geometry[0]!.bottom);
+    // Two readings on one day stand side by side, in time order, without touching.
+    expect(geometry[3]!.left).toBeGreaterThan(geometry[2]!.right);
+    expect(geometry[3]!.left - geometry[2]!.right).toBeLessThan(4);
+    // The equal pair keeps a visible minimum height; outlined bars are not filled with ink.
+    expect(geometry[3]!.bottom - geometry[3]!.top).toBeGreaterThanOrEqual(4);
+    expect(geometry[2]!.fill).not.toBe(geometry[0]!.fill);
+    expect(geometry[3]!.fill).toBe(geometry[2]!.fill);
+    // Data marks are tinted (muted Iris), not neutral ink.
+    expect(isNeutral(geometry[0]!.fill)).toBe(false);
 
-    // Mean reference lines differ in dash pattern, not only in colour.
+    // Mean lines differ in dash pattern, not only in colour.
     const dashes = await chart
-      .locator('.recharts-reference-line line')
+      .locator('[data-testid^="mean-"]')
       .evaluateAll((lines) => lines.map((line) => getComputedStyle(line).strokeDasharray));
     expect(dashes).toHaveLength(2);
     expect(dashes[0]).not.toBe(dashes[1]);
     expect(dashes.every((dash) => dash !== 'none')).toBe(true);
-    await expect(chart.locator('.recharts-scatter-line')).toHaveCount(0);
+
+    // The readout names the latest bar exactly; arrow keys move it and announce it.
+    const readout = chart.getByTestId('pressure-readout');
+    await expect(readout).toContainText('Latest');
+    await expect(readout).toContainText('100/100 mmHg');
+    const ring = chart.getByTestId('selection-ring');
+    const paint = (bar: Locator) =>
+      bar.evaluate((rect) => ({
+        fill: getComputedStyle(rect).fill,
+        stroke: getComputedStyle(rect).stroke,
+      }));
+    await expect(ring).toHaveCount(0);
+    await chart.focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect(readout).toContainText('Selected');
+    await expect(readout).toContainText('75/90 mmHg');
+    await expect(chart.locator('[aria-live="polite"]')).toContainText('75/90 mmHg');
+    // Selection is marked by a ring, not by colour alone, and a selected outlined bar
+    // stays hollow while its outline takes the accent.
+    await expect(ring).toHaveCount(1);
+    const selectedHollow = await paint(bars.nth(2));
+    const plainHollow = await paint(bars.nth(3));
+    await expect(bars.nth(2)).toHaveAttribute('data-selected', 'true');
+    expect(selectedHollow.fill).toBe(plainHollow.fill);
+    expect(selectedHollow.stroke).not.toBe(plainHollow.stroke);
+    await page.keyboard.press('Home');
+    await expect(readout).toContainText('120/80 mmHg');
+    await expect(readout).toContainText('pulse 60 bpm');
+    // A selected filled bar takes the full accent; the others keep the muted tint.
+    await expect(ring).toHaveCount(1);
+    await expect(bars.nth(0)).toHaveAttribute('data-selected', 'true');
+    expect((await paint(bars.nth(0))).fill).not.toBe(geometry[1]!.fill);
+    expect((await paint(bars.nth(1))).fill).toBe(geometry[1]!.fill);
+    expect(await ring.evaluate((rect) => getComputedStyle(rect).stroke)).toBe(
+      (await paint(bars.nth(0))).fill,
+    );
+    await page.keyboard.press('Escape');
+    await expect(readout).toContainText('Latest');
+    await expect(ring).toHaveCount(0);
 
     const pulse = page.getByRole('region', { name: 'Pulse', exact: true });
     await expect(pulse.getByRole('list', { name: 'Chart legend' })).toContainText(
-      'Pulse (filled diamonds)',
+      "Each tick is one reading's pulse.",
     );
-    await expect(pulse.getByRole('img', { name: /Pulse readings/ })).toBeVisible();
-    await expect(pulse.getByTestId('pressure-range')).toHaveCount(0);
+    await expect(pulse.getByRole('group', { name: /Pulse readings/ })).toBeVisible();
+    await expect(pulse.getByTestId('pressure-bar')).toHaveCount(0);
   } finally {
     await context.close();
   }
 });
 
-test('a single reading draws one point without a mean line', async ({ browser }) => {
+test('a single reading draws one bar without a mean line', async ({ browser }) => {
   const account = await createBrowserAccount('dash-single');
   const context = await newIsolatedContext(browser, { viewport: DESKTOP, timeZone: 'UTC' });
   const page = await context.newPage();
@@ -204,15 +233,17 @@ test('a single reading draws one point without a mean line', async ({ browser })
       { occurredAt: utcDaysAgo(4, 8), systolic: 121, diastolic: 79, pulse: null },
     ]);
     const pressure = page.getByRole('region', { name: 'Blood pressure', exact: true });
-    const chart = pressure.getByRole('img', { name: /blood-pressure readings/ });
-    await expect(chart.locator('.recharts-scatter-symbol')).toHaveCount(2);
-    await expect(chart.getByTestId('pressure-range')).toHaveCount(1);
-    await expect(chart.locator('.recharts-reference-line')).toHaveCount(0);
-    await expect(pressure.getByRole('list', { name: 'Chart legend' })).not.toContainText('Mean');
+    const chart = pressure.getByRole('group', { name: /blood-pressure readings/ });
+    await expect(chart.getByTestId('pressure-bar')).toHaveCount(1);
+    await expect(chart.locator('[data-testid^="mean-"]')).toHaveCount(0);
+    await expect(pressure.getByRole('list', { name: 'Chart legend' })).not.toContainText('mean');
+    await expect(pressure.getByRole('list', { name: 'Chart legend' })).not.toContainText(
+      'Outlined',
+    );
     // No pulse recorded: the pulse card explains it instead of drawing an empty chart.
     const pulse = page.getByRole('region', { name: 'Pulse', exact: true });
     await expect(pulse).toContainText('No pulse readings in this range.');
-    await expect(pulse.getByRole('img')).toHaveCount(0);
+    await expect(pulse.getByRole('group')).toHaveCount(0);
     await expect(kpi(page, 'Period mean')).toContainText('No pulse readings');
     await expect(kpi(page, 'Latest reading')).toContainText('Pulse not recorded');
   } finally {
@@ -519,7 +550,9 @@ test.describe('automated accessibility checks', () => {
             { occurredAt: utcDaysAgo(2, 7), systolic: 124, diastolic: 80, pulse: null },
             { occurredAt: utcDaysAgo(1, 19), systolic: 129, diastolic: 83, pulse: 70 },
           ]);
-          await expect(page.locator('.recharts-scatter-symbol').first()).toBeVisible();
+          await expect(
+            page.getByTestId('pulse-chart').locator('[data-value]').first(),
+          ).toBeVisible();
           const scan = () =>
             new AxeBuilder({ page })
               .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])

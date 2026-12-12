@@ -341,42 +341,27 @@ for (const viewport of [
       expect(current.underline).toContain('underline');
       expect(other.underline).not.toContain('underline');
 
-      // Chart series: distinct marker shapes, a hollow circle that stays hollow, distinct
-      // mean-line dashes, all drawn in a colour that differs from the background.
-      const pressure = page.getByRole('img', { name: /^Systolic and diastolic/ });
-      const series = await pressure.evaluate((chart) =>
-        [...chart.querySelectorAll('.recharts-scatter')].map((group) => {
-          const shape = group.querySelector(
-            '.recharts-scatter-symbol path, .recharts-scatter-symbol circle',
-          )!;
-          const style = getComputedStyle(shape);
-          return {
-            shape:
-              shape.tagName === 'circle'
-                ? 'circle'
-                : shape.getAttribute('d')?.replace(/[\d.\-\s,]+/g, ''),
-            fill: style.fill,
-            stroke: style.stroke,
-          };
-        }),
-      );
-      expect(series).toHaveLength(2);
-      const [systolic, diastolic] = series;
-      expect(systolic!.shape).not.toBe(diastolic!.shape);
-      expect(diastolic!.shape).toBe('circle');
-      expect(systolic!.fill).not.toBe(canvas);
-      expect(diastolic!.stroke).not.toBe(canvas);
-      expect(diastolic!.fill).not.toBe(diastolic!.stroke);
-      const barStroke = await pressure
-        .getByTestId('pressure-range')
+      // BP bars stay drawn in a system colour that differs from the background, and the
+      // two mean lines keep distinct dash patterns.
+      const pressure = page.getByRole('group', { name: /^Systolic and diastolic/ });
+      const barFill = await pressure
+        .getByTestId('pressure-bar')
         .first()
-        .evaluate((bar) => getComputedStyle(bar).stroke);
-      expect(barStroke).not.toBe(canvas);
-      const dashes = await pressure.evaluate((chart) =>
-        [...chart.querySelectorAll('.recharts-reference-line line')].map(
-          (line) => getComputedStyle(line).strokeDasharray,
-        ),
-      );
+        .evaluate((bar) => getComputedStyle(bar).fill);
+      expect(barFill).not.toBe(canvas);
+      // The selected bar and its ring use a system colour too, and the ring is drawn.
+      await pressure.focus();
+      await page.keyboard.press('ArrowLeft');
+      const selected = pressure.locator('[data-testid="pressure-bar"][data-selected="true"]');
+      await expect(selected).toHaveCount(1);
+      expect(await selected.evaluate((bar) => getComputedStyle(bar).fill)).not.toBe(canvas);
+      const ring = pressure.getByTestId('selection-ring');
+      await expect(ring).toHaveCount(1);
+      expect(await ring.evaluate((rect) => getComputedStyle(rect).stroke)).not.toBe(canvas);
+      await page.keyboard.press('Escape');
+      const dashes = await pressure
+        .locator('[data-testid^="mean-"]')
+        .evaluateAll((lines) => lines.map((line) => getComputedStyle(line).strokeDasharray));
       expect(new Set(dashes).size).toBe(2);
       await walkTrackerViews(page, async () => {
         const modal = page.locator('dialog[open]').last();

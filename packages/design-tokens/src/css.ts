@@ -1,6 +1,6 @@
 import {
-  elevation,
   font,
+  iconSize,
   layout,
   motion,
   radius,
@@ -47,14 +47,15 @@ function staticDeclarations(): string {
     ...Object.entries(radius).map(
       ([key, value]) => [`radius-${key}`, key === 'pill' ? `${value}px` : rem(value)] as const,
     ),
+    ...Object.entries(iconSize).map(([key, value]) => [`icon-size-${key}`, rem(value)] as const),
     ...Object.entries(typeScale).flatMap(([key, style]) => [
       [`font-size-${kebab(key)}`, rem(style.size)] as const,
       [`line-height-${kebab(key)}`, rem(style.lineHeight)] as const,
       [`font-weight-${kebab(key)}`, String(style.weight)] as const,
     ]),
-    ...Object.entries(elevation).map(([key, level]) => [`shadow-${key}`, level.web] as const),
     ['duration-fast', `${motion.durationFast}ms`],
     ['duration-base', `${motion.durationBase}ms`],
+    ['duration-slow', `${motion.durationSlow}ms`],
     ['easing-standard', `cubic-bezier(${motion.easingStandard.join(', ')})`],
     ['sidebar-width', rem(layout.sidebarWidth)],
     ['rail-width', rem(layout.railWidth)],
@@ -112,6 +113,7 @@ ${colorDeclarations(themes.light, '  ')}
   :root {
     --duration-fast: 0ms;
     --duration-base: 0ms;
+    --duration-slow: 0ms;
   }
 }
 `;

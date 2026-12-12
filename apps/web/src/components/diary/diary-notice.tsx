@@ -3,7 +3,9 @@
 import { useTranslations } from 'use-intl';
 
 import { useMessageText } from '../i18n/formatters';
-import { CloseIcon } from '../ui/icons';
+import { checkCircle, warningCircle, x } from '@ownhealth/icons';
+
+import { Icon } from '../ui/icon';
 import { useDiary } from './diary-provider';
 
 /**
@@ -22,7 +24,10 @@ export function DiaryNotice() {
           className={isError ? 'notice callout callout-error' : 'notice callout callout-success'}
         >
           <div className="notice-content">
-            <p className="callout-title">{message(notice.message)}</p>
+            <p className="callout-title">
+              <Icon icon={isError ? warningCircle : checkCircle} size="sm" />
+              <span>{message(notice.message)}</span>
+            </p>
             {isError && notice.message.sessionExpired ? (
               <a href="/login" target="_blank" rel="noreferrer">
                 {t('common.openSignIn')}
@@ -54,7 +59,7 @@ export function DiaryNotice() {
             aria-label={t('common.dismiss')}
             onClick={dismissNotice}
           >
-            <CloseIcon />
+            <Icon icon={x} />
           </button>
         </div>
       ) : null}

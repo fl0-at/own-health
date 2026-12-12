@@ -18,8 +18,8 @@ import {
 
 import { useSettings } from '../settings/settings-provider';
 
-export const RANGE_PRESET_DAYS = [7, 30, 90, 365] as const;
-export const DEFAULT_RANGE_PRESET_DAYS = 30;
+export const RANGE_PRESET_DAYS = [7, 14, 30, 90, 365] as const;
+export const DEFAULT_RANGE_PRESET_DAYS = 14;
 
 export interface DisplayRange {
   readonly fromDate: string;
@@ -90,7 +90,7 @@ export function customRangeError(
  * zone, loaded with the layout on the server; it is null only when settings
  * could not be loaded. The device zone is only used to record new entries.
  * The range lives only in this client state: it survives navigation inside the
- * app and resets to the last 30 days on a full page load. Nothing is stored in
+ * app and resets to the last 14 days on a full page load. Nothing is stored in
  * a cookie, in web storage or in the URL.
  */
 export function DisplayProvider({ children }: { readonly children: ReactNode }) {

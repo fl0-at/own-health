@@ -35,6 +35,7 @@
     "deviceTimeZone": "Dieses Gerät verwendet {deviceZone}. Daten und Tage werden in {zone} angezeigt, der Zeitzone aus den Einstellungen; neue Einträge speichern die Zeitzone des Geräts.",
     "theme": {
       "label": "Design",
+      "current": "Design: {theme}",
       "system": "Design des Systems",
       "light": "Helles Design",
       "dark": "Dunkles Design"
@@ -257,10 +258,8 @@
       "statusDaily": "Tagesmittelwerte",
       "pressureTitle": "Blutdruck",
       "pulseTitle": "Puls",
-      "descriptionRaw": "Einzelne Messwerte. Die Punkte sind nicht verbunden.",
-      "descriptionDaily": "Tagesmittelwerte stehen am Beginn des jeweiligen lokalen Datums. Jeder Tag ist nach Messwerten gewichtet; die Punkte sind nicht verbunden.",
-      "pressureDescriptionRaw": "Jeder Balken verbindet den diastolischen und den systolischen Wert eines Messwerts. Einzelne Messwerte sind nicht verbunden.",
-      "pressureDescriptionDaily": "Jeder Balken verbindet die diastolischen und systolischen Tagesmittelwerte am Beginn des lokalen Datums. Tagesmittelwerte sind nach Messwerten gewichtet; einzelne Tage sind nicht verbunden.",
+      "descriptionRaw": "Die Messwerte eines Tages stehen nebeneinander, der älteste zuerst. Tage ohne Messwerte bleiben leer.",
+      "descriptionDaily": "Jeder Tagesmittelwert ist nach Messwerten gewichtet. Tage ohne Messwerte bleiben leer.",
       "noPressure": "Keine Blutdruck-Messwerte in diesem Zeitraum.",
       "pressureLabel": "Systolische und diastolische {mode, select, raw {Blutdruck-Messwerte} other {Blutdruck-Tagesmittelwerte}} vom {from} bis {through}.",
       "pulseLabel": "{mode, select, raw {Pulswerte} other {Puls-Tagesmittelwerte}} vom {from} bis {through}.",
@@ -286,40 +285,45 @@
   },
   "chart": {
     "legend": "Diagrammlegende",
-    "series": {
-      "systolic": {
-        "label": "Systolisch",
-        "marker": "gefüllte Dreiecke"
-      },
-      "diastolic": {
-        "label": "Diastolisch",
-        "marker": "leere Kreise"
-      },
-      "pulse": {
-        "label": "Puls",
-        "marker": "gefüllte Rauten"
-      }
-    },
-    "legendSeries": "{series} <muted>({marker})</muted>",
-    "legendMean": "Mittelwert {value} {unit} <muted>(n={count}, {line, select, dashed {gestrichelte Linie} other {gepunktete Linie}})</muted>",
-    "measurementTime": "Messzeitpunkt",
-    "valueWithUnit": "{value} {unit}",
     "scalar": {
       "statusRaw": "Einzelne Beobachtungen",
       "statusDaily": "Tagesmittelwerte",
       "statusTotals": "Tagessummen",
-      "descriptionPoints": "Die Punkte sind nicht verbunden. Die Achse umfasst den gewählten Zeitraum.",
+      "descriptionPoints": "Die Werte eines Tages stehen nebeneinander, der älteste zuerst. Tage ohne Einträge bleiben leer.",
       "descriptionTotals": "Balken zeigen beobachtete Tagessummen. Fehlende Einträge sind keine beobachtete Null.",
-      "legendSeries": "{name}: {marker, select, numeric {gefüllte Rauten} count {gefüllte Balken, leerer Kreis bei beobachteter Null} other {umrandete Balken, Quadrat bei beobachteter Null}} ({unit}).",
+      "legendSeries": "{name}: {marker, select, numeric {kurze waagrechte Striche} other {Balken der Tagessummen}} ({unit}).",
       "legendMean": "Gestrichelter Mittelwert im Zeitraum: {value} {unit}; {pounds, select, yes {Summe in gespeicherten kg} other {Summe}} {sum} / {count, plural, one {# Eintrag} other {# Einträge}} (nach Einträgen gewichtet).",
-      "legendMissingGap": "Keine Einträge: Lücke. Beobachtete Null: Markierung auf der Grundlinie.",
-      "legendMissingZero": "Keine Einträge: Platzhalter mit Höhe null nach ausdrücklicher Regel, keine Beobachtung. Beobachtete Null: Markierung auf der Grundlinie.",
-      "label": "{name}: {numeric, select, yes {Punkte} other {Tagessummen}} in {unit}. Genaue Werte in der Datentabelle.",
+      "legendMissingGap": "Keine Einträge: nichts gezeichnet. Beobachtete Null: umrandetes Quadrat auf der Grundlinie.",
+      "legendMissingZero": "Keine Einträge: gepunkteter Platzhalter nach ausdrücklicher Regel, keine Beobachtung. Beobachtete Null: umrandetes Quadrat auf der Grundlinie.",
+      "label": "{name}: {numeric, select, yes {Werte} other {Tagessummen}} in {unit}. Genaue Werte in der Datentabelle.",
       "unitSeconds": "Sekunden",
       "unitCount": "Anzahl",
       "unitValue": "Wert",
       "noEntries": "Keine Einträge",
       "tooltip": "{date}: {observed, select, yes {{withUnit, select, yes {{value} {unit}} other {{value}}}} other {Keine Einträge}}; {samples, plural, one {# Eintrag} other {# Einträge}}{exact, select, storedKg {; gespeichert in kg {exactValue}} seconds {; genau {exactValue} Sekunden} yes {; genau {exactValue}} other {}}"
+    },
+    "bars": {
+      "keyReadings": "Jeder Balken ist ein Messwert: oben systolisch, unten diastolisch.",
+      "keyDays": "Jeder Balken ist ein Tagesmittelwert: oben systolisch, unten diastolisch.",
+      "meanSystolic": "Systolischer Mittelwert {value} {unit} <muted>(n={count}, gestrichelte Linie)</muted>",
+      "meanDiastolic": "Diastolischer Mittelwert {value} {unit} <muted>(n={count}, gepunktete Linie)</muted>",
+      "outlinedReading": "Umrandeter Balken: Der diastolische Wert ist gleich oder höher als der systolische in diesem Messwert.",
+      "outlinedDay": "Umrandeter Balken: Der diastolische Mittelwert ist an diesem Tag gleich oder höher als der systolische.",
+      "dailyFallback": "Bei dieser Breite passen nicht alle Messwerte nebeneinander, daher zeigt jeder Balken einen Tagesmittelwert. Alle Messwerte stehen in der Datentabelle.",
+      "latest": "Neuester",
+      "selected": "Ausgewählt",
+      "readoutReading": "{time} · <value>{systolic}/{diastolic}</value> {unit}{hasPulse, select, yes { · Puls {pulse} {pulseUnit}} other {}}",
+      "readoutDay": "{date} · <value>{systolic}/{diastolic}</value> {unit} · {count, plural, one {# Messwert} other {# Messwerte}}",
+      "hint": "Mit den Pfeiltasten wechselst du zwischen den Balken. Alle Werte stehen in der Datentabelle."
+    },
+    "ticks": {
+      "keyPulseReadings": "Jeder Strich ist der Puls eines Messwerts.",
+      "keyPulseDays": "Jeder Strich ist ein Puls-Tagesmittelwert.",
+      "meanPulse": "Mittelwert {value} {unit} <muted>(n={count}, gestrichelte Linie)</muted>",
+      "stacked": "Bei dieser Breite passen die Werte eines Tages nicht nebeneinander, daher stehen sie übereinander. Alle Werte stehen in der Datentabelle.",
+      "readoutPulseReading": "{time} · <value>{pulse}</value> {unit}",
+      "readoutPulseDay": "{date} · <value>{pulse}</value> {unit} · {count, plural, one {# Messwert} other {# Messwerte}}",
+      "hint": "Mit den Pfeiltasten wechselst du zwischen den Werten. Alle Werte stehen in der Datentabelle."
     }
   },
   "recent": {
@@ -532,6 +536,10 @@
   },
   "settings": {
     "subtitle": "Anzeigeeinstellungen und optionale Profildaten.",
+    "appearance": {
+      "title": "Darstellung",
+      "help": "Gilt sofort und wird nur auf diesem Gerät gespeichert."
+    },
     "retry": "Erneut versuchen",
     "retrying": "Wird wiederholt…",
     "conflict": {

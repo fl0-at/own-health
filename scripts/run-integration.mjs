@@ -103,7 +103,7 @@ function newestBuildInput() {
     'apps/web/next.config.ts',
     'apps/web/package.json',
     'apps/web/tsconfig.json',
-    ...['contracts', 'domain', 'design-tokens', 'database'].flatMap((name) => [
+    ...['contracts', 'domain', 'design-tokens', 'icons', 'database'].flatMap((name) => [
       `packages/${name}/src`,
       `packages/${name}/package.json`,
     ]),

@@ -107,9 +107,7 @@ for (const kind of ['numeric', 'count', 'duration'] as const) {
         await expect(page.getByTestId('scalar-mean')).toHaveText(
           formatExactDecimalMean(detail.summary.mean, tracker.displayPrecision ?? 1)!,
         );
-        await expect(
-          page.getByTestId('scalar-chart').locator('.recharts-reference-line'),
-        ).toHaveCount(1);
+        await expect(page.getByTestId('scalar-chart').getByTestId('mean-value')).toHaveCount(1);
       } else if ('total' in detail.summary) {
         await expect(page.getByTestId('scalar-value')).toHaveText(
           kind === 'duration' ? formatDurationSeconds(detail.summary.total) : detail.summary.total,
@@ -118,13 +116,16 @@ for (const kind of ['numeric', 'count', 'duration'] as const) {
           expected.reduce((sum, point) => sum + BigInt(point.exact ?? '0'), 0n).toString(),
         ).toBe(detail.summary.total);
       }
-      await expect(markers.first().locator('title')).toContainText(
-        expected.find((point) => point.observed)!.text,
-      );
-      await markers.first().hover();
-      await expect(page.locator('.recharts-tooltip-wrapper')).toContainText(
-        expected.find((point) => point.observed)!.text,
-      );
+      // The readout names the latest value; hovering a mark names that one exactly.
+      const readout = page.getByTestId('scalar-readout');
+      await expect(readout).toContainText('Latest');
+      await expect(readout).toContainText(expected.filter((point) => point.observed).at(-1)!.text);
+      const box = (await markers.first().boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(readout).toContainText('Selected');
+      await expect(readout).toContainText(expected.find((point) => point.observed)!.text);
+      // The hovered mark is selected with a ring, not by colour alone.
+      await expect(page.getByTestId('scalar-chart').getByTestId('selection-ring')).toHaveCount(1);
       if (kind === 'numeric') {
         const dailyResponse = page.waitForResponse(
           (response) =>
@@ -142,9 +143,7 @@ for (const kind of ['numeric', 'count', 'duration'] as const) {
           ),
         ).toEqual(dailyData.filter((point) => point.observed).map((point) => point.exact));
         await expect(page.getByTestId('scalar-count')).toHaveText(String(daily.summary.count));
-        await expect(
-          page.getByTestId('scalar-chart').locator('.recharts-reference-line'),
-        ).toHaveCount(1);
+        await expect(page.getByTestId('scalar-chart').getByTestId('mean-value')).toHaveCount(1);
         for (const [index, point] of dailyData.entries()) {
           await expect(rows.nth(index)).toHaveAttribute('data-exact', point.exact ?? '');
         }
@@ -343,23 +342,10 @@ for (const viewport of [
         if (await chart.count()) {
           const marker = chart.locator('[data-exact]').first();
           await expect(marker).toBeVisible();
-          const drawing = await marker.evaluate((element) => {
-            const shape = element.matches('path')
-              ? element
-              : element.querySelector('rect, circle')!;
-            const style = getComputedStyle(shape);
-            return { tag: shape.tagName, fill: style.fill, stroke: style.stroke };
-          });
-          expect(drawing.fill).not.toBe('none');
-          if (
-            await page
-              .getByText('outlined bars, square at observed zero', { exact: false })
-              .filter({ visible: true })
-              .count()
-          ) {
-            expect(drawing.stroke).not.toBe('none');
-            expect(drawing.fill).not.toBe(drawing.stroke);
-          }
+          const fill = await marker.evaluate(
+            (element) => getComputedStyle(element.querySelector('rect')!).fill,
+          );
+          expect(fill).not.toBe('none');
         }
       });
     } finally {

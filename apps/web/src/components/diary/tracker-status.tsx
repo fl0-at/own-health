@@ -5,7 +5,9 @@ import { useTranslations } from 'use-intl';
 
 import { useMessageText } from '../i18n/formatters';
 import { StatePanel } from '../ui/state-panel';
-import { AlertIcon, LockIcon } from '../ui/icons';
+import { lockSimple, warningCircle } from '@ownhealth/icons';
+
+import { Icon } from '../ui/icon';
 import { useDiary } from './diary-provider';
 
 /**
@@ -48,7 +50,7 @@ export function TrackerStatus({ inPage = false }: { readonly inPage?: boolean })
     <StatePanel
       tone="error"
       testId="tracker-setup-error"
-      icon={expired ? <LockIcon /> : <AlertIcon />}
+      icon={expired ? <Icon icon={lockSimple} /> : <Icon icon={warningCircle} />}
       title={expired ? t('common.sessionExpired') : t('setup.notReadyTitle')}
       actions={
         <>

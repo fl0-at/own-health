@@ -1,34 +1,31 @@
+/* Empty, error, expired-session and setup states. Left-aligned and stacked: a 32 px
+   Regular icon, the title, a sentence, at most one action. An empty state is a plain
+   card; an error is a callout (a 3 px danger rule, its icon and title in danger), with
+   no tinted fill. */
+
 .panel {
-  display: flex;
-  gap: var(--space-4);
-  align-items: flex-start;
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
   min-width: 0;
-  padding: var(--space-5);
+  padding: var(--card-padding);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  background: var(--color-surface-sunken);
-}
-
-.neutral {
-  border-style: dashed;
-  border-color: var(--color-border-strong);
+  background: var(--color-surface);
 }
 
 .error {
-  border-color: var(--color-danger);
-  border-left-width: 4px;
-  background: var(--color-danger-subtle);
+  border-inline-start: 3px solid var(--color-danger);
 }
 
 .icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: var(--min-target);
-  height: var(--min-target);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
+  display: flex;
   color: var(--color-text-muted);
+}
+
+.icon > svg {
+  width: var(--icon-size-xl);
+  height: var(--icon-size-xl);
 }
 
 .error .icon {
@@ -65,14 +62,4 @@
   flex-wrap: wrap;
   gap: var(--space-2);
   margin-top: var(--space-4);
-}
-
-@media (max-width: 39.99rem) {
-  .panel {
-    padding: var(--space-4);
-  }
-
-  .icon {
-    display: none;
-  }
 }

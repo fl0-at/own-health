@@ -18,9 +18,14 @@
   line-height: var(--line-height-body-sm);
   text-decoration: none;
   cursor: pointer;
-  transition:
-    background-color var(--duration-fast) var(--easing-standard),
-    border-color var(--duration-fast) var(--easing-standard);
+}
+
+/*
+ * An icon keeps its size beside a long label. Squeezed to zero width, an icon disappears,
+ * and Chromium reports its path unscaled, far past the button.
+ */
+.button > svg {
+  flex-shrink: 0;
 }
 
 .button:hover:not(:disabled) {
@@ -28,20 +33,24 @@
   background: var(--color-accent-hover);
 }
 
+/* Disabled: muted text on the neutral hover fill, never opacity, so the label keeps
+   its contrast. */
 .button:disabled {
-  opacity: 0.6;
+  border-color: var(--color-hover);
+  background: var(--color-hover);
+  color: var(--color-text-muted);
   cursor: not-allowed;
 }
 
 .button-secondary {
   border-color: var(--color-border-strong);
-  background: var(--color-surface-raised);
+  background: transparent;
   color: var(--color-text);
 }
 
 .button-secondary:hover:not(:disabled) {
-  border-color: var(--color-text-muted);
-  background: var(--color-surface-sunken);
+  border-color: var(--color-border-strong);
+  background: var(--color-hover);
 }
 
 /* A data-losing action. The label always names it ("Delete reading"); colour only reinforces. */
@@ -120,10 +129,22 @@ fieldset {
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
-  background: var(--color-surface-sunken);
+  /* The card colour; raised surfaces (sheet, panels, dialogs) set the sunken fill. */
+  background: var(--field-fill, var(--color-surface));
   color: var(--color-text);
   font: inherit;
   font-variant-numeric: var(--font-numeric);
+}
+
+/* An invalid field: a 2 px danger border (the second pixel drawn inside, so nothing
+   moves) next to the error text with its icon. */
+.input[aria-invalid='true'],
+.select[aria-invalid='true'],
+.field input[aria-invalid='true'],
+.field select[aria-invalid='true'],
+.field textarea[aria-invalid='true'] {
+  border-color: var(--color-danger);
+  box-shadow: inset 0 0 0 1px var(--color-danger);
 }
 
 .textarea,
@@ -137,11 +158,14 @@ fieldset {
 .field input:disabled,
 .field select:disabled,
 .field textarea:disabled {
-  opacity: 0.7;
+  border-color: var(--color-border);
+  background: var(--color-hover);
+  color: var(--color-text-muted);
   cursor: not-allowed;
 }
 
 .input-measurement {
+  min-height: 3rem;
   font-size: var(--font-size-title);
   font-weight: 600;
 }
@@ -192,5 +216,14 @@ fieldset {
   .field textarea:disabled {
     border-color: GrayText;
     color: GrayText;
+  }
+
+  /* The inset second pixel is dropped in forced colours; keep a 2 px border. */
+  .input[aria-invalid='true'],
+  .select[aria-invalid='true'],
+  .field input[aria-invalid='true'],
+  .field select[aria-invalid='true'],
+  .field textarea[aria-invalid='true'] {
+    border-width: 2px;
   }
 }

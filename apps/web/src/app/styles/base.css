@@ -161,17 +161,36 @@ a:hover {
 
 /* ---------- Surfaces ---------- */
 
+/* Card padding and the gap between page sections: phone, tablet, desktop. Page gutters
+   (16, 24, 32) are set on .app-content. */
+:root {
+  --card-padding: var(--space-4);
+  --section-gap: var(--space-6);
+}
+
+@media (min-width: 40rem) {
+  :root {
+    --card-padding: var(--space-5);
+  }
+}
+
+@media (min-width: 64rem) {
+  :root {
+    --card-padding: var(--space-6);
+    --section-gap: var(--space-8);
+  }
+}
+
 .card {
   min-width: 0;
-  padding: var(--space-6);
+  padding: var(--card-padding);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
-  box-shadow: var(--shadow-1);
 }
 
 .card + .card {
-  margin-top: var(--space-6);
+  margin-top: var(--section-gap);
 }
 
 .card-header {
@@ -216,12 +235,15 @@ a:hover {
   height: 1rem;
 }
 
-/* Callouts carry their meaning in text; the colour only reinforces it. */
+/*
+ * Callouts carry their meaning in text; the colour only reinforces it. The fill stays
+ * neutral: an outcome shows as a 3 px rule at the inline start and a coloured title.
+ */
 .callout {
   margin-bottom: var(--space-4);
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--color-border);
-  border-left-width: 4px;
+  border-inline-start-width: 3px;
   border-radius: var(--radius-md);
   background: var(--color-surface-sunken);
 }
@@ -239,9 +261,22 @@ a:hover {
   font-weight: 600;
 }
 
+/* An outcome is always icon plus text: WarningCircle for errors, CheckCircle for success. */
+.callout-title,
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.callout-title > svg,
+.error > svg {
+  flex: none;
+  margin-block-start: 0.25rem;
+}
+
 .callout-error {
-  border-color: var(--color-danger);
-  background: var(--color-danger-subtle);
+  border-inline-start-color: var(--color-danger);
 }
 
 .callout-error .callout-title {
@@ -249,8 +284,7 @@ a:hover {
 }
 
 .callout-success {
-  border-color: var(--color-success);
-  background: var(--color-success-subtle);
+  border-inline-start-color: var(--color-success);
 }
 
 .callout-success .callout-title,
@@ -258,7 +292,7 @@ p.callout-success {
   color: var(--color-success);
 }
 
-/* Inline error text (sign-in form, sign-out, date range). */
+/* Inline error text (sign-in form, sign-out, date range, a field), after a WarningCircle. */
 .error {
   margin: 0 0 var(--space-4);
   color: var(--color-danger);
@@ -299,10 +333,8 @@ p.callout-success {
   color: var(--color-text-muted);
 }
 
-@media (max-width: 39.99rem) {
-  .card {
-    padding: var(--space-4);
-  }
+.login-theme {
+  margin-block-start: var(--space-6);
 }
 
 /* Forced colours (Windows contrast themes) replace author colours, backgrounds and

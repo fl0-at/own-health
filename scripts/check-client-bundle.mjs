@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Scans everything the browser can download from a production build
 // (apps/web/.next/static) and fails if it contains server-only code or a
-// secret.
+// secret. It also measures the JavaScript each page loads (gzip, as served
+// over the wire) and fails when a page exceeds its budget.
 //
 // Run after `pnpm build`. To also prove that secrets present in the
 // environment at build time are not inlined, build with sentinel values:
@@ -12,9 +13,24 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const staticDir = path.join(root, 'apps', 'web', '.next', 'static');
+const nextDir = path.join(root, 'apps', 'web', '.next');
+const staticDir = path.join(nextDir, 'static');
+
+// Client JavaScript budgets per page, in KiB after gzip: the framework, every
+// layout and the page itself. The longest matching route prefix applies.
+// Measured 2026-12-10 (milestone 2e baseline): signed-in pages 379-383 KiB,
+// sign-in 149 KiB. Removing Recharts (2e step 11, 2026-12-11) took the signed-in
+// pages to 271-275 KiB. Lower a budget when a change shrinks the bundle; never
+// raise one to make a change pass.
+const PAGE_BUDGETS_KIB = {
+  '(app)': 285,
+  '(public)/login': 155,
+  '_not-found': 155,
+  '_global-error': 140,
+};
 
 if (!existsSync(staticDir)) {
   process.stderr.write('No build output found. Run `pnpm build` first.\n');
@@ -97,6 +113,60 @@ if (files === 0) {
 if (findings.length > 0) {
   process.stderr.write(
     `Server-only code or secrets found in the client bundle:\n${findings.map((finding) => `  - ${finding}`).join('\n')}\n`,
+  );
+  process.exit(1);
+}
+// Per-page JavaScript: the root main files plus every entry (root layout,
+// group layout, page) listed in the page's client reference manifest.
+function budgetFor(route) {
+  const key = Object.keys(PAGE_BUDGETS_KIB)
+    .filter((prefix) => route === prefix || route.startsWith(`${prefix}/`))
+    .sort((a, b) => b.length - a.length)[0];
+  return key === undefined ? undefined : PAGE_BUDGETS_KIB[key];
+}
+
+const buildManifest = JSON.parse(readFileSync(path.join(nextDir, 'build-manifest.json'), 'utf8'));
+const serverAppDir = path.join(nextDir, 'server', 'app');
+const gzipSizes = new Map();
+function gzipSize(chunk) {
+  if (!gzipSizes.has(chunk)) {
+    gzipSizes.set(chunk, gzipSync(readFileSync(path.join(nextDir, chunk)), { level: 9 }).length);
+  }
+  return gzipSizes.get(chunk);
+}
+
+const pages = [];
+const overBudget = [];
+for (const file of walk(serverAppDir)) {
+  if (!file.endsWith('page_client-reference-manifest.js')) continue;
+  const route = path.relative(serverAppDir, path.dirname(file)).split(path.sep).join('/');
+  const match = /=\s*(\{.*\});?\s*$/s.exec(readFileSync(file, 'utf8'));
+  if (!match) {
+    process.stderr.write(`Cannot read the client reference manifest of ${route}.\n`);
+    process.exit(1);
+  }
+  const chunks = new Set(buildManifest.rootMainFiles);
+  for (const list of Object.values(JSON.parse(match[1]).entryJSFiles ?? {})) {
+    for (const chunk of list) chunks.add(chunk);
+  }
+  const kib = [...chunks].reduce((sum, chunk) => sum + gzipSize(chunk), 0) / 1024;
+  const budget = budgetFor(route);
+  pages.push(`  ${route}: ${kib.toFixed(1)} KiB gzip (budget ${budget ?? 'none'} KiB)`);
+  if (budget === undefined) {
+    overBudget.push(`${route} has no budget; add one to PAGE_BUDGETS_KIB`);
+  } else if (kib > budget) {
+    overBudget.push(`${route}: ${kib.toFixed(1)} KiB gzip exceeds its budget of ${budget} KiB`);
+  }
+}
+if (pages.length === 0) {
+  process.stderr.write('No page client reference manifests found; cannot measure page sizes.\n');
+  process.exit(1);
+}
+// Every page is listed, also when one is over budget, so a regression shows its context.
+process.stdout.write(`Client JavaScript per page:\n${pages.sort().join('\n')}\n`);
+if (overBudget.length > 0) {
+  process.stderr.write(
+    `Client JavaScript over budget:\n${overBudget.map((line) => `  - ${line}`).join('\n')}\n`,
   );
   process.exit(1);
 }

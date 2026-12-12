@@ -120,7 +120,7 @@ export async function setRange(
 /** Chooses a quick range ("Last N days") through the top-bar date-range selector. */
 export async function choosePreset(
   page: Page,
-  days: 7 | 30 | 90 | 365,
+  days: 7 | 14 | 30 | 90 | 365,
   language: UiLanguage = english,
 ): Promise<void> {
   await rangeTrigger(page, language).click();

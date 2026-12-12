@@ -115,6 +115,7 @@ export default tseslint.config(
       'packages/domain/src/**/*.ts',
       'packages/design-tokens/src/**/*.ts',
       'packages/i18n/src/**/*.ts',
+      'packages/icons/src/**/*.ts',
     ],
     rules: {
       'no-restricted-imports': [
@@ -135,7 +136,7 @@ export default tseslint.config(
                 'better-auth/*',
               ],
               message:
-                'packages/contracts, domain, design-tokens and i18n must stay platform-neutral.',
+                'packages/contracts, domain, design-tokens, i18n and icons must stay platform-neutral.',
             },
           ],
         },

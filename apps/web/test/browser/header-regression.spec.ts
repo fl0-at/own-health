@@ -67,7 +67,8 @@ for (const tag of ['en', 'de']) {
         page.getByLabel(language.text('range.through'), { exact: true }),
         page.getByRole('button', { name: language.text('range.apply') }),
       ];
-      expect(controls).toHaveLength(7);
+      // Five presets (7, 14, 30, 90 and 365 days), two dates and Apply.
+      expect(controls).toHaveLength(8);
       for (const control of controls) {
         await control.scrollIntoViewIfNeeded();
         const box = (await control.boundingBox())!;

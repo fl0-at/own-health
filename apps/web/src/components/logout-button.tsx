@@ -4,7 +4,9 @@ import { API_V1_PATHS } from '@ownhealth/contracts';
 import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { SignOutIcon } from './ui/icons';
+import { signOut, warningCircle } from '@ownhealth/icons';
+
+import { Icon } from './ui/icon';
 
 export function LogoutButton() {
   const t = useTranslations();
@@ -40,12 +42,13 @@ export function LogoutButton() {
         onClick={() => void onClick()}
         disabled={pending}
       >
-        <SignOutIcon />
+        <Icon icon={signOut} />
         <span className="logout-label">{t('shell.signOut')}</span>
       </button>
       {failed ? (
         <p className="error" role="alert">
-          {t('shell.signOutFailed')}
+          <Icon icon={warningCircle} size="sm" />
+          <span>{t('shell.signOutFailed')}</span>
         </p>
       ) : null}
     </div>

@@ -6,16 +6,18 @@ import { useLayoutEffect, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useDiary } from '../diary/diary-provider';
-import { DashboardIcon, HistoryIcon, PlusIcon, SettingsIcon } from '../ui/icons';
+import { gearSix, listBullets, plus, squaresFour } from '@ownhealth/icons';
+
+import { Icon } from '../ui/icon';
 
 /**
  * Navigation destinations. Only features that exist today are listed; a new
  * destination is added here when its feature ships, never before.
  */
 const DESTINATIONS = [
-  { href: '/', label: 'nav.dashboard', Icon: DashboardIcon },
-  { href: '/history', label: 'nav.history', Icon: HistoryIcon },
-  { href: '/settings', label: 'nav.settings', Icon: SettingsIcon },
+  { href: '/', label: 'nav.dashboard', icon: squaresFour },
+  { href: '/history', label: 'nav.history', icon: listBullets },
+  { href: '/settings', label: 'nav.settings', icon: gearSix },
 ] as const;
 
 /** Sidebar (desktop) and rail (tablet) navigation. */
@@ -25,22 +27,17 @@ export function SideNav() {
   return (
     <nav className="side-nav" aria-label={t('nav.main')}>
       <ul className="nav-list">
-        {DESTINATIONS.map(({ href, label, Icon }) => (
-          <li key={href}>
-            <Link
-              className="nav-link"
-              href={href}
-              aria-current={
-                pathname === href || (href === '/' && pathname.startsWith('/trackers/'))
-                  ? 'page'
-                  : undefined
-              }
-            >
-              <Icon />
-              <span className="nav-label">{t(label)}</span>
-            </Link>
-          </li>
-        ))}
+        {DESTINATIONS.map(({ href, label, icon }) => {
+          const current = pathname === href || (href === '/' && pathname.startsWith('/trackers/'));
+          return (
+            <li key={href}>
+              <Link className="nav-link" href={href} aria-current={current ? 'page' : undefined}>
+                <Icon icon={icon} weight={current ? 'fill' : 'regular'} />
+                <span className="nav-label">{t(label)}</span>
+              </Link>
+            </li>
+          );
+        })}
       </ul>
     </nav>
   );
@@ -52,6 +49,8 @@ export function BottomNav() {
   const pathname = usePathname();
   const { openSheet } = useDiary();
   const [dashboard, history] = DESTINATIONS;
+  const onDashboard = pathname === dashboard.href || pathname.startsWith('/trackers/');
+  const onHistory = pathname === history.href;
   const navRef = useRef<HTMLElement>(null);
   // Long labels, text spacing and the safe area make the bar taller than its minimum, so
   // the space reserved below the content follows its rendered height. The CSSOM write is
@@ -80,18 +79,16 @@ export function BottomNav() {
           <Link
             className="bottom-nav-link"
             href={dashboard.href}
-            aria-current={
-              pathname === dashboard.href || pathname.startsWith('/trackers/') ? 'page' : undefined
-            }
+            aria-current={onDashboard ? 'page' : undefined}
           >
-            <dashboard.Icon />
+            <Icon icon={dashboard.icon} weight={onDashboard ? 'fill' : 'regular'} />
             <span>{t(dashboard.label)}</span>
           </Link>
         </li>
         <li>
           <button className="bottom-nav-add" type="button" onClick={openSheet}>
             <span className="bottom-nav-add-icon">
-              <PlusIcon />
+              <Icon icon={plus} />
             </span>
             <span>{t('shell.addReading')}</span>
           </button>
@@ -100,9 +97,9 @@ export function BottomNav() {
           <Link
             className="bottom-nav-link"
             href={history.href}
-            aria-current={pathname === history.href ? 'page' : undefined}
+            aria-current={onHistory ? 'page' : undefined}
           >
-            <history.Icon />
+            <Icon icon={history.icon} weight={onHistory ? 'fill' : 'regular'} />
             <span>{t(history.label)}</span>
           </Link>
         </li>
