@@ -93,6 +93,7 @@ The database, including that account, is removed when the shell exits.
 - [`docs/operations/`](docs/operations) — first run, HTTPS, database roles, backup and recovery
 - [`packages/contracts/openapi/openapi.v1.json`](packages/contracts/openapi/openapi.v1.json) — API description
 - [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) — bundled third-party material and its licences
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — issues, pull requests and the checks every change must pass
 
 ## Security
 
