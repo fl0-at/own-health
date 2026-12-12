@@ -46,17 +46,22 @@ Measured on GitHub-hosted `ubuntu-24.04` runners (2 vCPUs; speed varies by up to
 between runs). "Time to result" runs from the first job's start to the last job's end;
 billed minutes round each job up to the minute.
 
-|                                                             | Runs                                  | Time to result (min / median / max) | Billed minutes per run (min / median / max) |
-| ----------------------------------------------------------- | ------------------------------------- | ----------------------------------- | ------------------------------------------- |
-| Before: one verify job + deployment                         | 13 (2026-12-08 to 12-12, PR and main) | 23.0 / 27.6 / 34.1 min              | 28 / 34 / 40                                |
-| Parallel jobs, one browser job (`010a5ec`)                  | 1                                     | 20.8 min                            | 33                                          |
-| Four shards + build cache (`066afd1`, `c7345ad`; same tree) | 5                                     | 7.7 / 9.7 / 10.3 min                | 41 / 46 / 48                                |
-| Two shards × two workers (`4914b7f`, reverted)              | 1 (failed)                            | 12.2 min                            | 36                                          |
+|                                                                      | Runs                                  | Time to result (min / median / max) | Billed minutes per run (min / median / max) |
+| -------------------------------------------------------------------- | ------------------------------------- | ----------------------------------- | ------------------------------------------- |
+| Before: one verify job + deployment                                  | 13 (2026-12-08 to 12-12, PR and main) | 23.0 / 27.6 / 34.1 min              | 28 / 34 / 40                                |
+| Parallel jobs, one browser job (`010a5ec`)                           | 1                                     | 20.8 min                            | 33                                          |
+| Four shards + build cache (`066afd1`, `c7345ad`, `b1ee778`; same CI) | 6 (5 passed)                          | 7.7 / 9.4 / 10.3 min                | 41 / 46 / 48                                |
+| Two shards × two workers (`4914b7f`, reverted)                       | 1 (failed)                            | 12.2 min                            | 36                                          |
 
-All five runs of the final setup passed: 121 browser tests passed and 11 screenshot-only
-tests skipped in every run, each test exactly once; shards took 6.9–9.8 min. The cost is
-about 12 more billed minutes per run (46 instead of 34): at the last 30 days' pace (41 runs)
-about 1,900 of the 2,000 minutes GitHub Free includes per month.
+Five of the six runs of the final setup passed, with 121 browser tests passed and 11
+screenshot-only tests skipped, each exactly once; shards took 6.9–9.8 min. The sixth
+(run 48981818908) failed in the known intermittent forced-colours focus check at phone
+width (the Tracker select was not focused after Shift+Tab, Tab, in the
+"history with every tracker archived" state), recorded above since 2d.7 from serial runs.
+Sharding does not change the test or its single worker; the intermittent remains open.
+
+The cost is about 12 more billed minutes per run (46 instead of 34): at the last 30 days'
+pace (41 runs) about 1,900 of the 2,000 minutes GitHub Free includes per month.
 
 ### Milestone 2e UI rework, steps 1–12 (2026-12-10 to 2026-12-11)
 
