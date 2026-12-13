@@ -44,6 +44,9 @@ pnpm test:restore           # encrypted backup and restore drill
   - `test/<name>` for adding or fixing tests only;
   - `chore/<name>` for maintenance: build, CI, dependency updates, tooling and repository
     housekeeping, for example `chore/ci-performance`.
+- Branches that tools create keep the tool's own prefix: `dependabot/` for Dependabot
+  and `claude/` for Claude working on an issue
+  ([`docs/claude-code-action.md`](docs/claude-code-action.md)).
 - If a change fits more than one prefix, use the one for its main purpose: a bug fix with
   its regression test is `fix/`, a dependency update for a security advisory is `chore/`.
 - Nothing is pushed to `main` directly. Every change is merged through a pull request with

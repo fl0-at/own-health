@@ -28,8 +28,9 @@ them as to any other upgrade.
 - **Cooldown of seven days:** a release is proposed only once it is a week old. That is
   longer than pnpm's `minimumReleaseAge` of three days, so the updated package itself
   installs in CI. Security updates are not delayed or grouped.
-- Branches are named `dependabot/...`. They are the one exception to the branch prefixes
-  in `CONTRIBUTING.md`.
+- Branches are named `dependabot/...`. They are an exception to the branch prefixes in
+  `CONTRIBUTING.md`, as are Claude's `claude/...` branches
+  ([claude-code-action.md](claude-code-action.md)).
 
 ## Before merging any Dependabot pull request
 

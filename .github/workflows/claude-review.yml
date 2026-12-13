@@ -1,0 +1,115 @@
+# Automatic review by Claude when a pull request becomes ready for review: opened as
+# ready, or a draft marked ready. How to use it, what it costs and its limits:
+# docs/claude-code-action.md.
+name: Claude review
+
+on:
+  pull_request:
+    # Not on every push: a review costs tokens. Reopen a pull request to review it again.
+    types: [opened, ready_for_review, reopened]
+
+permissions: {}
+
+jobs:
+  review:
+    name: Claude review
+    # Drafts are not reviewed (opening or reopening a draft does nothing). Dependabot pull
+    # requests are reviewed as described in docs/dependency-updates.md; they get no
+    # repository secrets.
+    if: >-
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # A newer trigger on the same pull request cancels the review still running. At job
+    # level, so a skipped run (a draft) cancels nothing.
+    concurrency:
+      group: claude-review-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    # Claude works with a token of the Claude GitHub App, not with this job's token. The job
+    # token only checks out the repository and fetches the OIDC token (id-token: write)
+    # that the action exchanges for the app token.
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # Actions are pinned to commit SHAs; the comment names the release.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # The permissions the action requests for the app token: read contents, write pull
+          # requests to comment. The action always adds issues: write unless the request
+          # names issues, so it is lowered to read here.
+          additional_permissions: |
+            contents: read
+            pull_requests: write
+            issues: read
+          # Read the repository, read the pull request, post comments; nothing else. The
+          # default permission mode denies any other tool call instead of reviewing it.
+          # Claude Opus 5.5, not Claude Code's default: the first review, on the default
+          # Claude Sonnet 5.5, took 6 turns and skipped most of the documents listed below.
+          claude_args: >-
+            --model claude-opus-5-5
+            --permission-mode default
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*)"
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Review this pull request to OwnHealth, a self-hosted personal health diary.
+            The pull request is checked out in the working directory. Do not edit files,
+            commit or push. Use `gh pr view` and `gh pr diff` to see the change and its
+            description.
+
+            Read first, as far as the change touches them:
+            - `.github/copilot-instructions.md`: project rules that are never relaxed.
+            - `docs/SPEC.md`: the specification and the source of truth.
+            - `docs/design-system.md`: tokens, components, chart and accessibility rules.
+              It holds the UI rework decisions; the working spec `docs/ui-rework.md` was
+              merged into it and deleted. `docs/implementation-plan.md` section 2e records
+              how the rework was planned.
+            - The ADRs in `docs/adr/` for the areas the change touches.
+            - `docs/STATUS.md`: what is implemented and verified. It must stay accurate.
+
+            Review for:
+            1. Bugs: wrong behaviour, unhandled errors, races, edge cases, time zones,
+               exact decimals (strings on the wire, never floats).
+            2. Security: the rules in `copilot-instructions.md` (session checks in every
+               Route Handler, Server Action and server-rendered read, resource ownership in
+               every query, `server-only` modules, no caching of user data, no secrets or
+               health data in logs, trusted origins, no third-party requests) and
+               `docs/threat-model.md`.
+            3. Test gaps: behaviour without a unit, PostgreSQL integration or browser test;
+               new pages and states missing from `test/browser/accessibility.spec.ts`. Any
+               test, type or check weakened to make the build pass.
+            4. Accessibility: the rules in `docs/design-system.md`: labels, focus,
+               keyboard use, contrast pairs, colour never the only carrier of meaning,
+               320 px reflow, both themes.
+            5. i18n parity: every key in `packages/i18n/catalogues/en.json` must be in
+               `de.json` and the other way round, with the same ICU arguments; no literal
+               UI strings; German follows `packages/i18n/glossary/de.md` and ADR 0012.
+            6. Bundle budgets: `PAGE_BUDGETS_KIB` in `scripts/check-client-bundle.mjs`.
+               CI measures the sizes; flag what will grow client JavaScript (new client
+               dependencies, a `'use client'` boundary moved up) and any raised budget,
+               which is never allowed to make a change pass.
+            7. Adherence to `docs/design-system.md`, the ADRs and the specification.
+
+            Recorded decisions: do not suggest a change that contradicts the
+            specification, an ADR or `docs/design-system.md`. If a recorded decision looks
+            wrong, say so in a separate section: name the decision and its file, explain
+            why, and note that changing it needs a new or amended ADR. Do not report it as
+            a defect of this pull request.
+
+            Output:
+            - An inline comment for each finding tied to specific lines, with
+              `mcp__github_inline_comment__create_inline_comment` and `confirmed: true`.
+            - One summary comment with `gh pr comment`: findings by severity (must fix,
+              should fix, nit), decisions that look wrong, and what you did not check. If
+              you found nothing, say so in one line.
+            - Only real findings. No praise, no restating the diff. Write in English.
+            - Never quote environment variables, tokens or secrets in a comment.

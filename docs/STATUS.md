@@ -1,6 +1,6 @@
 # Status
 
-Last updated: advisories and override guard, PR #37 (2026-12-13).
+Last updated: Claude in GitHub Actions, PR #38 (2026-12-13).
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
@@ -11,6 +11,42 @@ review; the entries below record what was checked and how. The product itself co
 AI features. An MCP server may be added in the future; that is undecided.
 
 ## Implemented
+
+### Claude in GitHub Actions (PR #38, 2026-12-13)
+
+- **Workflows:** [`claude-review.yml`](../.github/workflows/claude-review.yml) reviews a
+  pull request when it is opened, marked ready for review or reopened, skipping drafts and
+  Dependabot. [`claude.yml`](../.github/workflows/claude.yml) answers `@claude` in issue
+  comments, pull request comments, diff comments and reviews, only from the owner or a
+  collaborator. Guide: [`claude-code-action.md`](claude-code-action.md).
+- **Action:** `anthropics/claude-code-action` v1.0.296, pinned to its commit SHA. It is
+  the newest release at least seven days old, the cooldown Dependabot applies.
+- **Permissions:** nothing at workflow level. Both jobs work with a token of the Claude
+  GitHub App, so Claude acts as `claude[bot]` and its pushes start CI; each job's own
+  token has `contents: read` and `id-token: write` for the exchange. The review requests
+  read access to contents and issues and write access to pull requests; `@claude` write
+  access to contents, pull requests and issues.
+- **Tools:** fixed lists in both jobs (`--permission-mode default` for the review,
+  `acceptEdits` for `@claude`) instead of the action's auto mode, after the first review
+  pointed out that `@claude` reads other people's text with a token that can write.
+  `@claude` can edit, commit, push to the branch of the run, and run read-only `git` and
+  `gh` commands. On a pull request it can also read the workflow runs and job logs (the
+  action's CI tools, with `actions: read` on the job's own token) to debug CI.
+- **Model:** the review runs on Claude Opus 5.5 (`--model claude-opus-5-5`); `@claude`
+  on Claude Code's default.
+- **Authentication:** the secret `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`).
+- **Limits:** a newer trigger cancels the running job for the same pull request or
+  issue; time limits of 30 (review) and 45 (`@claude`) minutes.
+- **Set up:** the secret `CLAUDE_CODE_OAUTH_TOKEN`, `oven-sh/setup-bun@*` in the Actions
+  allow-list (checked through the API), and the Claude GitHub App on the repository.
+- **Verified:** the first review ran on PR #38 (with `GITHUB_TOKEN`, before the switch to
+  the app) and posted its summary. It ran on Claude Code's default, `claude-sonnet-5-5`:
+  6 turns, 24 seconds, an equivalent API cost of $0.12, no denied tool calls. It said
+  itself that it had not checked several things, so the review now runs on Claude Opus 5.5.
+- **Not verified yet:** both workflows with the app token, the review on Claude Opus 5.5,
+  and `@claude` at all, including CI debugging. The app
+  token exchange needs the workflows on `main`; then a test on a throwaway draft pull
+  request.
 
 ### Advisories and override guard (PR #37, 2026-12-13)
 

@@ -97,6 +97,7 @@ The database, including that account, is removed when the shell exits.
 - [`docs/adr/`](docs/adr) — architecture decisions and their consequences
 - [`docs/threat-model.md`](docs/threat-model.md) — threats, controls, residual risks
 - [`docs/operations/`](docs/operations) — first run, HTTPS, database roles, backup and recovery
+- [`docs/claude-code-action.md`](docs/claude-code-action.md) — Claude review and `@claude` in GitHub Actions
 - [`packages/contracts/openapi/openapi.v1.json`](packages/contracts/openapi/openapi.v1.json) — API description
 - [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) — bundled third-party material and its licences
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — issues, pull requests and the checks every change must pass
