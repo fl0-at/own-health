@@ -23,18 +23,25 @@ Closes #22.
   - alerts arrive when an advisory is published;
   - a new advisory does not fail unrelated pull requests.
 
-  The dependency graph reads the whole lockfile: its SBOM lists 542 npm packages,
-  transitive ones included. No alerts so far, in any state.
+  The dependency graph reads the whole lockfile, transitive packages included. No alerts
+  so far, in any state.
 
 - **Override guard:** `scripts/check-overrides.test.mjs` (in `pnpm test:unit`) registers
   each `overrides` entry with the version of the parent it was written for
-  (`'@prisma/config>effect'` for `@prisma/config` 7.10.1). It fails when:
+  (`'@prisma/config>effect'` for `@prisma/config` 7.10.1). It reads the overrides from
+  `pnpm-lock.yaml`, where pnpm records the ones it applied without comments;
+  `pnpm install --frozen-lockfile` fails when they differ from `pnpm-workspace.yaml`
+  (`ERR_PNPM_LOCKFILE_CONFIG_MISMATCH`, checked with pnpm 12). It fails when:
   - the lockfile resolves another version of that parent;
   - an override is missing from the registry;
-  - an override is global rather than scoped as `parent>child`.
+  - an override is global rather than scoped as `parent>child`. Like pnpm, it splits a
+    key only at a `>` that does not follow `@`, a space or `|`, so a range such as
+    `effect@>=3.0.0 <3.22.1` counts as global.
 
-  A second test feeds it those cases and expects each to fail. The lockfile and
-  workspace readers are shared with the catalog sync test in `scripts/workspace-files.mjs`.
+  Further tests feed it those cases and expect each to fail, and check that the
+  shared reader in `scripts/workspace-files.mjs` (also used by the catalog sync test)
+  skips no entry: comments at any indentation and after a value are skipped, and any
+  other line it cannot read fails.
 
 - **Guide:** points to the override test, and says to use "Update branch" when
   Dependabot ignores a `@dependabot rebase` comment, as it did once on #27.

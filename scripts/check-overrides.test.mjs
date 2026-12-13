@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { lockedVersions, workspaceEntries } from './workspace-files.mjs';
+import { lockedVersions, topLevelMap } from './workspace-files.mjs';
 
 /**
  * Every entry of `overrides` in pnpm-workspace.yaml, with the version of its parent package
@@ -15,19 +15,30 @@ const WRITTEN_FOR = {
   '@prisma/config>effect': '7.10.1',
 };
 
-/** The parent package of an override key such as `@prisma/config>effect` or `foo@1>bar`. */
+/**
+ * The parent package of an override key such as `@prisma/config>effect` or `foo@1>bar`,
+ * or null for a global override. Like pnpm, only a `>` that does not follow `@`, a space
+ * or `|` separates parent and child, so `effect@>=3.0.0 <3.22.1` is global.
+ */
 function parentName(key) {
-  const parent = key.slice(0, key.lastIndexOf('>'));
+  const delimiter = key.search(/[^ |@]>/);
+  if (delimiter === -1) return null;
+  const parent = key.slice(0, delimiter + 1);
   const versionAt = parent.indexOf('@', 1);
   return versionAt === -1 ? parent : parent.slice(0, versionAt);
 }
 
-function assertOverridesCurrent(workspace, lockfile, writtenFor) {
-  const overrides = [...workspaceEntries(workspace, 'overrides').keys()];
+/**
+ * The overrides are read from pnpm-lock.yaml, where pnpm records the ones it applied, in one
+ * layout and without comments. `pnpm install --frozen-lockfile` in CI fails when they
+ * differ from pnpm-workspace.yaml.
+ */
+function assertOverridesCurrent(lockfile, writtenFor) {
+  const overrides = [...topLevelMap(lockfile, 'overrides', 'pnpm-lock.yaml').keys()];
   for (const key of overrides) {
     assert.ok(
-      key.includes('>'),
-      `override ${key} applies everywhere; scope it to the parent that needs it (parent>${key})`,
+      parentName(key),
+      `override ${key} applies everywhere; scope it to the parent that needs it (parent>child)`,
     );
   }
   assert.deepEqual(
@@ -49,22 +60,19 @@ function assertOverridesCurrent(workspace, lockfile, writtenFor) {
 }
 
 test('every override is tied to the parent version it was written for', () => {
-  const workspace = readFileSync(new URL('../pnpm-workspace.yaml', import.meta.url), 'utf8');
   const lockfile = readFileSync(new URL('../pnpm-lock.yaml', import.meta.url), 'utf8');
-  assertOverridesCurrent(workspace, lockfile, WRITTEN_FOR);
+  assertOverridesCurrent(lockfile, WRITTEN_FOR);
 });
 
 test('a changed parent, an unregistered or a global override fails the guard', () => {
-  const workspace = `catalog:
-  prisma: 7.10.1
+  const lockfile = `lockfileVersion: '9.0'
 
 overrides:
-  # a reason
   '@prisma/config>effect': 3.22.6
 
-minimumReleaseAge: 4320
-`;
-  const lockfile = `packages:
+importers:
+
+packages:
 
   '@prisma/config@7.10.1':
     resolution: {}
@@ -76,30 +84,65 @@ snapshots:
       effect: 3.22.6
 `;
   const writtenFor = { '@prisma/config>effect': '7.10.1' };
-  assert.doesNotThrow(() => assertOverridesCurrent(workspace, lockfile, writtenFor));
+  assert.doesNotThrow(() => assertOverridesCurrent(lockfile, writtenFor));
 
   const upgraded = lockfile.replaceAll('@prisma/config@7.10.1', '@prisma/config@7.10.2');
   assert.throws(
-    () => assertOverridesCurrent(workspace, upgraded, writtenFor),
+    () => assertOverridesCurrent(upgraded, writtenFor),
     /written for @prisma\/config 7\.10\.1, but the lockfile resolves @prisma\/config 7\.10\.2/,
   );
 
-  const parentGone = 'packages:\n\nsnapshots:\n';
-  assert.throws(() => assertOverridesCurrent(workspace, parentGone, writtenFor), /nowhere/);
+  const parentGone = lockfile.slice(0, lockfile.indexOf('packages:'));
+  assert.throws(() => assertOverridesCurrent(parentGone, writtenFor), /nowhere/);
 
-  const unregistered = workspace.replace(
+  const unregistered = lockfile.replace(
     "  '@prisma/config>effect': 3.22.6",
     "  '@prisma/config>effect': 3.22.6\n  'foo@1>bar': 2.0.0",
   );
   assert.throws(
-    () => assertOverridesCurrent(unregistered, lockfile, writtenFor),
+    () => assertOverridesCurrent(unregistered, writtenFor),
     /needs an entry in WRITTEN_FOR/,
   );
-  assert.throws(() => assertOverridesCurrent(workspace, lockfile, {}), /WRITTEN_FOR/);
+  assert.throws(() => assertOverridesCurrent(lockfile, {}), /WRITTEN_FOR/);
 
-  const global = workspace.replace("'@prisma/config>effect'", 'effect');
-  assert.throws(() => assertOverridesCurrent(global, lockfile, writtenFor), /applies everywhere/);
+  // Once the last override is removed, pnpm drops the section from the lockfile.
+  const none = lockfile.replace("overrides:\n  '@prisma/config>effect': 3.22.6\n\n", '');
+  assert.doesNotThrow(() => assertOverridesCurrent(none, {}));
+  assert.throws(() => assertOverridesCurrent(none, writtenFor), /WRITTEN_FOR/);
+
+  for (const global of ['effect', "'effect@>=3.0.0 <3.22.1'"]) {
+    const globalOverride = lockfile.replace("'@prisma/config>effect'", global);
+    assert.throws(() => assertOverridesCurrent(globalOverride, writtenFor), /applies everywhere/);
+  }
 
   assert.equal(parentName('foo@1>bar'), 'foo');
   assert.equal(parentName('@scope/foo@^2>@scope/bar'), '@scope/foo');
+  assert.equal(parentName('foo@>1 <2>bar'), 'foo');
+  assert.equal(parentName('effect@>=3.0.0 <3.22.1'), null);
+});
+
+test('the reader skips no entry of a map', () => {
+  const text = `overrides:
+  '@prisma/config>effect': 3.22.6 # GHSA-7589-6fvf-x4pw
+# a comment at column 0 does not end the map
+  "foo>bar": 1.0.1
+  baz@>=1 <2>qux: 2.0.0
+
+next: 1
+`;
+  assert.deepEqual(
+    [...topLevelMap(text, 'overrides', 'pnpm-workspace.yaml')],
+    [
+      ['@prisma/config>effect', '3.22.6'],
+      ['foo>bar', '1.0.1'],
+      ['baz@>=1 <2>qux', '2.0.0'],
+    ],
+  );
+  assert.deepEqual([...topLevelMap(text, 'catalog', 'pnpm-workspace.yaml')], []);
+
+  const nested = text.replace('  baz@>=1 <2>qux: 2.0.0', '  baz:\n    qux: 2.0.0');
+  assert.throws(
+    () => topLevelMap(nested, 'overrides', 'pnpm-workspace.yaml'),
+    /pnpm-workspace\.yaml: cannot read this line of overrides: baz:/,
+  );
 });
