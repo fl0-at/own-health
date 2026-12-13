@@ -48,14 +48,18 @@ them as to any other upgrade.
    (`scripts/check-catalog-sync.test.mjs`) fails if `@formatjs/icu-messageformat-parser`
    is not the one version `intl-messageformat` uses, or if `next` and
    `@next/eslint-plugin-next` differ.
-4. **Security overrides.** If the update lifts a parent past an entry in `overrides`,
-   remove that override, as its comment says.
+4. **Security overrides.** If the update changes the parent of an entry in `overrides`,
+   `scripts/check-overrides.test.mjs` fails. Check whether the new parent still pins the
+   vulnerable version: remove the override if not, or update its parent version in the
+   test if it does.
 
 **Merge one at a time.** The ruleset requires a branch to be up to date with `main`, so
 each merge puts the other open pull requests behind. Dependabot rebases a branch by itself
 only when it has a conflict, not when it is merely behind:
 
-- on a branch with only Dependabot's commits, comment `@dependabot rebase`;
+- on a branch with only Dependabot's commits, comment `@dependabot rebase`. If no
+  "Dependabot Updates" job starts within a few minutes (it once ignored a repeated
+  comment), use "Update branch" instead;
 - on a branch that carries a commit of yours (see "Container images"), use "Update
   branch": Dependabot no longer rebases such a branch.
 

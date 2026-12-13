@@ -1,6 +1,6 @@
 # Status
 
-Last updated: Dependabot catch-all exclusions, PR #36 (2026-12-13).
+Last updated: advisories and override guard, PR #37 (2026-12-13).
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
@@ -11,6 +11,43 @@ review; the entries below record what was checked and how. The product itself co
 AI features. An MCP server may be added in the future; that is undecided.
 
 ## Implemented
+
+### Advisories and override guard (PR #37, 2026-12-13)
+
+Closes #22.
+
+- **Advisories:** Dependabot alerts and Dependabot security updates, with no `pnpm audit`
+  step or workflow. ADR 0001 ("Supply-chain settings") and the threat model's
+  "Compromised dependency" row record the decision and why:
+  - both use the GitHub Advisory Database;
+  - alerts arrive when an advisory is published;
+  - a new advisory does not fail unrelated pull requests.
+
+  The dependency graph reads the whole lockfile, transitive packages included. No alerts
+  so far, in any state.
+
+- **Override guard:** `scripts/check-overrides.test.mjs` (in `pnpm test:unit`) registers
+  each `overrides` entry with the version of the parent it was written for
+  (`'@prisma/config>effect'` for `@prisma/config` 7.10.1). It reads the overrides from
+  `pnpm-lock.yaml`, where pnpm records the ones it applied without comments;
+  `pnpm install --frozen-lockfile` fails when they differ from `pnpm-workspace.yaml`
+  (`ERR_PNPM_LOCKFILE_CONFIG_MISMATCH`, checked with pnpm 12). It fails when:
+  - the lockfile resolves another version of that parent;
+  - an override is missing from the registry;
+  - an override is global rather than scoped as `parent>child`. Like pnpm, it splits a
+    key only at a `>` that does not follow `@`, a space or `|`, so a range such as
+    `effect@>=3.0.0 <3.22.1` counts as global.
+
+  Further tests feed it those cases and expect each to fail, and check that the
+  shared reader in `scripts/workspace-files.mjs` (also used by the catalog sync test)
+  skips no entry: comments at any indentation and after a value are skipped, and any
+  other line it cannot read fails.
+
+- **Guide:** points to the override test, and says to use "Update branch" when
+  Dependabot ignores a `@dependabot rebase` comment, as it did once on #27.
+- **Dependabot PRs #26 to #29** were merged on 2026-12-13, with CI green on each head and
+  on `main` after the last merge: `setup-node` 7.2.0, PostgreSQL 18.7 with a new digest
+  in the backup image and the Compose files, Node.js 24.23.0 in the images and CI.
 
 ### Dependabot catch-all exclusions and Next.js 16.5 (PRs #35 and #36, 2026-12-13)
 

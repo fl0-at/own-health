@@ -2,27 +2,12 @@ import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
+import { catalogVersion, lockedVersions } from './workspace-files.mjs';
+
 /**
  * Catalog entries that must stay in step with another package. Dependabot can update each
  * of them on its own, and CI would stay green while the versions drift apart.
  */
-
-/** The version of one entry in the `catalog` of pnpm-workspace.yaml. */
-function catalogVersion(workspace, name) {
-  const section = workspace.match(/^catalog:\s*$([\s\S]*?)(?=^\S|(?![\s\S]))/m);
-  assert.ok(section, 'pnpm-workspace.yaml has no catalog');
-  const escaped = name.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
-  const entry = section[1].match(new RegExp(`^ {2}'?${escaped}'?: (\\S+)\\s*$`, 'm'));
-  assert.ok(entry, `the catalog has no entry for ${name}`);
-  return entry[1];
-}
-
-/** Every version of a package that pnpm-lock.yaml resolves. */
-function lockedVersions(lockfile, name) {
-  const escaped = name.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
-  const keys = lockfile.matchAll(new RegExp(`^ {2}'?${escaped}@([^'(:]+)'?:`, 'gm'));
-  return new Set([...keys].map((match) => match[1]));
-}
 
 /**
  * The ICU parser that validates the catalogues must be the one intl-messageformat (via
