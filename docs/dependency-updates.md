@@ -15,8 +15,10 @@ them as to any other upgrade.
   `react` with `react-dom` and their types, `use-intl` with
   `@formatjs/icu-messageformat-parser`. Updated one by one, they fail CI or drift apart.
   The groups list exact package names: Dependabot ranks the catch-all minor and patch
-  group above a wildcard pattern, so a wildcard would not keep a family together. A new
-  package of a family must be added to its group by name.
+  group above a wildcard pattern, so a wildcard would not keep a family together. The
+  catch-all group excludes every family package, because a refresh of its pull request
+  would otherwise take them over. A new package of a family must be added to its group by
+  name; until then it gets a pull request of its own.
 - **One grouped pull request per ecosystem for the other minor and patch updates.** It can
   touch several catalog entries in `pnpm-workspace.yaml` and the lockfile at once.
 - **One pull request for each other major update.**
@@ -50,9 +52,14 @@ them as to any other upgrade.
    remove that override, as its comment says.
 
 **Merge one at a time.** The ruleset requires a branch to be up to date with `main`, so
-each merge makes the other open pull requests out of date. Dependabot rebases its own
-branches, and CI runs in full again on each. It does not rebase a branch that carries a
-commit of yours (see "Container images"): use "Update branch" on those.
+each merge puts the other open pull requests behind. Dependabot rebases a branch by itself
+only when it has a conflict, not when it is merely behind:
+
+- on a branch with only Dependabot's commits, comment `@dependabot rebase`;
+- on a branch that carries a commit of yours (see "Container images"), use "Update
+  branch": Dependabot no longer rebases such a branch.
+
+Either way CI runs in full again before the pull request can be merged.
 
 ## Major updates
 

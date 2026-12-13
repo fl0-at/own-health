@@ -1,6 +1,6 @@
 # Status
 
-Last updated: Dependabot exact group names, PR #33 (2026-12-13).
+Last updated: Dependabot catch-all exclusions, PR #36 (2026-12-13).
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
@@ -11,6 +11,27 @@ review; the entries below record what was checked and how. The product itself co
 AI features. An MCP server may be added in the future; that is undecided.
 
 ## Implemented
+
+### Dependabot catch-all exclusions and Next.js 16.5 (PRs #35 and #36, 2026-12-13)
+
+- **Refresh takeover:** after PR #33 merged, Dependabot refreshed its open pull requests.
+  The refresh of the `npm-minor-and-patch` pull request took every minor and patch update
+  it matched, `next` and `@types/react` included, without the specificity check of a full
+  run. Its result, #35, superseded the `next` and `react` group pull requests (#34, #31).
+  PR #36 makes `npm-minor-and-patch` exclude every family package (`exclude-patterns`,
+  with wildcards), so each package can land in only one group.
+- **Rebasing:** Dependabot rebases a branch by itself only on a conflict, not when it is
+  merely behind `main`. [`dependency-updates.md`](dependency-updates.md) now says to
+  comment `@dependabot rebase`, or use "Update branch" on a branch with your own commit.
+- **Next.js 16.5 bundle check (#35):** Next.js 16.5 writes
+  `page_client-reference-manifest.js` as a script that assembles the manifest from shared
+  path prefixes, so `check:bundle` could no longer read it with a regular expression.
+  The check now runs each manifest, the build's own output, in an empty `node:vm` context
+  and reads `globalThis.__RSC_MANIFEST`. This reads the 16.4.6 format too, checked against
+  a local 16.4.6 build. A manifest without `entryJSFiles` now fails the check.
+- **Bundle sizes with Next.js 16.5.0:** login 152.8 KiB gzip (budget 155, was 150.8),
+  signed-in pages up to 277.8 KiB (budget 285, was 276.2). CI passed on #35 with all four
+  browser shards.
 
 ### First Dependabot run and exact group names (PR #33, 2026-12-13)
 

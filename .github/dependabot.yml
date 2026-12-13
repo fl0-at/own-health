@@ -48,10 +48,25 @@ updates:
       # scripts/check-catalog-sync.test.mjs enforces it.
       intl:
         patterns: [use-intl, '@formatjs/icu-messageformat-parser']
+      # When Dependabot refreshes this group's pull request, it takes every minor and patch
+      # update it matches, whatever group is more specific (#35 absorbed the next and react
+      # groups). So it must never match a family package. The wildcards also keep a new
+      # family member, not yet named above, out of this group: it gets its own pull request.
       npm-minor-and-patch:
         update-types:
           - minor
           - patch
+        exclude-patterns:
+          - prisma
+          - '@prisma/*'
+          - next
+          - '@next/*'
+          - react
+          - react-dom
+          - '@types/react'
+          - '@types/react-dom'
+          - use-intl
+          - '@formatjs/*'
 
   # Actions in .github/workflows are pinned to commit SHAs; Dependabot updates the SHA and
   # the release comment next to it.
