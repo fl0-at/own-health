@@ -16,40 +16,40 @@ catalog:
   # plural test locale. Same version intl-messageformat (via use-intl) uses.
   '@formatjs/icu-messageformat-parser': 3.5.23
   '@js-temporal/polyfill': 0.5.1
-  '@next/eslint-plugin-next': 16.4.6
+  '@next/eslint-plugin-next': 16.5.0
   '@node-rs/argon2': 2.2.2
   # Icon source for the generator of @ownhealth/icons only (dev dependency); MIT.
   # The generated path data is committed. See THIRD_PARTY_NOTICES.md.
   '@phosphor-icons/core': 2.1.1
-  '@playwright/test': 1.65.1
+  '@playwright/test': 1.65.2
   '@prisma/adapter-pg': 7.10.1
   '@prisma/client': 7.10.1
-  '@types/node': 26.6.6
+  '@types/node': 26.6.11
   '@types/pg': 8.23.1
-  '@types/react': 19.3.0
+  '@types/react': 19.3.3
   '@types/react-dom': 19.3.0
-  better-auth: 1.7.27
+  better-auth: 1.7.29
   # ESLint 9 is end-of-life and eslint-config-next 16.4 bundles plugins (import,
   # jsx-a11y, react) that do not support ESLint 10, so the config is composed
   # from plugins that do. See ADR 0001.
-  eslint: 10.15.0
+  eslint: 10.16.0
   eslint-plugin-react-hooks: 7.1.1
-  globals: 17.14.0
-  next: 16.4.6
+  globals: 17.15.0
+  next: 16.5.0
   pg: 8.23.1
-  prettier: 3.10.1
+  prettier: 3.10.2
   prisma: 7.10.1
   react: 19.3.1
   react-dom: 19.3.1
   server-only: 0.0.1
   tsx: 4.23.15
   typescript: 6.0.3
-  typescript-eslint: 8.73.0
+  typescript-eslint: 8.74.0
   # Web UI localisation (ICU messages, Intl formatting). See ADR 0012.
   use-intl: 4.15.1
-  vitest: 5.1.1
+  vitest: 5.1.2
   zod: 4.6.7
-  zod-openapi: 6.0.2
+  zod-openapi: 6.0.3
 
 saveExact: true
 
