@@ -1,6 +1,6 @@
 # Status
 
-Last updated: Dependabot catch-all exclusions, PR #36 (2026-12-13).
+Last updated: Claude in GitHub Actions (2026-12-13).
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
@@ -11,6 +11,26 @@ review; the entries below record what was checked and how. The product itself co
 AI features. An MCP server may be added in the future; that is undecided.
 
 ## Implemented
+
+### Claude in GitHub Actions (2026-12-13)
+
+- **Workflows:** [`claude-review.yml`](../.github/workflows/claude-review.yml) reviews a
+  pull request when it is opened, marked ready for review or reopened, skipping drafts and
+  Dependabot. [`claude.yml`](../.github/workflows/claude.yml) answers `@claude` in issue
+  comments, pull request comments, diff comments and reviews, only from the owner or a
+  collaborator. Guide: [`claude-code-action.md`](claude-code-action.md).
+- **Action:** `anthropics/claude-code-action` v1.0.296, pinned to its commit SHA. It is
+  the newest release at least seven days old, the cooldown Dependabot applies.
+- **Permissions:** nothing at workflow level. The review job has `contents: read` and
+  `pull-requests: write`, and its tools are limited to reading and commenting. The
+  `@claude` job has `contents: write`, `pull-requests: write` and `issues: write`. Both
+  use the job's `GITHUB_TOKEN`, not the Claude GitHub App, so no `id-token: write`.
+- **Authentication:** the secret `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`).
+- **Limits:** a newer trigger cancels the running job for the same pull request or
+  issue; time limits of 30 (review) and 45 (`@claude`) minutes.
+- **Not verified yet:** no run so far. It needs the secret, `oven-sh/setup-bun@*` in the
+  Actions allow-list, and both workflows on `main`; then a test on a throwaway draft pull
+  request.
 
 ### Dependabot catch-all exclusions and Next.js 16.5 (PRs #35 and #36, 2026-12-13)
 
