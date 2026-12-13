@@ -54,7 +54,9 @@ catalog:
 saveExact: true
 
 # Security overrides, used only when no fixed parent release exists. Remove each one as
-# soon as its parent is upgraded past it.
+# soon as its parent is upgraded past it. Scope each to its parent (parent>child) and
+# register it with that parent's version in scripts/check-overrides.test.mjs, which fails
+# once the lockfile resolves another version of the parent.
 overrides:
   # GHSA-7589-6fvf-x4pw (ReDoS in Schema.TemplateLiteral, effect <= 3.22.0).
   # @prisma/config 7.10.1 pins effect 3.20.0 exactly, and no stable Prisma 7 release
