@@ -1,6 +1,6 @@
 # Status
 
-Last updated: Dependabot, PR #23 (2026-12-13).
+Last updated: Dependabot exact group names, PR #33 (2026-12-13).
 
 This document separates what is **implemented**, what was **verified** and how, and what is
 **planned**. Only items in the "Implemented" section are implemented; plans and the
@@ -12,6 +12,28 @@ AI features. An MCP server may be added in the future; that is undecided.
 
 ## Implemented
 
+### First Dependabot run and exact group names (PR #33, 2026-12-13)
+
+Dependabot ran right after PR #23 merged and opened PRs #26 to #32.
+
+- **Verified from the job logs:**
+  - Dependabot installs pnpm 12.23.0 from `packageManager` and reads `minimumReleaseAge`
+    from `pnpm-workspace.yaml`. It logs that the 7-day cooldown already satisfies it.
+  - The Compose job reads all four `infra/compose*.yaml` files; it finds the four
+    `ownhealth-*` images and skips them.
+  - The `node >=25` ignore rule applies to suffixed tags: the Node.js update proposed
+    24.23.0-trixie-slim.
+  - The cooldown held back `next` 16.5.1 (five days old) and proposed 16.5.0.
+  - Dependabot alerts: none, in any state.
+- **CI:** five of the seven pull requests passed. The `next` group (#30) and the
+  `npm-minor-and-patch` group (#32) failed the catalog sync test, as intended: each bumped
+  only one of `next` and `@next/eslint-plugin-next`.
+- **Cause and fix:** Dependabot does not put a package in the first group it matches. It
+  picks the group it finds most specific, and it ranked `npm-minor-and-patch` above the
+  wildcard `@next/*` ("belongs to more specific group 'npm-minor-and-patch'"). The family
+  groups now list exact names: `@prisma/client`, `@prisma/adapter-pg`,
+  `@next/eslint-plugin-next` and `@formatjs/icu-messageformat-parser`.
+
 ### Dependabot (PR #23, 2026-12-13)
 
 - **Configuration:** [`.github/dependabot.yml`](../.github/dependabot.yml) checks npm (the
@@ -20,8 +42,9 @@ AI features. An MCP server may be added in the future; that is undecided.
   label `dependencies`, and a cooldown of seven days, which is longer than pnpm's
   `minimumReleaseAge` of three days.
 - **Groups:** packages released together share one pull request, majors included
-  (`prisma` and `@prisma/*`, `next` and `@next/*`, React, `use-intl` and
-  `@formatjs/*`). Other minor and patch updates are grouped per ecosystem; other majors get
+  (`prisma` with `@prisma/client` and `@prisma/adapter-pg`, `next` with
+  `@next/eslint-plugin-next`, React, `use-intl` with `@formatjs/icu-messageformat-parser`),
+  listed by exact name (see "First Dependabot run" below). Other minor and patch updates are grouped per ecosystem; other majors get
   one pull request each.
 - **Exclusions:** ADR 0001's version exclusions are `ignore` rules: Prisma 8, TypeScript
   6.1 and later (`typescript-eslint` 8 supports `<6.1.0`), Node.js 25 and later,
@@ -1420,8 +1443,7 @@ New coverage and results:
 | Linux and macOS hosts                             | Only Docker Desktop on Windows was used.                                                                                                                                 |
 | Argon2id cost on the deployment host              | Parameters are fixed; no benchmark was run.                                                                                                                              |
 | Concurrent runs of `admin create-user`            | The single-account check is not atomic.                                                                                                                                  |
-| Dependabot pull requests                          | Not on `main` yet, so Dependabot has not run: finding every Dockerfile and Compose file, and CI on its pull requests, are unconfirmed.                                   |
-| Dependabot's pnpm and Docker version rules        | Unconfirmed: that Dependabot runs pnpm 12.23.0 and honours `allowBuilds` and `minimumReleaseAge`, and that `ignore` versions apply to tags like `24.22.3-trixie-slim`.   |
+| Dependabot and `allowBuilds`                      | No Dependabot update so far added a package with an install script.                                                                                                      |
 
 ## Planned
 
