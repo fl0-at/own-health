@@ -13,6 +13,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
 import { gzipSync } from 'node:zlib';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -135,18 +136,36 @@ function gzipSize(chunk) {
   return gzipSizes.get(chunk);
 }
 
+// Next.js writes each manifest as a script that registers it on
+// globalThis.__RSC_MANIFEST. Since Next.js 16.5 the script assembles it from shared path
+// prefixes instead of one JSON literal, so it is run in an empty context and the object
+// read back. The file is this build's own output.
+function readClientReferenceManifest(file) {
+  const context = {};
+  try {
+    runInNewContext(readFileSync(file, 'utf8'), context, { filename: file, timeout: 1000 });
+  } catch (error) {
+    return { error: error.message };
+  }
+  const manifests = Object.values(context.__RSC_MANIFEST ?? {});
+  if (manifests.length !== 1 || typeof manifests[0]?.entryJSFiles !== 'object') {
+    return { error: `expected one manifest with entryJSFiles, found ${manifests.length}` };
+  }
+  return { manifest: manifests[0] };
+}
+
 const pages = [];
 const overBudget = [];
 for (const file of walk(serverAppDir)) {
   if (!file.endsWith('page_client-reference-manifest.js')) continue;
   const route = path.relative(serverAppDir, path.dirname(file)).split(path.sep).join('/');
-  const match = /=\s*(\{.*\});?\s*$/s.exec(readFileSync(file, 'utf8'));
-  if (!match) {
-    process.stderr.write(`Cannot read the client reference manifest of ${route}.\n`);
+  const { manifest, error } = readClientReferenceManifest(file);
+  if (error !== undefined) {
+    process.stderr.write(`Cannot read the client reference manifest of ${route}: ${error}\n`);
     process.exit(1);
   }
   const chunks = new Set(buildManifest.rootMainFiles);
-  for (const list of Object.values(JSON.parse(match[1]).entryJSFiles ?? {})) {
+  for (const list of Object.values(manifest.entryJSFiles)) {
     for (const chunk of list) chunks.add(chunk);
   }
   const kib = [...chunks].reduce((sum, chunk) => sum + gzipSize(chunk), 0) / 1024;

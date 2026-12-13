@@ -34,13 +34,13 @@ versions live in the `catalog` of `pnpm-workspace.yaml`.
 | Node.js (target)  | 24 LTS (image `24.23.0`)         | Newest LTS line Prisma ORM 7 documents as supported (`^20.19`, `^22.12`, `^24.0`)   |
 | pnpm              | 12.23.0                          | Current stable                                                                      |
 | TypeScript        | 6.0.3                            | `typescript-eslint` 8 supports `<6.1.0`; TypeScript 7 is not supported by it yet    |
-| Next.js / React   | 16.4.6 / 19.3.1                  | Current stable                                                                      |
+| Next.js / React   | 16.5.0 / 19.3.1                  | Current stable                                                                      |
 | Prisma            | 7.10.1 (CLI, client, pg adapter) | See ADR 0002. The npm `latest` tag of `prisma` is a Prisma 8 release candidate      |
-| Better Auth       | 1.7.27                           | See ADR 0003. One patch behind `latest`, which was hours old when this was pinned   |
+| Better Auth       | 1.7.29                           | See ADR 0003. One patch behind `latest`, which was hours old when this was pinned   |
 | `@node-rs/argon2` | 2.2.2                            | Argon2id with PHC strings, prebuilt binaries                                        |
-| Zod / zod-openapi | 4.6.7 / 6.0.2                    | Current stable; `zod-openapi` 6 targets Zod 4                                       |
-| Vitest            | 5.1.1                            | Current stable                                                                      |
-| ESLint            | 10.15.0                          | ESLint 9 is end-of-life                                                             |
+| Zod / zod-openapi | 4.6.7 / 6.0.3                    | Current stable; `zod-openapi` 6 targets Zod 4                                       |
+| Vitest            | 5.1.2                            | Current stable                                                                      |
+| ESLint            | 10.16.0                          | ESLint 9 is end-of-life                                                             |
 | PostgreSQL        | 18.7                             | Newest major listed as supported by Prisma ORM 7. PostgreSQL 19.0 is not listed yet |
 | Caddy             | 2.11.9                           | Current stable                                                                      |
 
