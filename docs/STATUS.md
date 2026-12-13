@@ -21,19 +21,26 @@ AI features. An MCP server may be added in the future; that is undecided.
   collaborator. Guide: [`claude-code-action.md`](claude-code-action.md).
 - **Action:** `anthropics/claude-code-action` v1.0.296, pinned to its commit SHA. It is
   the newest release at least seven days old, the cooldown Dependabot applies.
-- **Permissions:** nothing at workflow level. The review job uses its `GITHUB_TOKEN` with
-  `contents: read` and `pull-requests: write`, and its tools are limited to reading and
-  commenting. The `@claude` job works with a token of the Claude GitHub App, requested
-  with write access to contents, pull requests and issues only; its own token has
-  `contents: read` and `id-token: write` for the exchange. Claude's pushes start CI.
+- **Permissions:** nothing at workflow level. Both jobs work with a token of the Claude
+  GitHub App, so Claude acts as `claude[bot]` and its pushes start CI; each job's own
+  token has `contents: read` and `id-token: write` for the exchange. The review requests
+  read access to contents and issues and write access to pull requests; `@claude` write
+  access to contents, pull requests and issues.
+- **Tools:** fixed lists in both jobs (`--permission-mode default` for the review,
+  `acceptEdits` for `@claude`) instead of the action's auto mode, after the first review
+  pointed out that `@claude` reads other people's text with a token that can write.
+  `@claude` can edit, commit, push to the branch of the run, and run read-only `git` and
+  `gh` commands.
 - **Authentication:** the secret `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`).
 - **Limits:** a newer trigger cancels the running job for the same pull request or
   issue; time limits of 30 (review) and 45 (`@claude`) minutes.
 - **Set up:** the secret `CLAUDE_CODE_OAUTH_TOKEN`, `oven-sh/setup-bun@*` in the Actions
   allow-list (checked through the API), and the Claude GitHub App on the repository.
-- **Not verified yet:** no run so far. The review runs on this pull request when it is
-  marked ready; `@claude` needs `claude.yml` on `main` and is then tested on a throwaway
-  draft pull request.
+- **Verified:** the first review ran on PR #38 (with `GITHUB_TOKEN`, before the switch to
+  the app) and posted its summary.
+- **Not verified yet:** both workflows with the app token, and `@claude` at all. The app
+  token exchange needs the workflows on `main`; then a test on a throwaway draft pull
+  request.
 
 ### Advisories and override guard (PR #37, 2026-12-13)
 

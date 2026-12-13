@@ -26,9 +26,12 @@ jobs:
     concurrency:
       group: claude-review-${{ github.event.pull_request.number }}
       cancel-in-progress: true
+    # Claude works with a token of the Claude GitHub App, not with this job's token. The job
+    # token only checks out the repository and fetches the OIDC token (id-token: write)
+    # that the action exchanges for the app token.
     permissions:
       contents: read
-      pull-requests: write
+      id-token: write
     steps:
       # Actions are pinned to commit SHAs; the comment names the release.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -39,9 +42,13 @@ jobs:
       - uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          # The job's own token, limited to the permissions above. Without it the action
-          # would use the Claude GitHub App, which needs id-token: write.
-          github_token: ${{ github.token }}
+          # The permissions the action requests for the app token: read contents, write pull
+          # requests to comment. The action always adds issues: write unless the request
+          # names issues, so it is lowered to read here.
+          additional_permissions: |
+            contents: read
+            pull_requests: write
+            issues: read
           # Read the repository, read the pull request, post comments; nothing else. The
           # default permission mode denies any other tool call instead of reviewing it.
           claude_args: >-
