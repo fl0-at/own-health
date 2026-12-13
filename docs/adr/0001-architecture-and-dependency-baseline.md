@@ -51,6 +51,16 @@ Container images are pinned by digest.
 - `minimumReleaseAge: 4320` (three days): pnpm never resolves a release younger than that.
 - `allowBuilds`: only `prisma`, `@prisma/engines` and `esbuild` may run install scripts.
 - `saveExact: true`.
+- **Advisories (#22):** Dependabot alerts and Dependabot security updates, not a
+  `pnpm audit` step or workflow. Both use the GitHub Advisory Database, alerts arrive
+  when an advisory is published rather than on a schedule, and a new advisory does not
+  fail unrelated pull requests. The dependency graph reads the whole lockfile, transitive
+  packages included. Version updates and their review: [`dependency-updates.md`](../dependency-updates.md).
+- **Overrides:** a security override in `pnpm-workspace.yaml` is scoped to the parent
+  that pins the vulnerable version (`parent>child`) and registered with that parent's
+  version in `scripts/check-overrides.test.mjs`. The test fails once the lockfile
+  resolves another version of the parent, so the override is reconsidered in the same pull
+  request: removed if the new parent no longer needs it.
 
 ## Consequences and known deviations
 
