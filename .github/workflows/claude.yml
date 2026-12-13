@@ -37,12 +37,12 @@ jobs:
     concurrency:
       group: claude-${{ github.event.issue.number || github.event.pull_request.number }}
       cancel-in-progress: true
-    # The only job in this repository with write access to contents. issues: write lets
-    # Claude answer on an issue; without it, only pull requests would work.
+    # Claude works with a token of the Claude GitHub App, not with this job's token. The job
+    # token only checks out the repository and fetches the OIDC token (id-token: write)
+    # that the action exchanges for the app token.
     permissions:
-      contents: write
-      pull-requests: write
-      issues: write
+      contents: read
+      id-token: write
     steps:
       # Actions are pinned to commit SHAs; the comment names the release.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,9 +53,13 @@ jobs:
       - uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          # The job's own token, limited to the permissions above. Without it the action
-          # would use the Claude GitHub App, which needs id-token: write. Commits pushed
-          # with this token do not start CI (see the guide).
-          github_token: ${{ github.token }}
+          # The permissions the action requests for the app token: write access to contents
+          # and pull requests, and to issues so that Claude can answer on an issue. Without
+          # this input, the request names no permissions and the token gets whatever the
+          # app was installed with. Claude's pushes with the app token start CI.
+          additional_permissions: |
+            contents: write
+            pull_requests: write
+            issues: write
           claude_args: >-
             --append-system-prompt "Project rules: read .github/copilot-instructions.md before changing anything. docs/SPEC.md is the source of truth; decisions are recorded in docs/adr/ and docs/design-system.md. Do not contradict a recorded decision: if one looks wrong, say so and leave it. Keep packages/i18n/catalogues/en.json and de.json in step. This job cannot run the checks or tests: never claim a change is verified. Never quote environment variables, tokens or secrets."

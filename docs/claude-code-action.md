@@ -34,18 +34,19 @@ never merges: it cannot push to `main`, which the ruleset protects.
    `oven-sh/setup-bun@*` under Settings → Actions → General → "Allow specified actions",
    or every run fails at "Set up job". The action pins it to a SHA itself.
 
-No GitHub App is needed: both workflows pass the job's own `GITHUB_TOKEN`, which holds
-only the permissions the job declares and expires with the job.
+3. **Install the [Claude GitHub App](https://github.com/apps/claude)** on the repository.
+   The `@claude` job works with a token of this app. The review job does not need it: it
+   uses its own `GITHUB_TOKEN`.
 
 ## Using it
 
 ### Automatic review
 
-Open a pull request as ready for review, or mark a draft ready. Claude reads the change with the
-specification, `.github/copilot-instructions.md`, `docs/design-system.md`, the ADRs and
-`docs/STATUS.md`, then posts inline comments and one summary comment. It checks for bugs,
-security, test gaps, accessibility, en/de catalogue parity, client bundle budgets and
-adherence to the recorded decisions. It does not propose changes that contradict a
+Open a pull request as ready for review, or mark a draft ready. Claude reads the change
+with the specification, `.github/copilot-instructions.md`, `docs/design-system.md`, the
+ADRs and `docs/STATUS.md`, then posts inline comments and one summary comment. It checks
+for bugs, security, test gaps, accessibility, en/de catalogue parity, client bundle
+budgets and adherence to the recorded decisions. It does not propose changes that contradict a
 recorded decision; when one looks wrong, it says so in a separate section.
 
 - **Pushes do not trigger a review.** To review again after changes, close and reopen the
@@ -67,10 +68,9 @@ a line of the diff, or a review. Claude posts a comment that it updates while it
   new branch `claude/issue-<number>-<time>` and links to a page that opens a pull request;
   it does not open one itself. These branches are an exception to the branch prefixes of
   [CONTRIBUTING.md](../CONTRIBUTING.md), like Dependabot's.
-- **CI does not run on Claude's commits.** GitHub starts no workflow for a push made with
-  `GITHUB_TOKEN`. Push a commit of your own (`git commit --allow-empty -m "Run CI"`), or use
-  "Update branch" if it is behind `main`, so "CI result" runs before you merge. Closing
-  and reopening the pull request starts CI too, but also a new review.
+- **Claude works as `claude[bot]`.** It comments and pushes with a token of the Claude
+  GitHub App, so CI runs on its commits like on anyone else's. A push does not start a new
+  review.
 - **Claude cannot run the checks or tests** in this job: Node.js dependencies,
   PostgreSQL and Playwright are not set up. Treat every change it makes as unverified
   until CI is green.
@@ -97,6 +97,9 @@ Merge both workflows into `main` before relying on them.
   the action skips them; collaborators' branches run with the secret.
 - The pull request that adds `claude-review.yml` runs it when marked ready for review. If
   the secret is not set yet, that run fails; it is not a required check.
+- Before it hands out the app token, Anthropic's token exchange checks the running
+  workflow against `main`. On a pull request that adds or changes `claude.yml`, `@claude`
+  may therefore skip with a "workflow validation" warning until the change is merged.
 
 ## What it costs
 
@@ -130,10 +133,16 @@ request, the time limits, and the read-only tool list of the review.
 
 ## Security
 
-- **Permissions per job.** The review job has `contents: read` and
-  `pull-requests: write`, nothing else. The `@claude` job has `contents: write`,
-  `pull-requests: write` and `issues: write`, which it needs to answer on issues. Both
-  workflows grant nothing at workflow level.
+- **Permissions per job.** Both workflows grant nothing at workflow level.
+  - The review job has `contents: read` and `pull-requests: write`, nothing else, and
+    comments as `github-actions[bot]`.
+  - The `@claude` job's own token has `contents: read` and `id-token: write`: enough to
+    check out the repository and to fetch the OIDC token that the action exchanges at
+    Anthropic for a token of the Claude GitHub App. The workflow requests that token with
+    write access to contents, pull requests and issues only (`additional_permissions`);
+    issues so that Claude can answer on an issue. The token cannot exceed what the app was
+    installed with. It expires after an hour, and the action has it revoked when a run is
+    cancelled or times out.
 - **The secret is never printed.** It is passed only as an action input, and no step
   echoes it. Do not set `show_full_output`, and do not turn on debug logging
   (`ACTIONS_STEP_DEBUG`): it turns on full output, which can contain tool results with

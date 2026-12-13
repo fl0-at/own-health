@@ -21,16 +21,19 @@ AI features. An MCP server may be added in the future; that is undecided.
   collaborator. Guide: [`claude-code-action.md`](claude-code-action.md).
 - **Action:** `anthropics/claude-code-action` v1.0.296, pinned to its commit SHA. It is
   the newest release at least seven days old, the cooldown Dependabot applies.
-- **Permissions:** nothing at workflow level. The review job has `contents: read` and
-  `pull-requests: write`, and its tools are limited to reading and commenting. The
-  `@claude` job has `contents: write`, `pull-requests: write` and `issues: write`. Both
-  use the job's `GITHUB_TOKEN`, not the Claude GitHub App, so no `id-token: write`.
+- **Permissions:** nothing at workflow level. The review job uses its `GITHUB_TOKEN` with
+  `contents: read` and `pull-requests: write`, and its tools are limited to reading and
+  commenting. The `@claude` job works with a token of the Claude GitHub App, requested
+  with write access to contents, pull requests and issues only; its own token has
+  `contents: read` and `id-token: write` for the exchange. Claude's pushes start CI.
 - **Authentication:** the secret `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`).
 - **Limits:** a newer trigger cancels the running job for the same pull request or
   issue; time limits of 30 (review) and 45 (`@claude`) minutes.
-- **Not verified yet:** no run so far. It needs the secret, `oven-sh/setup-bun@*` in the
-  Actions allow-list, and both workflows on `main`; then a test on a throwaway draft pull
-  request.
+- **Set up:** the secret `CLAUDE_CODE_OAUTH_TOKEN`, `oven-sh/setup-bun@*` in the Actions
+  allow-list (checked through the API), and the Claude GitHub App on the repository.
+- **Not verified yet:** no run so far. The review runs on this pull request when it is
+  marked ready; `@claude` needs `claude.yml` on `main` and is then tested on a throwaway
+  draft pull request.
 
 ### Dependabot catch-all exclusions and Next.js 16.5 (PRs #35 and #36, 2026-12-13)
 
