@@ -51,7 +51,10 @@ jobs:
             issues: read
           # Read the repository, read the pull request, post comments; nothing else. The
           # default permission mode denies any other tool call instead of reviewing it.
+          # Claude Opus 5.5, not Claude Code's default: the first review, on the default
+          # Claude Sonnet 5.5, took 6 turns and skipped most of the documents listed below.
           claude_args: >-
+            --model claude-opus-5-5
             --permission-mode default
             --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*)"
           prompt: |

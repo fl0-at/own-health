@@ -71,9 +71,13 @@ a line of the diff, or a review. Claude posts a comment that it updates while it
 - **Claude works as `claude[bot]`.** It comments and pushes with a token of the Claude
   GitHub App, so CI runs on its commits like on anyone else's. A push does not start a new
   review.
+- **Debugging CI.** On a pull request, Claude can read its workflow runs and download job
+  logs, for example `@claude CI failed on the last push, find out why`. It reads them; it
+  cannot re-run a workflow.
 - **A fixed tool list.** Claude can read files, edit files in the checkout, commit and
-  push, update its comment, and run `git status`, `git diff`, `git log`, `gh pr view`,
-  `gh pr diff` and `gh issue view`. Every other tool call is denied, rather than left to
+  push, update its comment, read the pull request's CI runs and job logs, and run
+  `git status`, `git diff`, `git log`, `gh pr view`, `gh pr diff` and `gh issue view`.
+  Every other tool call is denied, rather than left to
   the action's default "auto" mode, where a safety review decides. It pushes only to the
   branch of the run: the action's push command refuses any other.
 - **Claude cannot run the checks or tests** in this job: it cannot install anything, and
@@ -118,11 +122,13 @@ and slow down your own sessions until it resets.
 
 **Claude, with `ANTHROPIC_API_KEY`:** billed per token to the Console organization of the
 key, at the prices on the
-[pricing page](https://platform.claude.com/docs/en/about-claude/pricing). Claude Code
-chooses the model unless `claude_args` sets `--model`. A review reads the diff and several
-long documents over a few dozen turns, mostly from the prompt cache, so its cost grows with
-the size of the pull request; `@claude` runs vary with the request. The Console's usage
-page shows the real cost per day.
+[pricing page](https://platform.claude.com/docs/en/about-claude/pricing). The review runs
+on Claude Opus 5.5 (`--model` in `claude-review.yml`); `@claude` runs on Claude Code's
+default model. The first review, on the default Claude Sonnet 5.5 before the review was
+moved to Claude Opus 5.5, took 6 turns and 24 seconds and reported an equivalent API cost
+of $0.12. That review read little; one on Claude Opus 5.5 that reads the listed documents
+takes more turns and costs more, and the cost grows with the size of the pull request.
+The Console's usage page shows the real cost per day.
 
 What keeps the cost down: no review on pushes or drafts, one run at a time per pull
 request, the time limits, and the read-only tool list of the review.
@@ -136,6 +142,10 @@ request, the time limits, and the read-only tool list of the review.
   (`additional_permissions`):
   - review: read contents, write pull requests (to comment), read issues;
   - `@claude`: write contents, pull requests and issues (to answer on an issue).
+
+  The `@claude` job's own token also has `actions: read`: the action's CI tools use it,
+  not the app token, to read a pull request's workflow runs and job logs. Job logs are
+  text the pull request's code can write; Claude is told to treat them as data.
 
   The token cannot exceed what the app was installed with. It expires after an hour, and
   the action has it revoked when a run is cancelled or times out.

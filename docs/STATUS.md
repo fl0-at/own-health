@@ -30,15 +30,21 @@ AI features. An MCP server may be added in the future; that is undecided.
   `acceptEdits` for `@claude`) instead of the action's auto mode, after the first review
   pointed out that `@claude` reads other people's text with a token that can write.
   `@claude` can edit, commit, push to the branch of the run, and run read-only `git` and
-  `gh` commands.
+  `gh` commands. On a pull request it can also read the workflow runs and job logs (the
+  action's CI tools, with `actions: read` on the job's own token) to debug CI.
+- **Model:** the review runs on Claude Opus 5.5 (`--model claude-opus-5-5`); `@claude`
+  on Claude Code's default.
 - **Authentication:** the secret `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`).
 - **Limits:** a newer trigger cancels the running job for the same pull request or
   issue; time limits of 30 (review) and 45 (`@claude`) minutes.
 - **Set up:** the secret `CLAUDE_CODE_OAUTH_TOKEN`, `oven-sh/setup-bun@*` in the Actions
   allow-list (checked through the API), and the Claude GitHub App on the repository.
 - **Verified:** the first review ran on PR #38 (with `GITHUB_TOKEN`, before the switch to
-  the app) and posted its summary.
-- **Not verified yet:** both workflows with the app token, and `@claude` at all. The app
+  the app) and posted its summary. It ran on Claude Code's default, `claude-sonnet-5-5`:
+  6 turns, 24 seconds, an equivalent API cost of $0.12, no denied tool calls. It said
+  itself that it had not checked several things, so the review now runs on Claude Opus 5.5.
+- **Not verified yet:** both workflows with the app token, the review on Claude Opus 5.5,
+  and `@claude` at all, including CI debugging. The app
   token exchange needs the workflows on `main`; then a test on a throwaway draft pull
   request.
 
