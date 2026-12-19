@@ -9,7 +9,7 @@
 # The Node.js image is written out in a FROM line, not taken from an ARG, so that
 # Dependabot can update it (it does not resolve ARG defaults). Both the build and the
 # runtime stages start from this one stage. ci.yml NODE_VERSION must match its version.
-FROM node:24.23.0-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143 AS node-runtime
+FROM node:24.24.0-trixie-slim@sha256:dba4ec110a0d6a2f5c030319586a231e634325e344b80577e25f9cbf303aa6f7 AS node-runtime
 
 # ---------------------------------------------------------------------------
 FROM node-runtime AS base
