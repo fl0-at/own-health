@@ -21,18 +21,18 @@ catalog:
   # Icon source for the generator of @ownhealth/icons only (dev dependency); MIT.
   # The generated path data is committed. See THIRD_PARTY_NOTICES.md.
   '@phosphor-icons/core': 2.1.1
-  '@playwright/test': 1.65.2
+  '@playwright/test': 1.66.0
   '@prisma/adapter-pg': 7.10.1
   '@prisma/client': 7.10.1
-  '@types/node': 26.6.11
+  '@types/node': 26.6.12
   '@types/pg': 8.23.1
   '@types/react': 19.3.3
   '@types/react-dom': 19.3.0
-  better-auth: 1.7.29
+  better-auth: 1.7.30
   # ESLint 9 is end-of-life and eslint-config-next 16.4 bundles plugins (import,
   # jsx-a11y, react) that do not support ESLint 10, so the config is composed
   # from plugins that do. See ADR 0001.
-  eslint: 10.16.0
+  eslint: 10.17.0
   eslint-plugin-react-hooks: 7.1.1
   globals: 17.15.0
   next: 16.5.0
@@ -44,7 +44,7 @@ catalog:
   server-only: 0.0.1
   tsx: 4.23.15
   typescript: 6.0.3
-  typescript-eslint: 8.74.0
+  typescript-eslint: 8.75.0
   # Web UI localisation (ICU messages, Intl formatting). See ADR 0012.
   use-intl: 4.15.1
   vitest: 5.1.2
