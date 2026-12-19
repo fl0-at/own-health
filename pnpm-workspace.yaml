@@ -16,7 +16,7 @@ catalog:
   # plural test locale. Same version intl-messageformat (via use-intl) uses.
   '@formatjs/icu-messageformat-parser': 3.5.23
   '@js-temporal/polyfill': 0.5.1
-  '@next/eslint-plugin-next': 16.5.0
+  '@next/eslint-plugin-next': 16.5.1
   '@node-rs/argon2': 2.2.2
   # Icon source for the generator of @ownhealth/icons only (dev dependency); MIT.
   # The generated path data is committed. See THIRD_PARTY_NOTICES.md.
@@ -35,7 +35,7 @@ catalog:
   eslint: 10.16.0
   eslint-plugin-react-hooks: 7.1.1
   globals: 17.15.0
-  next: 16.5.0
+  next: 16.5.1
   pg: 8.23.1
   prettier: 3.10.2
   prisma: 7.10.1
