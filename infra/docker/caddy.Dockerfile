@@ -7,7 +7,7 @@
 # The base image is written out in the FROM line, not taken from an ARG, so that
 # Dependabot can update it (it does not resolve ARG defaults).
 
-FROM caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+FROM caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
 RUN addgroup -S -g 10001 caddy \
  && adduser -S -D -H -u 10001 -G caddy caddy \
  # Copying drops the file capability; a capability-carrying binary cannot be
